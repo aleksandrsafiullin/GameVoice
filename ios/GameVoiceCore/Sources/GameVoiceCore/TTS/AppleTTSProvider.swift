@@ -20,7 +20,7 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
     private var playerNode: AVAudioPlayerNode?
 
     // Best available ru-RU voice (compact if enhanced not installed)
-    public private(set) var selectedVoice: AVSpeechSynthesisVoice?
+    public var selectedVoice: AVSpeechSynthesisVoice?
 
     public override init() {
         super.init()
