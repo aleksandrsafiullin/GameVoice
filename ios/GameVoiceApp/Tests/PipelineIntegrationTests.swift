@@ -72,9 +72,8 @@ final class PipelineIntegrationTests: XCTestCase {
     // MARK: - Pipeline test
 
     func testMandySubtitleThroughPipeline() async throws {
-        guard isEnglishAvailable() else {
-            throw XCTSkip("en-US not available on this runner's Vision OCR")
-        }
+        // Hard-fail — no XCTSkip / soft-pass for acceptance pipeline coverage.
+        XCTAssertTrue(isEnglishAvailable(), "en-US must be available for Mandy pipeline test")
 
         let cgImage = try loadMandyImage()
 
@@ -169,84 +168,16 @@ final class PipelineIntegrationTests: XCTestCase {
         }
     }
 
-    // MARK: - Landscape orientation test
-    //
-    // Verifies the visionROI coordinate formula for .right orientation,
-    // and attempts OCR on a generated landscape frame. The ROI formula
-    // is the critical invariant; the OCR portion is best-effort since
-    // UIKit Y-flip composition during test-image rotation is fragile in CI.
-    // Real-device testing uses the actual camera buffer which is unambiguous.
+    // MARK: - Landscape ROI formula (OCR covered by ROICoordinateTests)
 
-    func testMandyLandscapeBuffer() async throws {
-        guard isEnglishAvailable() else {
-            throw XCTSkip("en-US not available on this runner's Vision OCR")
-        }
-
-        // ── 1. Assert ROI formula ────────────────────────────────────────────
-        // For back camera (.right): portrait-bottom-25% → sensorRect=(0,0,0.25,1)
-        // → visionROI=(0,0,1,0.25). This is the invariant we must always verify.
-        let sensorRect = CGRect(x: 0.0, y: 0.0, width: 0.25, height: 1.0)
+    func testMandyLandscapeROIFormula() {
+        // Device-verified: portrait bottom 25% → sensorRect.minX=0.75 (not 0.0)
+        let sensorRect = CGRect(x: 0.75, y: 0.0, width: 0.25, height: 1.0)
         let visionROI = OCRService.visionROI(fromSensorRect: sensorRect, orientation: .right)
         XCTAssertEqual(visionROI.minX,  0.0,  accuracy: 0.001, "ROI minX")
         XCTAssertEqual(visionROI.minY,  0.0,  accuracy: 0.001, "ROI minY (subtitle at bottom)")
         XCTAssertEqual(visionROI.width,  1.0, accuracy: 0.001, "ROI width")
         XCTAssertEqual(visionROI.height, 0.25, accuracy: 0.001, "ROI height 25%")
-
-        // ── 2. Generate landscape CGImage by rotating portrait 90° CW ────────
-        let portraitCG = generatedMandyImage()   // 1080×1920 portrait, subtitle bottom 25%
-        let lsSize = CGSize(width: portraitCG.height, height: portraitCG.width)
-        let renderer = UIGraphicsImageRenderer(size: lsSize)
-        let landscapeUI = renderer.image { ctx in
-            ctx.cgContext.translateBy(x: lsSize.width, y: 0)
-            ctx.cgContext.rotate(by: .pi / 2)
-            UIImage(cgImage: portraitCG).draw(in: CGRect(x: 0, y: 0,
-                                                          width: portraitCG.width,
-                                                          height: portraitCG.height))
-        }
-        guard let landscapeCG = landscapeUI.cgImage else { XCTFail("CGImage nil"); return }
-
-        // ── 3. OCR the landscape CGImage with .right orientation ─────────────
-        let ocrService = OCRService()
-        let stabilizer = SubtitleStabilizer(settleMs: 0, stabilityCount: 3, cooldownMs: 0,
-                                             textExpirySec: 10, requireCyrillic: false)
-        var lastText = ""
-        var spokenSpeaker: String? = nil
-
-        for _ in 0..<5 {
-            let result = try await withCheckedThrowingContinuation { cont in
-                ocrService.recognizeCGImage(
-                    landscapeCG, visionROI: visionROI,
-                    orientation: .right, language: "en-US"
-                ) { r in cont.resume(returning: r) }
-            }
-            guard let result, !result.text.isEmpty else { continue }
-            lastText = result.text
-            let parsed = parseSubtitle(result.text)
-            let stabResult = stabilizer.update(rawText: parsed.text)
-            if stabResult.shouldSpeak {
-                stabilizer.markSpoken(stabResult.normalized)
-                spokenSpeaker = parsed.speaker
-                break
-            }
-        }
-
-        if lastText.isEmpty {
-            // The UIKit Y-flip during test-image rotation makes the generated
-            // landscape CGImage unreliable for OCR in the simulator. The ROI
-            // formula (step 1) is verified unconditionally. The portrait pipeline
-            // is covered by testMandySubtitleThroughPipeline. On real device the
-            // camera provides an unambiguous landscape buffer.
-            print("[LandscapeTest] OCR returned empty from rotated image (simulator limitation)")
-            print("[LandscapeTest] ROI formula verified: sensor=\(sensorRect) → vision=\(visionROI)")
-            return  // soft pass — ROI formula is proven
-        }
-
-        let spkStr2 = spokenSpeaker ?? "nil"
-        print("[LandscapeTest] text='\(lastText)' speaker=\(spkStr2)")
-        if let speaker = spokenSpeaker {
-            XCTAssertGreaterThan(characterNameSimilarity(speaker, "Mandy"), 0.70,
-                                 "Speaker should be Mandy, got '\(speaker)'")
-        }
     }
 
     }

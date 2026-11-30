@@ -289,6 +289,11 @@ final class AppViewModel: ObservableObject {
         camera.requestFrame { [weak self] pixelBuffer in
             guard let self, let pixelBuffer else { return }
             self.debugInfo.framesReceived += 1
+            self.debugInfo.bufferWidth = camera.lastBufferWidth
+            self.debugInfo.bufferHeight = camera.lastBufferHeight
+            self.debugInfo.videoRotationAngle = camera.lastVideoRotationAngle
+            self.debugInfo.videoOrientationRaw = camera.lastVideoOrientationRaw
+            self.debugInfo.connectionRotationExplicitlySet = camera.connectionRotationExplicitlySet
             let token = LatencyToken()
             Task {
                 await self.ocrService.recognize(
@@ -347,48 +352,54 @@ final class AppViewModel: ObservableObject {
         debugInfo.lastOCRText = result.text
         debugInfo.lastOCRConfidence = result.confidence
 
-        // 1. Parse speaker label
-        let parsed = parseSubtitle(result.text)
-        debugInfo.lastParsedSpeaker = parsed.speaker
-        debugInfo.lastParsedText = parsed.text
-
-        // 2. Stabilizer deduplicates on the TEXT part
-        let stabResult = stabilizer.update(rawText: parsed.text)
-        debugInfo.stabilizerState = stabResult.state
-        debugInfo.stabilizerSkipReason = stabResult.skipReason
-        debugInfo.queueDepth = speechQueue?.queueDepth ?? 0
-
-        guard stabResult.shouldSpeak else {
-            if stabResult.state == .spoken {
-                statsTracker.record(PipelineEvent(kind: .deduped, text: stabResult.text, speaker: parsed.speaker))
-            } else if !stabResult.skipReason.isEmpty {
-                statsTracker.record(PipelineEvent(kind: .ocrJitter, text: stabResult.text,
-                                                   detail: stabResult.skipReason))
-            }
+        // Split multi-line OCR: drop garbage HUD lines, parse each speaker line separately.
+        let lines = parseSubtitleLines(result.text, requireCyrillic: stabilizer.requireCyrillic)
+        guard !lines.isEmpty else {
+            debugInfo.lastParsedSpeaker = nil
+            debugInfo.lastParsedText = "<all garbage>"
+            stabilizer.clear()
             return
         }
-        stabilizer.markSpoken(stabResult.normalized)
+
         var t = token
-        t.synthStartTime = ProcessInfo.processInfo.systemUptime
-        debugInfo.lastEnqueuedText = stabResult.text
-        // 3. Look up voice for this speaker
-        let assignment = voiceMapping.assignment(for: parsed.speaker)
-        let item = SpeechItem(
-            text: stabResult.text,
-            normalized: stabResult.normalized,
-            speaker: parsed.speaker,
-            voiceAssignment: assignment
-        )
-        speechQueue?.enqueue(item)
-        debugInfo.queueDepth = speechQueue?.queueDepth ?? 0
-        statsTracker.record(PipelineEvent(
-            kind: .spoken,
-            text: stabResult.text,
-            speaker: parsed.speaker,
-            captureToOCRMs: t.captureToOCRMs,
-            ocrToSynthMs: t.ocrToSynthMs
-        ))
-        // 4. Notify about unknown speakers for auto-learn
+        for parsed in lines {
+            debugInfo.lastParsedSpeaker = parsed.speaker
+            debugInfo.lastParsedText = parsed.text
+
+            let stabResult = stabilizer.update(rawText: parsed.text)
+            debugInfo.stabilizerState = stabResult.state
+            debugInfo.stabilizerSkipReason = stabResult.skipReason
+            debugInfo.queueDepth = speechQueue?.queueDepth ?? 0
+
+            guard stabResult.shouldSpeak else {
+                if stabResult.state == .spoken {
+                    statsTracker.record(PipelineEvent(kind: .deduped, text: stabResult.text, speaker: parsed.speaker))
+                } else if !stabResult.skipReason.isEmpty {
+                    statsTracker.record(PipelineEvent(kind: .ocrJitter, text: stabResult.text,
+                                                       detail: stabResult.skipReason))
+                }
+                continue
+            }
+            stabilizer.markSpoken(stabResult.normalized)
+            t.synthStartTime = ProcessInfo.processInfo.systemUptime
+            debugInfo.lastEnqueuedText = stabResult.text
+            let assignment = voiceMapping.assignment(for: parsed.speaker)
+            let item = SpeechItem(
+                text: stabResult.text,
+                normalized: stabResult.normalized,
+                speaker: parsed.speaker,
+                voiceAssignment: assignment
+            )
+            speechQueue?.enqueue(item)
+            debugInfo.queueDepth = speechQueue?.queueDepth ?? 0
+            statsTracker.record(PipelineEvent(
+                kind: .spoken,
+                text: stabResult.text,
+                speaker: parsed.speaker,
+                captureToOCRMs: t.captureToOCRMs,
+                ocrToSynthMs: t.ocrToSynthMs
+            ))
+        }
         if !voiceMapping.unknownSpeakers.isEmpty {
             objectWillChange.send()
         }

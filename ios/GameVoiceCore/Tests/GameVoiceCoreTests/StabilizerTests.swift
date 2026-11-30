@@ -176,4 +176,96 @@ final class StabilizerTests: XCTestCase {
         XCTAssertEqual(stab.currentState, .empty)
         XCTAssertEqual(stab.currentText, "")
     }
+
+    // MARK: - Gap-based presence suppression
+
+    /// Line continuously visible for 10s → spoken exactly once.
+    func testVisibleLine_10s_spokenOnce() {
+        var t = 1000.0
+        let stab = SubtitleStabilizer(
+            settleMs: 0, stabilityCount: 2, cooldownMs: 0,
+            textExpirySec: 60, requireCyrillic: false, gapToleranceSec: 1.0
+        )
+        stab.nowProvider = { t }
+
+        let text = "Absolutely fuckin yes, I am!"
+        var speakCount = 0
+        // Feed every 0.2s for 10 seconds
+        for _ in 0..<50 {
+            let r = stab.update(rawText: text)
+            if r.shouldSpeak {
+                speakCount += 1
+                stab.markSpoken(r.normalized)
+            }
+            t += 0.2
+        }
+        XCTAssertEqual(speakCount, 1, "Continuously visible line must be spoken once, got \(speakCount)")
+    }
+
+    /// Line disappears for 2s (> gapTolerance) then reappears → spoken twice.
+    func testVisibleLine_2sGap_spokenTwice() {
+        var t = 1000.0
+        let stab = SubtitleStabilizer(
+            settleMs: 0, stabilityCount: 2, cooldownMs: 0,
+            textExpirySec: 60, requireCyrillic: false, gapToleranceSec: 1.0
+        )
+        stab.nowProvider = { t }
+
+        let text = "Absolutely fuckin yes, I am!"
+        var speakCount = 0
+
+        // Appear and speak
+        for _ in 0..<3 {
+            let r = stab.update(rawText: text)
+            if r.shouldSpeak {
+                speakCount += 1
+                stab.markSpoken(r.normalized)
+            }
+            t += 0.2
+        }
+        XCTAssertEqual(speakCount, 1, "Should speak once on first appearance")
+
+        // Absent for 2s (no update calls) — longer than gapTolerance 1s
+        t += 2.0
+
+        // Reappear → must speak again
+        for _ in 0..<3 {
+            let r = stab.update(rawText: text)
+            if r.shouldSpeak {
+                speakCount += 1
+                stab.markSpoken(r.normalized)
+            }
+            t += 0.2
+        }
+        XCTAssertEqual(speakCount, 2, "After 2s absence must speak again, got \(speakCount)")
+    }
+
+    /// OCR jitter variants of the same line visible 8s → spoken once.
+    func testVisibleLine_ocrJitter_spokenOnce() {
+        var t = 1000.0
+        let stab = SubtitleStabilizer(
+            settleMs: 0, stabilityCount: 2, cooldownMs: 0,
+            textExpirySec: 60, requireCyrillic: false, gapToleranceSec: 1.0
+        )
+        stab.nowProvider = { t }
+
+        let variants = [
+            "Absolutely fuckin'-yes, I am!",
+            "Absolutely fuckin yes, I am!",
+            "Absolutely fuckin'-yes, I am!",
+            "Absolutely fuckin yes, I am!",
+        ]
+        var speakCount = 0
+        // Alternate jitter variants for 8s
+        for i in 0..<40 {
+            let r = stab.update(rawText: variants[i % variants.count])
+            if r.shouldSpeak {
+                speakCount += 1
+                stab.markSpoken(r.normalized)
+            }
+            t += 0.2
+        }
+        XCTAssertEqual(speakCount, 1,
+                       "OCR jitter of same visible line must speak once, got \(speakCount)")
+    }
 }

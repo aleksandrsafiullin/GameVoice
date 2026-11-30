@@ -13,6 +13,13 @@ final class DebugInfo: ObservableObject {
     @Published var framesRequested: Int = 0
     @Published var framesReceived: Int = 0
     @Published var framesOCRd: Int = 0
+    @Published var bufferWidth: Int = 0
+    @Published var bufferHeight: Int = 0
+    /// iOS 17+ videoRotationAngle; -1 if N/A
+    @Published var videoRotationAngle: Double = -1
+    /// Legacy videoOrientation.rawValue; -1 if N/A
+    @Published var videoOrientationRaw: Int = -1
+    @Published var connectionRotationExplicitlySet: Bool = false
 
     // OCR
     @Published var lastOCRText: String = ""
@@ -40,6 +47,9 @@ final class DebugInfo: ObservableObject {
 
     func reset() {
         framesRequested = 0; framesReceived = 0; framesOCRd = 0
+        bufferWidth = 0; bufferHeight = 0
+        videoRotationAngle = -1; videoOrientationRaw = -1
+        connectionRotationExplicitlySet = false
         lastOCRText = ""; lastOCRConfidence = 0; visionROI = .zero
         stabilizerState = .empty; stabilizerSkipReason = ""
         lastParsedSpeaker = nil; lastParsedText = ""

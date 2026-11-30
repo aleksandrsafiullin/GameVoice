@@ -29,10 +29,17 @@ public struct StabilizerResult: Equatable {
     }
 }
 
+/// Tracks a spoken line's presence so it stays suppressed while still on screen.
+private struct SpokenPresence {
+    var spokenAt: Double
+    var lastSeenAt: Double
+}
+
 public final class SubtitleStabilizer {
     public var settleMs: Double
     public var stabilityCount: Int
     public var cooldownMs: Double
+    /// Safety upper bound only. Presence/gap logic is the primary dedup.
     public var textExpirySec: Double
 
     private var state: SubtitleState = .empty
@@ -41,7 +48,7 @@ public final class SubtitleStabilizer {
     private var consecutiveCount: Int = 0
     private var changeTime: Double = 0
     private var lastSpokenTime: Double = 0
-    private var spokenTexts: [String: Double] = [:]
+    private var spokenTexts: [String: SpokenPresence] = [:]
 
     private var episodeHistory: [Bool] = []
     private let maxHistoryCount = 8
@@ -54,18 +61,28 @@ public final class SubtitleStabilizer {
     // Set to false for non-Russian subtitle languages.
     public var requireCyrillic: Bool
 
+    // Gap tolerance: a subtitle is re-speakable only after it has been
+    // ABSENT for at least this many seconds. OCR dropouts shorter than
+    // this are ignored (subtitle stays suppressed).
+    public var gapToleranceSec: Double
+
+    /// Injectable clock for unit tests. Defaults to system uptime.
+    public var nowProvider: () -> Double = { ProcessInfo.processInfo.systemUptime }
+
     public init(
         settleMs: Double = 250,
         stabilityCount: Int = 2,
         cooldownMs: Double = 200,
-        textExpirySec: Double = 4.0,
-        requireCyrillic: Bool = true
+        textExpirySec: Double = 60.0,   // safety maximum only; gap logic is primary
+        requireCyrillic: Bool = true,
+        gapToleranceSec: Double = 1.0
     ) {
         self.settleMs = settleMs
         self.stabilityCount = stabilityCount
         self.cooldownMs = cooldownMs
         self.textExpirySec = textExpirySec
         self.requireCyrillic = requireCyrillic
+        self.gapToleranceSec = gapToleranceSec
     }
 
     // MARK: - Public API
@@ -91,7 +108,7 @@ public final class SubtitleStabilizer {
         guard !currentNormalized.isEmpty, state == .appearing else { return nil }
         let t = now()
         guard isSettled(t), consecutiveCount >= stabilityCount else { return nil }
-        guard !isRecentlySpoken(currentNormalized), !inCooldown(t) else { return nil }
+        guard !isRecentlySpoken(currentNormalized, now: t), !inCooldown(t) else { return nil }
         state = .stable
         return StabilizerResult(
             text: currentCleaned,
@@ -107,14 +124,18 @@ public final class SubtitleStabilizer {
     }
 
     public func markSpoken(_ normalized: String) {
-        lastSpokenTime = now()
-        spokenTexts[normalized] = now()
+        let t = now()
+        lastSpokenTime = t
+        let key = findSpokenKey(matching: normalized) ?? normalized
+        spokenTexts[key] = SpokenPresence(spokenAt: t, lastSeenAt: t)
         state = .spoken
-        pruneSpokenTexts()
+        pruneSpokenTexts(now: t)
     }
 
     public func unmarkSpoken(_ normalized: String) {
-        spokenTexts.removeValue(forKey: normalized)
+        if let key = findSpokenKey(matching: normalized) {
+            spokenTexts.removeValue(forKey: key)
+        }
         if state == .spoken { state = .appearing }
     }
 
@@ -164,7 +185,10 @@ public final class SubtitleStabilizer {
             currentNormalized = normalized
         }
 
-        if isRecentlySpoken(currentNormalized) {
+        // Presence check BEFORE refreshing lastSeen — otherwise a post-gap
+        // reappearance would never expire the spoken entry.
+        if isRecentlySpoken(currentNormalized, now: now) {
+            touchSpokenPresence(for: currentNormalized, now: now)
             return makeResult(shouldSpeak: false, skipReason: "already spoken this episode")
         }
         if inCooldown(now) {
@@ -220,9 +244,36 @@ public final class SubtitleStabilizer {
         return elapsedMs >= min(effectiveSettleMs(), 2500)
     }
 
-    private func isRecentlySpoken(_ normalized: String) -> Bool {
-        pruneSpokenTexts()
-        return spokenTexts[normalized] != nil
+    /// True while the line is still considered visible (seen within gapToleranceSec).
+    /// After a longer absence the entry is dropped and the line may be spoken again.
+    private func isRecentlySpoken(_ normalized: String, now: Double) -> Bool {
+        pruneSpokenTexts(now: now)
+        guard let key = findSpokenKey(matching: normalized),
+              let entry = spokenTexts[key] else { return false }
+        if now - entry.lastSeenAt <= gapToleranceSec {
+            return true
+        }
+        // Absent longer than gap tolerance → allow re-speak
+        spokenTexts.removeValue(forKey: key)
+        if state == .spoken {
+            state = .appearing
+            consecutiveCount = 1
+            changeTime = now
+        }
+        return false
+    }
+
+    private func touchSpokenPresence(for normalized: String, now: Double) {
+        guard let key = findSpokenKey(matching: normalized) else { return }
+        spokenTexts[key]?.lastSeenAt = now
+    }
+
+    private func findSpokenKey(matching normalized: String) -> String? {
+        if spokenTexts[normalized] != nil { return normalized }
+        for key in spokenTexts.keys {
+            if isMinorJitter(key, normalized) { return key }
+        }
+        return nil
     }
 
     private func inCooldown(_ t: Double) -> Bool {
@@ -230,12 +281,12 @@ public final class SubtitleStabilizer {
         return (t - lastSpokenTime) * 1000 < cooldownMs
     }
 
-    private func pruneSpokenTexts() {
-        let cutoff = now() - textExpirySec
-        spokenTexts = spokenTexts.filter { $0.value > cutoff }
+    private func pruneSpokenTexts(now: Double) {
+        let cutoff = now - textExpirySec
+        spokenTexts = spokenTexts.filter { $0.value.spokenAt > cutoff }
     }
 
     private func now() -> Double {
-        ProcessInfo.processInfo.systemUptime
+        nowProvider()
     }
 }

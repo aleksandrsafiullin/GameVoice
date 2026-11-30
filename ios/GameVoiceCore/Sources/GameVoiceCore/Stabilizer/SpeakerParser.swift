@@ -38,6 +38,20 @@ public func parseSubtitle(_ raw: String) -> ParsedSubtitle {
     return ParsedSubtitle(speaker: labelCandidate, text: textAfterColon)
 }
 
+/// Split multi-line OCR into per-line subtitles.
+/// Drops lines that fail the garbage filter; parses each remaining line separately.
+/// Order is top-to-bottom (same as OCR join order).
+public func parseSubtitleLines(_ raw: String, requireCyrillic: Bool = true) -> [ParsedSubtitle] {
+    let cleaned = cleanRussianText(raw)
+    guard !cleaned.isEmpty else { return [] }
+    return cleaned
+        .components(separatedBy: "\n")
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.isEmpty }
+        .filter { !isGarbage($0, requireCyrillic: requireCyrillic) }
+        .map { parseSubtitle($0) }
+}
+
 // MARK: - Name normalization (for deduplication and fuzzy matching)
 
 /// Canonical form: lowercase, ё→е, collapse whitespace, strip punctuation.

@@ -17,6 +17,16 @@ final class CameraService: NSObject {
     private(set) var previewLayer: AVCaptureVideoPreviewLayer?
     private var isSessionRunning = false
 
+    // Last delivered frame metadata (for debug overlay / ROI diagnostics)
+    private(set) var lastBufferWidth: Int = 0
+    private(set) var lastBufferHeight: Int = 0
+    /// iOS 17+ connection.videoRotationAngle; -1 when unavailable.
+    private(set) var lastVideoRotationAngle: Double = -1
+    /// Legacy AVCaptureVideoOrientation.rawValue; -1 when unavailable / unused.
+    private(set) var lastVideoOrientationRaw: Int = -1
+    /// True if this code path ever assigns rotation/orientation on the connection.
+    private(set) var connectionRotationExplicitlySet: Bool = false
+
     override init() {
         super.init()
         log.debug("CameraService init")
@@ -94,6 +104,16 @@ final class CameraService: NSObject {
             return
         }
         session.addOutput(output)
+        // Do NOT set videoRotationAngle / videoOrientation on the connection —
+        // the production path assumes the raw landscape buffer + Vision .right.
+        if let connection = output.connection(with: .video) {
+            connectionRotationExplicitlySet = false
+            if #available(iOS 17.0, *) {
+                log.info("videoRotationAngle=\(connection.videoRotationAngle) (not modified)")
+            } else {
+                log.info("videoOrientation=\(connection.videoOrientation.rawValue) (not modified)")
+            }
+        }
         session.commitConfiguration()
 
         self.captureSession = session
@@ -142,15 +162,24 @@ final class CameraService: NSObject {
 extension CameraService: AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
-        if !firstFrameLogged {
-            log.info("First frame received from camera")
-            firstFrameLogged = true
-        }
         guard let callback = pendingCallback else { return }
         pendingCallback = nil
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
             callback(nil)
             return
+        }
+        lastBufferWidth = CVPixelBufferGetWidth(pixelBuffer)
+        lastBufferHeight = CVPixelBufferGetHeight(pixelBuffer)
+        if #available(iOS 17.0, *) {
+            lastVideoRotationAngle = connection.videoRotationAngle
+            lastVideoOrientationRaw = -1
+        } else {
+            lastVideoRotationAngle = -1
+            lastVideoOrientationRaw = connection.videoOrientation.rawValue
+        }
+        if !firstFrameLogged {
+            log.info("First frame \(self.lastBufferWidth)x\(self.lastBufferHeight) rotAngle=\(self.lastVideoRotationAngle) orient=\(self.lastVideoOrientationRaw) rotationSet=\(self.connectionRotationExplicitlySet)")
+            firstFrameLogged = true
         }
         callback(pixelBuffer)
     }

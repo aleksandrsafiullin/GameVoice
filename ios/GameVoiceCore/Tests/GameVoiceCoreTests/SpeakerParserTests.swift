@@ -195,4 +195,40 @@ final class SpeakerParserTests: XCTestCase {
         let result2 = stabilizer.update(rawText: r2.text)
         XCTAssertFalse(result2.shouldSpeak, "Same text with jittered speaker name must dedupe")
     }
+
+    // MARK: - Multi-line parse (APPLE / Hank / Bert)
+
+    func testParseSubtitleLines_dropsGarbageKeepsSpeakers() {
+        let raw = """
+        APPLE
+        Hank: Oh. You too?
+        Bert: Yeah. From the beginning.
+        """
+        let lines = parseSubtitleLines(raw, requireCyrillic: false)
+        XCTAssertEqual(lines.count, 2, "APPLE must be dropped; Hank and Bert remain")
+        XCTAssertEqual(lines[0].speaker, "Hank")
+        XCTAssertEqual(lines[0].text, "Oh. You too?")
+        XCTAssertEqual(lines[1].speaker, "Bert")
+        XCTAssertEqual(lines[1].text, "Yeah. From the beginning.")
+    }
+
+    func testParseSubtitleLines_enqueuesTwoUtterances() {
+        let raw = "APPLE\nHank: Oh. You too?\nBert: Yeah. From the beginning."
+        let lines = parseSubtitleLines(raw, requireCyrillic: false)
+        let stab = SubtitleStabilizer(
+            settleMs: 0, stabilityCount: 1, cooldownMs: 0,
+            textExpirySec: 60, requireCyrillic: false
+        )
+        var utterances: [(String?, String)] = []
+        for parsed in lines {
+            let r = stab.update(rawText: parsed.text)
+            if r.shouldSpeak {
+                stab.markSpoken(r.normalized)
+                utterances.append((parsed.speaker, r.text))
+            }
+        }
+        XCTAssertEqual(utterances.count, 2)
+        XCTAssertEqual(utterances[0].0, "Hank")
+        XCTAssertEqual(utterances[1].0, "Bert")
+    }
 }

@@ -21,6 +21,19 @@ struct DebugOverlayView: View {
                     debugRow("Frames", "\(vm.debugInfo.framesReceived)/\(vm.debugInfo.framesRequested)")
                     debugRow("OCR'd",  "\(vm.debugInfo.framesOCRd)")
 
+                    let buf = "\(vm.debugInfo.bufferWidth)x\(vm.debugInfo.bufferHeight)"
+                    debugRow("Buffer", buf)
+                    let rot: String = {
+                        if vm.debugInfo.videoRotationAngle >= 0 {
+                            return String(format: "%.0f°", vm.debugInfo.videoRotationAngle)
+                        }
+                        if vm.debugInfo.videoOrientationRaw >= 0 {
+                            return "orient=\(vm.debugInfo.videoOrientationRaw)"
+                        }
+                        return "—"
+                    }()
+                    debugRow("ConnRot", "\(rot) set=\(vm.debugInfo.connectionRotationExplicitlySet ? "Y" : "N")")
+
                     // Vision ROI coordinates (the actual numbers Vision receives)
                     let roi = vm.debugInfo.visionROI
                     let roiStr = String(format: "(%.2f,%.2f,%.2f,%.2f)", roi.minX, roi.minY, roi.width, roi.height)
@@ -94,9 +107,14 @@ struct DebugOverlayView: View {
     private func roiRectFromVisionROI(in size: CGSize) -> some View {
         if let previewLayer = vm.cameraPreviewLayer, previewLayer.bounds.width > 0 {
             let visionROI = vm.debugInfo.visionROI
-            // Invert OCRService.visionROI(.right): vision_x=sensorY, vision_y=sensorX
+            // Inverse of OCRService.visionROI(.right):
+            //   vision.x = sensor.minY
+            //   vision.y = 1 - sensor.maxX
+            //   vision.w = sensor.height
+            //   vision.h = sensor.width
+            // → sensor.minX = 1 - vision.maxY, sensor.minY = vision.minX
             let sensorRect = CGRect(
-                x: visionROI.minY,
+                x: 1.0 - visionROI.maxY,
                 y: visionROI.minX,
                 width: visionROI.height,
                 height: visionROI.width
