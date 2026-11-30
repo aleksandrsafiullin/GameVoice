@@ -222,12 +222,17 @@ final class ROICoordinateTests: XCTestCase {
 
     /// Generates a 1920×1080 landscape UIImage with text at (xCenter, yCenter),
     /// rotated 90° CW so it reads L-to-R after Vision's .right rotation.
+    /// Uses scale=1 so the pixel buffer matches camera dimensions exactly
+    /// (not 2×/3× retina-inflated).
     private func landscapeImageWithSubtitle(
         text: String, xCenter: CGFloat, yCenter: CGFloat,
         width: CGFloat = 1920, height: CGFloat = 1080
     ) -> UIImage {
         let size = CGSize(width: width, height: height)
-        let renderer = UIGraphicsImageRenderer(size: size)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
         return renderer.image { ctx in
             UIColor(red: 0.05, green: 0.06, blue: 0.08, alpha: 1).setFill()
             ctx.fill(CGRect(origin: .zero, size: size))
