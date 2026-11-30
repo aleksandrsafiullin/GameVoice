@@ -50,7 +50,7 @@ struct CharacterVoicesView: View {
                     appleVoicePicker(
                         currentID: vm.voiceMapping.narrator.voiceID,
                         onSelect: { info in
-                            vm.voiceMapping.narrator = assignment(from: info, label: "Narrator")
+                            vm.voiceMapping.narrator = makeAssignment(from: info, label: "Narrator")
                             vm.saveVoiceMapping()
                         }
                     )
@@ -103,7 +103,7 @@ struct CharacterVoicesView: View {
                 appleVoicePicker(
                     currentID: assignment.voiceID,
                     onSelect: { info in
-                        let a = assignment(from: info, label: normalizedName.capitalized)
+                        let a = makeAssignment(from: info, label: normalizedName.capitalized)
                         // Update all aliases that share this assignment identity
                         let snap = vm.voiceMapping.snapshot()
                         for (name, existing) in snap.table where existing == assignment {
@@ -175,7 +175,7 @@ struct CharacterVoicesView: View {
         return "\(info.name) — \(q), \(g)"
     }
 
-    private func assignment(from info: AppleVoiceInfo, label: String) -> VoiceAssignment {
+    private func makeAssignment(from info: AppleVoiceInfo, label: String) -> VoiceAssignment {
         let q: String
         switch info.qualityRank {
         case 3: q = "Premium"

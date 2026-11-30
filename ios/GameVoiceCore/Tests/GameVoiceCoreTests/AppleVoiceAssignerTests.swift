@@ -34,7 +34,7 @@ final class AppleVoiceAssignerTests: XCTestCase {
         XCTAssertEqual(ids.count, 3, "3 names with ≥3 voices must get distinct identifiers")
     }
 
-    func testRoundRobin_genderPreference() {
+    func testRoundRobin_genderPreference() throws {
         let v = voices([
             ("com.apple.v.F1", .female),
             ("com.apple.v.M1", .male),
