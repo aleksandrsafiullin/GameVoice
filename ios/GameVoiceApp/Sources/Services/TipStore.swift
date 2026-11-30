@@ -1,5 +1,8 @@
 import Foundation
 import StoreKit
+import os
+
+private let tipLog = Logger(subsystem: "com.gamevoice", category: "tipstore")
 
 // MARK: - Tip product IDs
 
@@ -28,12 +31,22 @@ public final class TipStore: ObservableObject {
     @Published public private(set) var loadFailed: Bool = false
     @Published public private(set) var thankYouProduct: Product?
 
+    /// Last Product.products request diagnostics (surfaced in debug overlay).
+    @Published public private(set) var lastRequestedIDs: [String] = TipProductID.allCases.map(\.rawValue)
+    @Published public private(set) var lastReturnedCount: Int = -1
+    @Published public private(set) var lastLoadError: String = ""
+    @Published public private(set) var lastLoadNote: String = ""
+
     // Highest badge tier earned — persisted in UserDefaults
     @Published public private(set) var badgeTier: Int = 0 {
         didSet { UserDefaults.standard.set(badgeTier, forKey: "TipBadgeTier_v1") }
     }
 
     private var transactionUpdates: Task<Void, Never>?
+
+    /// Optional sink so AppViewModel.debugInfo can mirror tip diagnostics.
+    /// Args: requested IDs, returned count, error string, note.
+    public var onDiagnostics: (([String], Int, String, String) -> Void)?
 
     public init() {
         badgeTier = UserDefaults.standard.integer(forKey: "TipBadgeTier_v1")
@@ -52,8 +65,10 @@ public final class TipStore: ObservableObject {
         isLoading = true
         loadFailed = false
         defer { isLoading = false }
+        let ids = TipProductID.allCases.map { $0.rawValue }
+        lastRequestedIDs = ids
+        tipLog.info("Product.products requesting \(ids.joined(separator: ","), privacy: .public)")
         do {
-            let ids = TipProductID.allCases.map { $0.rawValue }
             let loaded = try await Product.products(for: ids)
                 .sorted { a, b in
                     let ta = TipProductID(rawValue: a.id)?.tier ?? 0
@@ -61,20 +76,33 @@ public final class TipStore: ObservableObject {
                     return ta < tb
                 }
             products = loaded
+            lastReturnedCount = loaded.count
+            lastLoadError = ""
             if loaded.isEmpty {
                 // StoreKit returns [] (not an error) when products are missing from
-                // App Store Connect AND no .storekit config is attached to the scheme.
+                // App Store Connect readiness OR when the Paid Apps Agreement /
+                // sandbox account / bundle-id pairing is wrong. .storekit config
+                // only applies under Xcode Run — not xcodebuild+devicectl installs.
                 loadFailed = true
+                lastLoadNote = "empty: check ASC status, Paid Apps Agreement, sandbox Apple ID, bundle id"
                 errorMessage = String(localized: "tip.products.unavailable")
+                tipLog.warning("Product.products returned 0 for \(ids.joined(separator: ","), privacy: .public)")
             } else {
                 errorMessage = nil
                 loadFailed = false
+                lastLoadNote = "ok ids=\(loaded.map(\.id).joined(separator: ","))"
+                tipLog.info("Product.products returned \(loaded.count)")
             }
         } catch {
             products = []
             loadFailed = true
+            lastReturnedCount = 0
+            lastLoadError = error.localizedDescription
+            lastLoadNote = "error"
             errorMessage = error.localizedDescription
+            tipLog.error("Product.products error: \(error.localizedDescription, privacy: .public)")
         }
+        onDiagnostics?(lastRequestedIDs, lastReturnedCount, lastLoadError, lastLoadNote)
     }
 
     // MARK: - Purchase

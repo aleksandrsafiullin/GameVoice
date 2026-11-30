@@ -8,6 +8,7 @@ options:
   generateEmptyDirectories: true
   developmentLanguage: en
   localizations:
+    - en
     - ar
     - es
     - fr
@@ -31,8 +32,20 @@ targets:
         excludes:
           - "Resources/TestImages/**"
     resources:
+      # Ship classic .lproj/Localizable.strings (exported from xcstrings).
+      # XcodeGen + directory membership has failed to compile String Catalogs into
+      # the device product — dotted keys then show as raw keys on device.
+      - path: Resources/en.lproj
+      - path: Resources/ar.lproj
+      - path: Resources/es.lproj
+      - path: Resources/fr.lproj
+      - path: Resources/zh-Hans.lproj
+      - path: Resources/ru.lproj
+      - path: Resources/InfoPlist.xcstrings
+      - path: Resources/Configuration.storekit
       - path: Sources/Resources
-      - path: Resources
+        excludes:
+          - "TestImages/**"
     dependencies:
       - package: GameVoiceCore
       - package: GoogleMobileAds
@@ -86,8 +99,7 @@ schemes:
         GameVoiceApp: all
     run:
       config: Debug
-      # Local StoreKit testing — required for Product.products to return the 4 tip tiers
-      # when App Store Connect products are not yet created / approved.
+      # Local StoreKit testing — only applies to Xcode Run, NOT xcodebuild+devicectl installs.
       storeKitConfiguration: Resources/Configuration.storekit
     test:
       config: Debug

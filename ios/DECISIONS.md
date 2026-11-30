@@ -132,11 +132,18 @@ stored in `UserDefaults` (not Keychain — no secret value). Highest tier seen w
 
 ---
 
-### D15: String Catalog (.xcstrings) over .strings files
+### D15: String Catalog (.xcstrings) + exported .lproj
 
-`.xcstrings` (Xcode 15+) consolidates all localizations in one JSON file, diff-friendly
-and editor-visible. `InfoPlist.xcstrings` localizes permission strings without duplicate
-Info.plist files per language.
+`.xcstrings` remains the editable source of truth (diff-friendly, linted in CI).
+`ios/scripts/export_localizations.py` generates `Resources/<lang>.lproj/Localizable.strings`
+for all 6 languages; the app target ships those `.lproj` folders.
+
+**Why:** XcodeGen directory resource membership did not reliably compile String Catalogs
+into the device product. Keys whose English value equals the key (`Done`, `Settings`)
+looked fine; dotted keys (`setting.info.fps.title`, `tip.products.unavailable`) showed
+as raw keys on device. Classic `.strings` always resolve via `Bundle.localizedString`.
+
+`InfoPlist.xcstrings` still localizes permission strings.
 
 ---
 

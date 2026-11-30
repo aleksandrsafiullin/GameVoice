@@ -48,6 +48,12 @@ final class DebugInfo: ObservableObject {
     @Published var lastError: String = ""
     @Published var lastEventTimestamp: Date = Date()
 
+    // StoreKit tip jar diagnostics
+    @Published var tipRequestedIDs: [String] = []
+    @Published var tipReturnedCount: Int = -1
+    @Published var tipLoadError: String = ""
+    @Published var tipLoadNote: String = ""
+
     func reset() {
         framesRequested = 0; framesReceived = 0; framesOCRd = 0
         bufferWidth = 0; bufferHeight = 0
@@ -59,5 +65,7 @@ final class DebugInfo: ObservableObject {
         queueDepth = 0; lastEnqueuedText = ""
         lastTTSVoiceID = ""
         lastError = ""; lastROICrop = nil
+        tipRequestedIDs = []; tipReturnedCount = -1
+        tipLoadError = ""; tipLoadNote = ""
     }
 }

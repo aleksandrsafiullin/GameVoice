@@ -71,6 +71,7 @@ struct SettingsView: View {
         Section {
             NavigationLink {
                 TipJarView()
+                    .environmentObject(vm)
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "heart.fill")

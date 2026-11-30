@@ -2,9 +2,11 @@ import SwiftUI
 import StoreKit
 
 struct TipJarView: View {
-    @StateObject private var store = TipStore()
+    @EnvironmentObject var vm: AppViewModel
     @ObservedObject private var adFree = AdFreeEntitlement.shared
     @State private var showThankYou = false
+
+    private var store: TipStore { vm.tipStore }
 
     var body: some View {
         List {
@@ -53,6 +55,15 @@ struct TipJarView: View {
                         Text(String(localized: "tip.products.unavailable.hint"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        Text(String(format: "StoreKit: asked %d, got %d",
+                                      store.lastRequestedIDs.count, max(store.lastReturnedCount, 0)))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        if !store.lastLoadError.isEmpty {
+                            Text(store.lastLoadError)
+                                .font(.caption2)
+                                .foregroundStyle(.red)
+                        }
                         Button(String(localized: "Retry")) {
                             Task { await store.loadProducts() }
                         }
@@ -133,4 +144,9 @@ struct ThankYouView: View {
     }
 }
 
-#Preview { NavigationStack { TipJarView() } }
+#Preview {
+    NavigationStack {
+        TipJarView()
+            .environmentObject(AppViewModel())
+    }
+}

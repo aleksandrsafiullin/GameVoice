@@ -8,43 +8,50 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                CameraPreviewView()
-                    .ignoresSafeArea()
+            GeometryReader { geo in
+                ZStack {
+                    CameraPreviewView()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .ignoresSafeArea()
+                        // Force SwiftUI to rebuild layout on size-class / orientation changes.
+                        .id("camera-\(Int(geo.size.width))x\(Int(geo.size.height))")
 
-                // Language error banner
-                if let err = vm.languageError {
-                    VStack {
-                        Text(err)
-                            .font(.caption)
-                            .foregroundStyle(.white)
-                            .padding(8)
-                            .background(Color.red.opacity(0.85))
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .padding(.horizontal, 16)
+                    // Language error banner
+                    if let err = vm.languageError {
+                        VStack {
+                            Text(err)
+                                .font(.caption)
+                                .foregroundStyle(.white)
+                                .padding(8)
+                                .background(Color.red.opacity(0.85))
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .padding(.horizontal, 16)
+                            Spacer()
+                        }
+                        .padding(.top, 60)
+                    }
+
+                    // Subtitle region overlay
+                    SubtitleRegionOverlay()
+
+                    // Debug overlay only when explicitly enabled (off by default).
+                    if vm.settings.showDebugOverlay {
+                        DebugOverlayView()
+                    }
+
+                    // Bottom HUD + status + ad banner
+                    VStack(spacing: 0) {
                         Spacer()
+                        if !vm.settings.showDebugOverlay {
+                            statusSummary
+                        }
+                        bottomHUD
+                        BannerAdView()
                     }
-                    .padding(.top, 60)
-                }
-
-                // Subtitle region overlay
-                SubtitleRegionOverlay()
-
-                // Debug overlay only when explicitly enabled (off by default).
-                if vm.settings.showDebugOverlay {
-                    DebugOverlayView()
-                }
-
-                // Bottom HUD + status + ad banner
-                VStack(spacing: 0) {
-                    Spacer()
-                    if !vm.settings.showDebugOverlay {
-                        statusSummary
-                    }
-                    bottomHUD
-                    BannerAdView()
+                    .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
+            .ignoresSafeArea(edges: .bottom)
             .navigationTitle("GameVoice")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -83,12 +90,15 @@ struct ContentView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(row.label)
                         .fontWeight(.medium)
-                        .frame(width: 72, alignment: .leading)
+                        .frame(minWidth: 56, idealWidth: 72, alignment: .leading)
+                        .layoutPriority(1)
                     Text("→")
                         .opacity(0.5)
                     Text(row.voice)
                         .lineLimit(1)
-                    Spacer(minLength: 0)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .layoutPriority(0)
                 }
                 .font(.caption2)
             }

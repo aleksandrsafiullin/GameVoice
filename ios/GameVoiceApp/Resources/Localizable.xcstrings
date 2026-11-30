@@ -5126,37 +5126,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For debug builds, attach Configuration.storekit to the scheme. For release, create the four consumable IAP products in App Store Connect."
+            "value": "On device (xcodebuild/devicectl), StoreKit config does not apply. Ensure Paid Apps Agreement is Active, each IAP has price + localization, status is Ready to Submit (not only Prepare for Submission), bundle id matches com.gamevoice.ios, and you are signed into a Sandbox Apple ID."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "للتصحيح، اربط Configuration.storekit بالمخطط. للإصدار، أنشئ منتجات IAP الأربعة في App Store Connect."
+            "value": "على الجهاز (xcodebuild/devicectl) لا تُطبَّق إعدادات StoreKit. يلزم: اتفاقية Paid Apps نشطة، سعر وتعريب لكل IAP، حالة Ready to Submit، مطابقة com.gamevoice.ios، وحساب Sandbox."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En depuración, adjunta Configuration.storekit al scheme. En release, crea los 4 IAP consumibles en App Store Connect."
+            "value": "En dispositivo (xcodebuild/devicectl) la config StoreKit no aplica. Requiere: Paid Apps Agreement Active, precio+localización en cada IAP, estado Ready to Submit, bundle id com.gamevoice.ios y Sandbox Apple ID."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "En debug, attachez Configuration.storekit au scheme. En release, créez les 4 IAP consommables dans App Store Connect."
+            "value": "Sur appareil (xcodebuild/devicectl), la config StoreKit ne s’applique pas. Il faut: Paid Apps Agreement Active, prix+localisation par IAP, statut Ready to Submit, bundle id com.gamevoice.ios, Sandbox Apple ID."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "调试时请将 Configuration.storekit 挂到 Scheme；正式版需在 App Store Connect 创建四个消耗型内购。"
+            "value": "真机（xcodebuild/devicectl）不会使用 StoreKit 配置。需：Paid Apps 协议已生效、每个 IAP 有价格与本地化、状态为 Ready to Submit、Bundle ID 为 com.gamevoice.ios、并登录 Sandbox Apple ID。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для отладки подключите Configuration.storekit к схеме. Для релиза создайте 4 потребляемых IAP в App Store Connect."
+            "value": "На устройстве (xcodebuild/devicectl) StoreKit config не действует. Нужны: Active Paid Apps Agreement, цена и локализация у каждого IAP, статус Ready to Submit, bundle id com.gamevoice.ios, Sandbox Apple ID."
           }
         }
       }

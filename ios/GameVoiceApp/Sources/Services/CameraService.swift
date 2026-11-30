@@ -214,6 +214,25 @@ final class CameraService: NSObject {
         }
     }
 
+    /// Re-read RotationCoordinator angles and apply. Call on every orientation /
+    /// layout pass so portrait→landscape→portrait restores a live preview.
+    func refreshOrientation() {
+        guard let preview = previewLayer, let output = videoOutput else { return }
+        if #available(iOS 17.0, *) {
+            if let coordinator = rotationCoordinator {
+                applyRotation(
+                    previewAngle: coordinator.videoRotationAngleForHorizonLevelPreview,
+                    captureAngle: coordinator.videoRotationAngleForHorizonLevelCapture,
+                    preview: preview,
+                    output: output
+                )
+            } else if let device = captureDevice {
+                // Coordinator may have been lost; rebuild.
+                installRotationCoordinator(device: device, preview: preview, output: output)
+            }
+        }
+    }
+
     /// Sensor→oriented ROI mapping from capture `videoRotationAngle`.
     /// 90° ≈ portrait (.right), 0° ≈ landscapeLeft (.up), 180° ≈ landscapeRight (.down).
     static func roiOrientation(forVideoRotationAngle angle: Double) -> CGImagePropertyOrientation {

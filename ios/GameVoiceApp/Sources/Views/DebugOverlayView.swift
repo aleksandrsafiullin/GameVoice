@@ -72,6 +72,18 @@ struct DebugOverlayView: View {
                         debugRow("Error", vm.debugInfo.lastError).foregroundStyle(.red)
                     }
 
+                    Divider().background(.white.opacity(0.4))
+                    let tipIDs = vm.debugInfo.tipRequestedIDs
+                    debugRow("TipAsk", tipIDs.isEmpty ? "—" : tipIDs.map { $0.split(separator: ".").last.map(String.init) ?? $0 }.joined(separator: ","))
+                    debugRow("TipGot", vm.debugInfo.tipReturnedCount < 0 ? "—" : "\(vm.debugInfo.tipReturnedCount)")
+                    if !vm.debugInfo.tipLoadError.isEmpty {
+                        debugRow("TipErr", vm.debugInfo.tipLoadError).foregroundStyle(.red)
+                    }
+                    if !vm.debugInfo.tipLoadNote.isEmpty {
+                        debugRow("TipNote", String(vm.debugInfo.tipLoadNote.prefix(48)))
+                            .foregroundStyle(.orange)
+                    }
+
                     // ROI crop thumbnail — the exact image slice Vision processes
                     if let crop = vm.debugInfo.lastROICrop {
                         VStack(alignment: .leading, spacing: 2) {

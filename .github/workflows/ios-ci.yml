@@ -54,6 +54,9 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Export Localizable.xcstrings → .lproj
+        run: python3 ios/scripts/export_localizations.py
+
       - name: Check localization completeness
         run: python3 ios/scripts/check_localizations.py
 

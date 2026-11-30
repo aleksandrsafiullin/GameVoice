@@ -91,6 +91,14 @@ final class AppViewModel: ObservableObject {
                 self?.cameraPreviewLayer = layer   // triggers CameraPreviewView.updateUIView
             }
         }
+        // Mirror StoreKit tip diagnostics into the debug overlay.
+        self.tipStore.onDiagnostics = { [weak self] requested, count, error, note in
+            guard let self else { return }
+            self.debugInfo.tipRequestedIDs = requested
+            self.debugInfo.tipReturnedCount = count
+            self.debugInfo.tipLoadError = error
+            self.debugInfo.tipLoadNote = note
+        }
         Task { await self.setup() }
     }
 

@@ -128,6 +128,28 @@ final class ROICoordinateTests: XCTestCase {
         XCTAssertEqual(CameraService.sensorVisionOrientation(for: .landscapeRight), .down)
     }
 
+    func testOrientationRoundTrip_roiAndPreviewFrame() {
+        // portrait (90°) → landscape (0°) → portrait (90°) must restore ROI mapping
+        // and preview-layer frame to the portrait geometry.
+        let angles: [Double] = [90, 0, 90]
+        let rois = angles.map { CameraService.roiOrientation(forVideoRotationAngle: $0) }
+        XCTAssertEqual(rois[0], .right)
+        XCTAssertEqual(rois[1], .up)
+        XCTAssertEqual(rois[2], .right, "Returning to portrait must restore .right ROI mapping")
+
+        let portrait = CGRect(x: 0, y: 0, width: 393, height: 852)
+        let landscape = CGRect(x: 0, y: 0, width: 852, height: 393)
+        let (afterLandscape, afterPortrait) = CameraPreviewLayout.roundTripFrames(
+            portrait: portrait, landscape: landscape
+        )
+        XCTAssertEqual(afterLandscape, landscape)
+        XCTAssertEqual(afterPortrait, portrait,
+                       "Preview layer frame must match portrait bounds after round-trip")
+
+        // Negative control: a stale landscape frame must NOT equal portrait.
+        XCTAssertNotEqual(afterLandscape, portrait)
+    }
+
     func testSubtitleRegionMapsConsistently_allOrientations_negativeControl() {
         // Same screen-normalized subtitle region (bottom-ish band) must produce a
         // Vision ROI whose area stays in the lower half for portrait/.right and

@@ -1,9 +1,12 @@
 import SwiftUI
 
 /// Shared (i) button + sheet for Settings rows.
+/// Keys are plain `String` resolved via `String(localized:)` so they hit the
+/// bundled `Localizable.strings` table (not a LocalizedStringKey that only
+/// participates in compile-time String Catalog extraction).
 struct SettingInfoButton: View {
-    let titleKey: LocalizedStringKey
-    let bodyKey: LocalizedStringKey
+    let titleKey: String
+    let bodyKey: String
 
     @State private var show = false
 
@@ -13,20 +16,20 @@ struct SettingInfoButton: View {
         } label: {
             Image(systemName: "info.circle")
                 .foregroundStyle(.secondary)
-                .accessibilityLabel(Text(titleKey))
+                .accessibilityLabel(Text(String(localized: String.LocalizationValue(titleKey))))
         }
         .buttonStyle(.plain)
         .sheet(isPresented: $show) {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(bodyKey)
+                        Text(String(localized: String.LocalizationValue(bodyKey)))
                             .font(.body)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding()
                 }
-                .navigationTitle(Text(titleKey))
+                .navigationTitle(String(localized: String.LocalizationValue(titleKey)))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -41,13 +44,13 @@ struct SettingInfoButton: View {
 
 /// Convenience: label + trailing info button.
 struct SettingLabelWithInfo: View {
-    let labelKey: LocalizedStringKey
-    let infoTitleKey: LocalizedStringKey
-    let infoBodyKey: LocalizedStringKey
+    let labelKey: String
+    let infoTitleKey: String
+    let infoBodyKey: String
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(labelKey)
+            Text(String(localized: String.LocalizationValue(labelKey)))
             SettingInfoButton(titleKey: infoTitleKey, bodyKey: infoBodyKey)
         }
     }

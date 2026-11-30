@@ -195,6 +195,33 @@ if INFO_PLIST.exists() and INFO_XCSTRINGS.exists():
 elif not INFO_XCSTRINGS.exists():
     errors.append(f"MISSING: {INFO_XCSTRINGS.relative_to(REPO_ROOT)}")
 
+# ── Check 5: Exported .lproj/Localizable.strings stay in sync with xcstrings ──
+# Device builds resolve via classic .strings (see export_localizations.py).
+LPROJ_ROOT = REPO_ROOT / "ios/GameVoiceApp/Resources"
+if strings:
+    for lang in sorted(REQUIRED_LANGS):
+        path = LPROJ_ROOT / f"{lang}.lproj" / "Localizable.strings"
+        if not path.exists():
+            errors.append(
+                f"MISSING exported {path.relative_to(REPO_ROOT)} — "
+                f"run ios/scripts/export_localizations.py"
+            )
+            continue
+        text = path.read_text(encoding="utf-8")
+        missing_in_lproj = []
+        for key in strings:
+            # Keys appear as "key" = "value";
+            needle = f'"{key}" ='
+            if needle not in text:
+                missing_in_lproj.append(key)
+        if missing_in_lproj:
+            errors.append(
+                f"{path.relative_to(REPO_ROOT)}: missing {len(missing_in_lproj)} key(s) "
+                f"(e.g. {missing_in_lproj[:3]}) — re-run export_localizations.py"
+            )
+        else:
+            print(f"OK: {path.relative_to(REPO_ROOT)} has all {len(strings)} catalog keys")
+
 # ── Report ────────────────────────────────────────────────────────────────────
 if errors:
     print(f"\nLOCALIZATION ERRORS ({len(errors)} found):")
