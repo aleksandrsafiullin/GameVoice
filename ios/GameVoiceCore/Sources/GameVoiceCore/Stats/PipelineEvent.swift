@@ -16,6 +16,7 @@ public struct PipelineEvent: Identifiable, Codable {
     public let timestamp: Date
     public let kind: EventKind
     public let text: String
+    public let speaker: String?     // non-nil when a speaker label was parsed
     public let detail: String
 
     // Latency breakdown (nil if not measured)
@@ -26,6 +27,7 @@ public struct PipelineEvent: Identifiable, Codable {
     public init(
         kind: EventKind,
         text: String,
+        speaker: String? = nil,
         detail: String = "",
         captureToOCRMs: Double? = nil,
         ocrToSynthMs: Double? = nil,
@@ -35,6 +37,7 @@ public struct PipelineEvent: Identifiable, Codable {
         self.timestamp = Date()
         self.kind = kind
         self.text = text
+        self.speaker = speaker
         self.detail = detail
         self.captureToOCRMs = captureToOCRMs
         self.ocrToSynthMs = ocrToSynthMs

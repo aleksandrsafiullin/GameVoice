@@ -6,13 +6,23 @@ public struct SpeechItem: Equatable {
     public let id: UUID
     public let text: String
     public let normalized: String
+    public let speaker: String?
+    public let voiceAssignment: VoiceAssignment?
     public let enqueuedAt: Double
 
     /// `enqueuedAt` defaults to now; pass a value for deterministic testing.
-    public init(text: String, normalized: String = "", enqueuedAt: Double? = nil) {
+    public init(
+        text: String,
+        normalized: String = "",
+        speaker: String? = nil,
+        voiceAssignment: VoiceAssignment? = nil,
+        enqueuedAt: Double? = nil
+    ) {
         self.id = UUID()
         self.text = text
         self.normalized = normalized.isEmpty ? normalizeForCompare(text) : normalized
+        self.speaker = speaker
+        self.voiceAssignment = voiceAssignment
         self.enqueuedAt = enqueuedAt ?? ProcessInfo.processInfo.systemUptime
     }
 }

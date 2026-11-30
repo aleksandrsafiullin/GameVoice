@@ -24,6 +24,11 @@ final class AppViewModel: ObservableObject {
     var speechQueue: SpeechQueueManager?
     let keychain = KeychainStorage.shared
 
+    // MARK: - Character voices
+    @Published var voiceMapping: VoiceMapping
+    // Per-(providerID, voiceID) provider instances for per-character synthesis
+    var voiceProviders: [VoiceProviderKey: any TTSProvider] = [:]
+
     // MARK: - App services
     let ocrService: OCRService
     var cameraService: CameraService?
@@ -45,7 +50,13 @@ final class AppViewModel: ObservableObject {
             textExpirySec: loaded.textExpirySec
         )
         self.ocrService = OCRService()
-
+        // Load persisted voice mapping or start with GTA VI preset
+        if let snapData = UserDefaults.standard.data(forKey: "VoiceMapping_v1"),
+           let snap = try? JSONDecoder().decode(VoiceMapping.Snapshot.self, from: snapData) {
+            self.voiceMapping = VoiceMapping(snapshot: snap)
+        } else {
+            self.voiceMapping = VoiceMapping.gtaVIPreset(providerID: loaded.selectedProviderID)
+        }
         Task { await self.setup() }
     }
 
@@ -73,6 +84,9 @@ final class AppViewModel: ObservableObject {
             .sink { [weak self] _ in self?.updateRouteDescription() }
             .store(in: &cancellables)
         updateRouteDescription()
+
+        // Build per-voice provider pool
+        rebuildVoiceProviders()
 
         // Setup camera or demo source
         if settings.demoModeEnabled {
@@ -138,20 +152,29 @@ final class AppViewModel: ObservableObject {
             Task { @MainActor in self?.statusMessage = "Ошибка TTS: \(error.localizedDescription)" }
         }
 
+        let voiceProviderSnapshot = voiceProviders
         speechQueue = SpeechQueueManager(
             dropPolicy: settings.dropPolicy,
             maxQueueSize: settings.maxQueueSize,
             maxAgeSec: settings.maxQueueAgeSec,
             synthesize: { item in
-                // Check cache first
-                if let prov = provider {
-                    let cached = cache.get(provider: prov.info.id, voice: "default", text: item.text)
-                    if let data = cached { return data }
-                    let data = try await prov.synthesize(text: item.text)
-                    cache.set(provider: prov.info.id, voice: "default", text: item.text, data: data)
-                    return data
+                // Resolve provider: use per-voice provider if available, else default
+                let prov: (any TTSProvider)?
+                if let assignment = item.voiceAssignment {
+                    let key = VoiceProviderKey(providerID: assignment.providerID, voiceID: assignment.voiceID)
+                    prov = voiceProviderSnapshot[key] ?? provider
+                } else {
+                    prov = provider
                 }
-                throw TTSError.notConfigured("Нет провайдера TTS")
+                guard let prov else { throw TTSError.notConfigured("Нет провайдера TTS") }
+                // Cache key includes voice ID for per-character separation
+                let voiceID = item.voiceAssignment?.voiceID ?? "default"
+                if let cached = cache.get(provider: prov.info.id, voice: voiceID, text: item.text) {
+                    return cached
+                }
+                let data = try await prov.synthesize(text: item.text)
+                cache.set(provider: prov.info.id, voice: voiceID, text: item.text, data: data)
+                return data
             },
             play: { _, data in
                 try await AudioSessionManager.shared.play(data: data)
@@ -223,24 +246,39 @@ final class AppViewModel: ObservableObject {
             stabilizer.clear()
             return
         }
-        let result = stabilizer.update(rawText: text)
+        // 1. Parse speaker label
+        let parsed = parseSubtitle(text)
+        // 2. Stabilizer deduplicates on the TEXT part (not the full raw line with speaker)
+        let result = stabilizer.update(rawText: parsed.text)
         guard result.shouldSpeak else {
             if !result.skipReason.isEmpty && result.skipReason.contains("уже") {
-                statsTracker.record(PipelineEvent(kind: .deduped, text: result.text))
+                statsTracker.record(PipelineEvent(kind: .deduped, text: result.text, speaker: parsed.speaker))
             }
             return
         }
         stabilizer.markSpoken(result.normalized)
         var t = token
         t.synthStartTime = ProcessInfo.processInfo.systemUptime
-        let item = SpeechItem(text: result.text, normalized: result.normalized)
+        // 3. Look up voice for this speaker
+        let assignment = voiceMapping.assignment(for: parsed.speaker)
+        let item = SpeechItem(
+            text: result.text,
+            normalized: result.normalized,
+            speaker: parsed.speaker,
+            voiceAssignment: assignment
+        )
         speechQueue?.enqueue(item)
         statsTracker.record(PipelineEvent(
             kind: .spoken,
             text: result.text,
+            speaker: parsed.speaker,
             captureToOCRMs: t.captureToOCRMs,
             ocrToSynthMs: t.ocrToSynthMs
         ))
+        // 4. Notify about unknown speakers for auto-learn
+        if !voiceMapping.unknownSpeakers.isEmpty {
+            objectWillChange.send()
+        }
     }
 
     // MARK: - Settings updates
@@ -253,11 +291,13 @@ final class AppViewModel: ObservableObject {
         stabilizer.stabilityCount = settings.stabilityCount
         activeTTSProvider = ttsRegistry?.provider(for: settings.selectedProviderID)
         applyAPIKeys()
+        rebuildVoiceProviders()
     }
 
     func saveAPIKey(_ value: String, for key: KeychainKey) {
         try? keychain.set(value, for: key)
         applyAPIKeys()
+        rebuildVoiceProviders()
     }
 
     // MARK: - Audio route

@@ -16,13 +16,14 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                providerSection
-                ocrSection
-                stabilizerSection
-                queueSection
-                audioSection
-                cacheSection
-                demoSection
+            providerSection
+            characterVoicesNavigationSection
+            ocrSection
+            stabilizerSection
+            queueSection
+            audioSection
+            cacheSection
+            demoSection
             }
             .navigationTitle("Настройки")
             .navigationBarTitleDisplayMode(.inline)
@@ -143,6 +144,32 @@ struct SettingsView: View {
                 Text(testResult)
                     .font(.caption)
                     .foregroundStyle(testResult.hasPrefix("✓") ? .green : .red)
+            }
+        }
+    }
+
+    // MARK: - Character voices navigation
+
+    private var characterVoicesNavigationSection: some View {
+        Section {
+            NavigationLink {
+                CharacterVoicesView()
+                    .environmentObject(vm)
+            } label: {
+                HStack {
+                    Label("Голоса персонажей", systemImage: "person.2")
+                    Spacer()
+                    let count = vm.voiceMapping.allMappedNames.count
+                    if count > 0 {
+                        Text("\(count) назначено")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if !vm.voiceMapping.unknownSpeakers.isEmpty {
+                        Image(systemName: "exclamationmark.circle")
+                            .foregroundStyle(.orange)
+                    }
+                }
             }
         }
     }

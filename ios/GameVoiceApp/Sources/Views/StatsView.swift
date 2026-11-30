@@ -99,11 +99,18 @@ struct StatsView: View {
 
     private func eventRow(_ event: PipelineEvent) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack {
+            HStack(alignment: .top) {
                 eventBadge(event.kind)
-                Text(event.text.prefix(60))
-                    .font(.caption)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 1) {
+                    if let speaker = event.speaker {
+                        Text(speaker)
+                            .font(.caption2.bold())
+                            .foregroundStyle(.orange)
+                    }
+                    Text(event.text.prefix(60))
+                        .font(.caption)
+                        .lineLimit(1)
+                }
                 Spacer()
                 Text(timeString(event.timestamp))
                     .font(.caption2)

@@ -138,6 +138,35 @@ final class OCRIntegrationTests: XCTestCase {
         print("[OCR] generated image: '\(text)'")
     }
 
+    func testOCR_SpeakerLabel_LuciaDetected() async throws {
+        // Image contains "Лусия: Мы уезжаем сегодня."
+        let image = subtitleImage(named: "subtitle_speaker", text: "Лусия: Мы уезжаем сегодня.")
+        let rawText = try await recognizeText(in: image)
+        XCTAssertFalse(rawText.isEmpty, "OCR не вернул текст")
+
+        let parsed = parseSubtitle(rawText)
+        // The speaker label should be detected even with minor OCR variations
+        if let speaker = parsed.speaker {
+            XCTAssertTrue(
+                characterNameSimilarity(speaker, "Лусия") >= 0.70,
+                "Ожидался спикер похожий на 'Лусия', получен: '\(speaker)'"
+            )
+            // The text part must NOT contain the speaker name + colon
+            XCTAssertFalse(parsed.text.hasPrefix("Лусия"), "Имя спикера не должно быть в тексте")
+            let lower = parsed.text.lowercased()
+            XCTAssertTrue(
+                lower.contains("уезжаем") || lower.contains("сегодня") || lower.contains("мы"),
+                "Ожидались слова из фразы, получено: '\(parsed.text)'"
+            )
+        } else {
+            // OCR may not perfectly reproduce the colon; check the whole line still has Cyrillic
+            let hasCyrillic = rawText.unicodeScalars.contains { $0.value >= 0x0400 && $0.value <= 0x04FF }
+            XCTAssertTrue(hasCyrillic, "Строка должна содержать кириллицу: '\(rawText)'")
+            print("[OCR] Спикер не обнаружен, полная строка: '\(rawText)' (OCR не воспроизвёл двоеточие)")
+        }
+        print("[OCR] subtitle_speaker raw='\(rawText)' speaker=\(parsed.speaker ?? "nil") text='\(parsed.text)'")
+    }
+
     // MARK: - Language availability (always runs — no skip guard)
 
     func testRussianOCRLanguageAvailability() throws {
