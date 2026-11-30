@@ -88,6 +88,7 @@ jobs:
             -clonedSourcePackagesDirPath SourcePackages \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
             DEVELOPMENT_TEAM=""
 
       - name: Run app tests (OCR integration)
@@ -105,6 +106,7 @@ jobs:
             -clonedSourcePackagesDirPath SourcePackages \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
             DEVELOPMENT_TEAM="" \
             -parallel-testing-enabled NO \
             -resultBundlePath "$RUNNER_TEMP/GameVoiceAppTests.xcresult"
