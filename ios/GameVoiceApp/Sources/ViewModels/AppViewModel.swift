@@ -55,15 +55,6 @@ final class AppViewModel: ObservableObject {
             textExpirySec: loaded.textExpirySec
         )
         self.ocrService = OCRService()
-        // Initialize CameraService eagerly (session not started yet).
-        // This ensures cameraService is non-nil when CameraPreviewView.makeUIView fires.
-        if !loaded.demoModeEnabled {
-            let camera = CameraService()
-            self.cameraService = camera
-            camera.onPreviewLayerReady = { [weak self] layer in
-                self?.cameraPreviewLayer = layer   // triggers updateUIView
-            }
-        }
         // AdMob: use real provider only when NOT adFree
         let isAdFreeNow = AdFreeEntitlement.shared.readAny()
 #if canImport(GoogleMobileAds)
@@ -83,6 +74,15 @@ final class AppViewModel: ObservableObject {
             self.voiceMapping = VoiceMapping(snapshot: snap)
         } else {
             self.voiceMapping = VoiceMapping.gtaVIPreset(providerID: loaded.selectedProviderID)
+        }
+        // Initialize CameraService eagerly — after all stored properties are set,
+        // so [weak self] is legal. Session not started yet; that happens in makeUIView.
+        if !loaded.demoModeEnabled {
+            let camera = CameraService()
+            self.cameraService = camera
+            camera.onPreviewLayerReady = { [weak self] layer in
+                self?.cameraPreviewLayer = layer   // triggers CameraPreviewView.updateUIView
+            }
         }
         Task { await self.setup() }
     }
