@@ -183,15 +183,18 @@ final class PipelineIntegrationTests: XCTestCase {
         // 1. Portrait image with subtitle at bottom 25%
         let portraitCG = generatedMandyImage()
 
-        // 2. Rotate 90° CW → landscape 1920×1080 (simulates camera output)
+        // 2. Rotate 90° CW -> landscape 1920x1080 (simulates camera output with .right orientation).
+        // UIImage.draw(in:) handles UIKit Y-flip correctly; CGContext.draw(CGImage) does not.
+        // After 90° CW: portrait bottom (y_max) -> landscape left (x_min).
+        let portraitUI = UIImage(cgImage: portraitCG)
         let landscapeSize = CGSize(width: portraitCG.height, height: portraitCG.width)
         let renderer = UIGraphicsImageRenderer(size: landscapeSize)
         let landscapeUI = renderer.image { ctx in
             ctx.cgContext.translateBy(x: landscapeSize.width, y: 0)
             ctx.cgContext.rotate(by: .pi / 2)
-            ctx.cgContext.draw(portraitCG, in: CGRect(x: 0, y: 0,
-                                                       width: portraitCG.width,
-                                                       height: portraitCG.height))
+            portraitUI.draw(in: CGRect(x: 0, y: 0,
+                                        width: portraitUI.size.width,
+                                        height: portraitUI.size.height))
         }
         guard let landscapeCG = landscapeUI.cgImage else {
             XCTFail("Failed to create landscape CGImage"); return
