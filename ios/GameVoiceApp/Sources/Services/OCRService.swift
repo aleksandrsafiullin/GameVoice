@@ -197,9 +197,11 @@ final class OCRService {
         recognizeCGImage(cgImage, visionROI: visionROI, language: language, completion: completion)
     }
 
+    /// Recognise in a CGImage with explicit orientation (used in tests to simulate camera orientation).
     func recognizeCGImage(
         _ cgImage: CGImage,
         visionROI: CGRect,
+        orientation: CGImagePropertyOrientation = .up,
         language: String = "en-US",
         completion: @escaping @Sendable (OCRResult?) async -> Void
     ) {
@@ -222,7 +224,7 @@ final class OCRService {
             request.usesLanguageCorrection = true
             request.minimumTextHeight = 0.0
             request.regionOfInterest = visionROI
-            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+            let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
             try? handler.perform([request])
         }
     }
