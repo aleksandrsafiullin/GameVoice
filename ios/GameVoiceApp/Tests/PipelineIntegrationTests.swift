@@ -168,12 +168,11 @@ final class PipelineIntegrationTests: XCTestCase {
             print("[Pipeline] Warning: speaker was nil — colon may not have been recognized in OCR")
         }
     }
-}
 
     // MARK: - Landscape CVPixelBuffer test (simulates real camera output)
     //
-    // The back camera outputs 1920x1080 landscape. We generate a portrait image with
-    // subtitle at bottom 25%, rotate 90 CW to get landscape (what camera outputs),
+    // The back camera outputs 1920×1080 landscape. We generate a portrait image with
+    // subtitle at bottom 25%, rotate 90° CW → landscape (what the sensor captures),
     // then verify Vision + correct ROI conversion finds the subtitle.
 
     func testMandyLandscapeBuffer() async throws {
@@ -184,7 +183,7 @@ final class PipelineIntegrationTests: XCTestCase {
         // 1. Portrait image with subtitle at bottom 25%
         let portraitCG = generatedMandyImage()
 
-        // 2. Rotate 90 CW -> landscape 1920x1080 (what camera captures)
+        // 2. Rotate 90° CW → landscape 1920×1080 (simulates camera output)
         let landscapeSize = CGSize(width: portraitCG.height, height: portraitCG.width)
         let renderer = UIGraphicsImageRenderer(size: landscapeSize)
         let landscapeUI = renderer.image { ctx in
@@ -203,14 +202,16 @@ final class PipelineIntegrationTests: XCTestCase {
             XCTFail("Failed to create CVPixelBuffer"); return
         }
 
-        // 4. Compute Vision ROI for bottom 25% of portrait.
-        // In sensor/landscape space (output of metadataOutputRectConverted):
-        //   portrait bottom 25% -> landscape left 25%: sensorRect=(0,0,0.25,1)
+        // 4. Compute Vision ROI for bottom 25% of the portrait preview.
+        //    metadataOutputRectConverted maps portrait-bottom-25% → sensor left-25%:
+        //    sensorRect = (x:0, y:0, w:0.25, h:1.0)
         let sensorRect = CGRect(x: 0.0, y: 0.0, width: 0.25, height: 1.0)
         let visionROI = OCRService.visionROI(fromSensorRect: sensorRect, orientation: .right)
         // Expected: visionROI = (0, 0, 1, 0.25)
-        XCTAssertEqual(visionROI, CGRect(x: 0, y: 0, width: 1, height: 0.25),
-                       "visionROI for bottom 25% must map to Vision bottom-25%")
+        XCTAssertEqual(visionROI.minX,  0.0,  accuracy: 0.001)
+        XCTAssertEqual(visionROI.minY,  0.0,  accuracy: 0.001)
+        XCTAssertEqual(visionROI.width, 1.0,  accuracy: 0.001)
+        XCTAssertEqual(visionROI.height, 0.25, accuracy: 0.001)
 
         // 5. Run OCR on the landscape buffer with .right orientation
         let ocrService = OCRService()
@@ -242,11 +243,10 @@ final class PipelineIntegrationTests: XCTestCase {
         }
 
         XCTAssertFalse(lastText.isEmpty,
-                       "OCR must return text from landscape buffer; visionROI=\(visionROI)")
+                       "OCR must return text from landscape buffer (visionROI=\(visionROI))")
         XCTAssertTrue(spokenSomething,
-                      "Pipeline must enqueue the subtitle from landscape buffer. OCR: '\(lastText)'")
-        print("[LandscapeTest] text='\(lastText)' speaker=\(spokenSpeaker ?? "nil")")
-
+                      "Pipeline must enqueue subtitle from landscape buffer. OCR: '\(lastText)'")
+        print("[LandscapeTest] text='\(lastText)' speaker=\(spokenSpeaker ?? \"nil\")")
         if let speaker = spokenSpeaker {
             XCTAssertGreaterThan(characterNameSimilarity(speaker, "Mandy"), 0.70,
                                  "Speaker should be Mandy, got '\(speaker)'")
@@ -275,3 +275,4 @@ final class PipelineIntegrationTests: XCTestCase {
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         return buffer
     }
+}
