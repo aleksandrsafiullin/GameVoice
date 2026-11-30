@@ -231,4 +231,57 @@ final class SpeakerParserTests: XCTestCase {
         XCTAssertEqual(utterances[0].0, "Hank")
         XCTAssertEqual(utterances[1].0, "Bert")
     }
+
+    // MARK: - Continuation lines (unlabeled → previous speaker)
+
+    func testContinuationLines_mergeIntoJasonBlock() {
+        let raw = """
+        Джейсон: Ага— Э-э, я приехал за Люсией Каминос.
+        Её должны выпустить сегодня.
+        """
+        let lines = parseSubtitleLines(raw, requireCyrillic: true)
+        XCTAssertEqual(lines.count, 1, "Continuation must merge into one block")
+        XCTAssertEqual(lines[0].speaker, "Джейсон")
+        XCTAssertTrue(lines[0].text.contains("приехал"), "Must keep first sentence")
+        XCTAssertTrue(lines[0].text.contains("выпустить"), "Must keep continuation")
+    }
+
+    func testContinuationBlock_stabilizesOnceWithJitter() {
+        let variants = [
+            "Джейсон: Ага— Э-э, я приехал за Люсией Каминос.\nЕё должны выпустить сегодня.",
+            "Джейсон: Ага- Э-э, я приехал за Люсией Каминос.\nЕе должны выпустить сегодня.",
+            "Джейсон: Ага— Э-э, я приехал за Люсией Каминос.\nЕё должны выпустить сегодня.",
+        ]
+        let stab = SubtitleStabilizer(
+            settleMs: 0, stabilityCount: 2, cooldownMs: 0,
+            textExpirySec: 60, requireCyrillic: true, gapToleranceSec: 1.0
+        )
+        var speakCount = 0
+        var lastSpeaker: String?
+        var lastText = ""
+        for (i, raw) in variants.enumerated() {
+            let lines = parseSubtitleLines(raw, requireCyrillic: true)
+            XCTAssertEqual(lines.count, 1, "variant \(i) must be one block")
+            let parsed = lines[0]
+            let r = stab.update(rawText: parsed.text)
+            if r.shouldSpeak {
+                speakCount += 1
+                stab.markSpoken(r.normalized)
+                lastSpeaker = parsed.speaker
+                lastText = r.text
+            }
+        }
+        // Feed a few more frames of the same block
+        for _ in 0..<5 {
+            let lines = parseSubtitleLines(variants[0], requireCyrillic: true)
+            let r = stab.update(rawText: lines[0].text)
+            if r.shouldSpeak {
+                speakCount += 1
+                stab.markSpoken(r.normalized)
+            }
+        }
+        XCTAssertEqual(speakCount, 1, "Joined block with OCR jitter must speak once")
+        XCTAssertEqual(lastSpeaker, "Джейсон")
+        XCTAssertTrue(lastText.contains("приехал") || lastText.contains("выпустить"))
+    }
 }

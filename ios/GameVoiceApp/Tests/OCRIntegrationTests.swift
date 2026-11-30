@@ -97,9 +97,7 @@ final class OCRIntegrationTests: XCTestCase {
     // MARK: - Russian
 
     func testOCR_Russian_SpeakerLabel() async throws {
-        guard isSupported("ru-RU") else {
-            throw XCTSkip("ru-RU не поддерживается на этом раннере")
-        }
+        XCTAssertTrue(isSupported("ru-RU"), "ru-RU must be supported on CI")
         let image = subtitleImage(named: "ocr_ru", text: "Лусия: Мы уезжаем сегодня.")
         let text = try await recognizeText(in: image, language: "ru-RU")
         XCTAssertFalse(text.isEmpty)
@@ -116,9 +114,7 @@ final class OCRIntegrationTests: XCTestCase {
     // MARK: - English
 
     func testOCR_English_SpeakerLabel() async throws {
-        guard isSupported("en-US") else {
-            throw XCTSkip("en-US not supported on this runner")
-        }
+        XCTAssertTrue(isSupported("en-US"), "en-US must be supported on CI")
         let image = subtitleImage(named: "ocr_en", text: "Lucia: We are leaving today.")
         let text = try await recognizeText(in: image, language: "en-US")
         XCTAssertFalse(text.isEmpty)
@@ -132,9 +128,7 @@ final class OCRIntegrationTests: XCTestCase {
     // MARK: - Spanish
 
     func testOCR_Spanish_SpeakerLabel() async throws {
-        guard isSupported("es-ES") else {
-            throw XCTSkip("es-ES not supported on this runner")
-        }
+        XCTAssertTrue(isSupported("es-ES"), "es-ES must be supported on CI")
         let image = subtitleImage(named: "ocr_es", text: "Lucia: Nos vamos hoy.")
         let text = try await recognizeText(in: image, language: "es-ES")
         XCTAssertFalse(text.isEmpty)
@@ -148,9 +142,7 @@ final class OCRIntegrationTests: XCTestCase {
     // MARK: - French
 
     func testOCR_French_SpeakerLabel() async throws {
-        guard isSupported("fr-FR") else {
-            throw XCTSkip("fr-FR not supported on this runner")
-        }
+        XCTAssertTrue(isSupported("fr-FR"), "fr-FR must be supported on CI")
         let image = subtitleImage(named: "ocr_fr", text: "Lucia: Nous partons aujourd'hui.")
         let text = try await recognizeText(in: image, language: "fr-FR")
         XCTAssertFalse(text.isEmpty)
@@ -164,9 +156,7 @@ final class OCRIntegrationTests: XCTestCase {
     // MARK: - Chinese
 
     func testOCR_Chinese_SpeakerLabel() async throws {
-        guard isSupported("zh-Hans") else {
-            throw XCTSkip("zh-Hans not supported on this runner")
-        }
+        XCTAssertTrue(isSupported("zh-Hans"), "zh-Hans must be supported on CI")
         let image = subtitleImage(named: "ocr_zh", text: "露西亚：我们今天离开。")
         let text = try await recognizeText(in: image, language: "zh-Hans")
         XCTAssertFalse(text.isEmpty)
@@ -179,9 +169,7 @@ final class OCRIntegrationTests: XCTestCase {
     // MARK: - Arabic
 
     func testOCR_Arabic_SpeakerLabel() async throws {
-        guard isSupported("ar-SA") else {
-            throw XCTSkip("ar-SA not supported on this runner")
-        }
+        XCTAssertTrue(isSupported("ar-SA"), "ar-SA must be supported on CI")
         let image = subtitleImage(named: "ocr_ar", text: "لوسيا: نحن نغادر اليوم.")
         let text = try await recognizeText(in: image, language: "ar-SA")
         XCTAssertFalse(text.isEmpty)
@@ -195,9 +183,7 @@ final class OCRIntegrationTests: XCTestCase {
     // MARK: - Previous tests (kept for regression)
 
     func testOCR_CyrillicTextRecognizedAsCyrillic() async throws {
-        guard isSupported("ru-RU") else {
-            throw XCTSkip("ru-RU not supported on this runner")
-        }
+        XCTAssertTrue(isSupported("ru-RU"), "ru-RU must be supported on CI")
         let image = generatedSubtitleImage(text: "Привет мир")
         let text = try await recognizeText(in: image, language: "ru-RU")
         XCTAssertFalse(text.isEmpty)
@@ -207,7 +193,7 @@ final class OCRIntegrationTests: XCTestCase {
     }
 
     func testOCR_Subtitle01() async throws {
-        guard isSupported("ru-RU") else { throw XCTSkip("ru-RU not supported") }
+        XCTAssertTrue(isSupported("ru-RU"), "ru-RU must be supported on CI")
         let image = subtitleImage(named: "subtitle_01", text: "Привет, я здесь.")
         let text = try await recognizeText(in: image, language: "ru-RU")
         let hasCyrillic = text.unicodeScalars.contains { $0.value >= 0x0400 && $0.value <= 0x04FF }
@@ -216,7 +202,7 @@ final class OCRIntegrationTests: XCTestCase {
     }
 
     func testOCR_Subtitle02() async throws {
-        guard isSupported("ru-RU") else { throw XCTSkip("ru-RU not supported") }
+        XCTAssertTrue(isSupported("ru-RU"), "ru-RU must be supported on CI")
         let image = subtitleImage(named: "subtitle_02", text: "Осторожно, стреляют!")
         let text = try await recognizeText(in: image, language: "ru-RU")
         XCTAssertFalse(text.isEmpty)
@@ -224,7 +210,7 @@ final class OCRIntegrationTests: XCTestCase {
     }
 
     func testOCR_Subtitle03() async throws {
-        guard isSupported("ru-RU") else { throw XCTSkip("ru-RU not supported") }
+        XCTAssertTrue(isSupported("ru-RU"), "ru-RU must be supported on CI")
         let image = subtitleImage(named: "subtitle_03", text: "Нам нужно убираться отсюда прямо сейчас.")
         let text = try await recognizeText(in: image, language: "ru-RU")
         XCTAssertFalse(text.isEmpty)
@@ -232,7 +218,7 @@ final class OCRIntegrationTests: XCTestCase {
     }
 
     func testOCR_SpeakerLabel_LuciaDetected() async throws {
-        guard isSupported("ru-RU") else { throw XCTSkip("ru-RU not supported") }
+        XCTAssertTrue(isSupported("ru-RU"), "ru-RU must be supported on CI")
         let image = subtitleImage(named: "subtitle_speaker", text: "Лусия: Мы уезжаем сегодня.")
         let text = try await recognizeText(in: image, language: "ru-RU")
         XCTAssertFalse(text.isEmpty)

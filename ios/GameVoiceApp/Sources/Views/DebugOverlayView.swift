@@ -64,6 +64,10 @@ struct DebugOverlayView: View {
                     if !vm.debugInfo.lastEnqueuedText.isEmpty {
                         debugRow("Enqueued", vm.debugInfo.lastEnqueuedText.prefix(30).description)
                     }
+                    if !vm.debugInfo.lastTTSVoiceID.isEmpty {
+                        debugRow("VoiceID", String(vm.debugInfo.lastTTSVoiceID.suffix(36)))
+                            .foregroundStyle(.mint)
+                    }
                     if !vm.debugInfo.lastError.isEmpty {
                         debugRow("Error", vm.debugInfo.lastError).foregroundStyle(.red)
                     }

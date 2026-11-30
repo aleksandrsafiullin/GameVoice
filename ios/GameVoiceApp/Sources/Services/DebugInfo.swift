@@ -38,6 +38,9 @@ final class DebugInfo: ObservableObject {
     @Published var queueDepth: Int = 0
     @Published var lastEnqueuedText: String = ""
 
+    // TTS
+    @Published var lastTTSVoiceID: String = ""
+
     // ROI crop thumbnail (the exact image slice Vision processes)
     @Published var lastROICrop: UIImage? = nil
 
@@ -54,6 +57,7 @@ final class DebugInfo: ObservableObject {
         stabilizerState = .empty; stabilizerSkipReason = ""
         lastParsedSpeaker = nil; lastParsedText = ""
         queueDepth = 0; lastEnqueuedText = ""
+        lastTTSVoiceID = ""
         lastError = ""; lastROICrop = nil
     }
 }

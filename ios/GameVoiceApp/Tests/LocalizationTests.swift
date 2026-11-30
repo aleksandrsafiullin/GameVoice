@@ -48,9 +48,8 @@ final class LocalizationTests: XCTestCase {
 
     private func loadCatalog() throws -> StringCatalog {
         let url = Self.xcstringsURL
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            throw XCTSkip("Localizable.xcstrings not found at \(url.path)")
-        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path),
+                      "Localizable.xcstrings not found at \(url.path)")
         return try JSONDecoder().decode(StringCatalog.self, from: Data(contentsOf: url))
     }
 

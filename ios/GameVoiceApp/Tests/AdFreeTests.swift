@@ -93,7 +93,9 @@ final class AdFreeTests: XCTestCase {
 
         let url = Self.storeKitURL
         guard FileManager.default.fileExists(atPath: url.path) else {
-            throw XCTSkip("Configuration.storekit not found — cannot run AdFreeTests")
+            XCTFail("Configuration.storekit not found — cannot run AdFreeTests")
+            throw NSError(domain: "AdFreeTests", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "storekit missing"])
         }
         do {
             session = try SKTestSession(contentsOf: url)
@@ -101,7 +103,8 @@ final class AdFreeTests: XCTestCase {
             session?.disableDialogs = true
             session?.clearTransactions()
         } catch {
-            throw XCTSkip("SKTestSession init failed: \(error.localizedDescription)")
+            XCTFail("SKTestSession init failed: \(error.localizedDescription)")
+            throw error
         }
     }
 

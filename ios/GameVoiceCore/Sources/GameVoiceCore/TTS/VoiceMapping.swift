@@ -3,7 +3,10 @@ import Foundation
 // MARK: - Voice assignment
 
 /// A specific voice within a provider, e.g. ("google_cloud", "ru-RU-Neural2-A").
-/// For AppleTTS, voiceID encodes a gender hint: "female_ru" or "male_ru".
+/// For Apple TTS, `voiceID` SHOULD be a concrete `AVSpeechSynthesisVoice.identifier`
+/// (e.g. `com.apple.voice.compact.ru-RU.Milena`). Legacy gender hints
+/// (`female_ru` / `male_ru`) are still accepted and auto-resolved to distinct
+/// installed identifiers at runtime.
 public struct VoiceAssignment: Codable, Equatable, Hashable {
     public let providerID: String    // TTSProviderID.rawValue
     public let voiceID: String       // provider-specific voice identifier

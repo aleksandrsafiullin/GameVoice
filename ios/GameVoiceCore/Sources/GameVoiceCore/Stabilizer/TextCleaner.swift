@@ -30,10 +30,20 @@ public func cleanRussianText(_ text: String) -> String {
 public func normalizeForCompare(_ text: String) -> String {
     guard !text.isEmpty else { return "" }
     var t = text.lowercased()
-    // Collapse whitespace
-    t = t.components(separatedBy: .whitespaces).filter { !$0.isEmpty }.joined(separator: " ")
+    // Cyrillic OCR jitter: ё (U+0451) → е (U+0435)
+    t = t.replacingOccurrences(of: "\u{0451}", with: "\u{0435}")
+    // Normalize dashes (em/en/minus/hyphen) to a single hyphen
+    for dash in ["\u{2014}", "\u{2013}", "\u{2212}", "\u{2012}"] {
+        t = t.replacingOccurrences(of: dash, with: "-")
+    }
+    // Strip quotes / apostrophes (OCR often swaps these)
+    for q in ["«", "»", "\"", "'", "\u{2018}", "\u{2019}", "\u{201C}", "\u{201D}", "`"] {
+        t = t.replacingOccurrences(of: q, with: "")
+    }
+    // Collapse all whitespace including newlines
+    t = t.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
     // Strip leading/trailing punctuation
-    let strip = CharacterSet(charactersIn: ".,!?;:— ")
+    let strip = CharacterSet(charactersIn: ".,!?;:—-()… ")
     t = t.trimmingCharacters(in: strip)
     return t
 }

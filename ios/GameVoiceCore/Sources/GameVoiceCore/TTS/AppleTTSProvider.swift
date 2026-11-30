@@ -24,30 +24,68 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
 
     public var selectedVoice: AVSpeechSynthesisVoice?
 
+    /// Identifier of the currently selected voice (for debug overlay / persistence).
+    public var selectedVoiceIdentifier: String? { selectedVoice?.identifier }
+
     public override init() {
         super.init()
         synthesizer.delegate = self
         selectedVoice = bestVoice(language: "ru")
-        ttsLog.info("AppleTTSProvider init, selected voice: \(self.selectedVoice?.name ?? "none")")
+        ttsLog.info("AppleTTSProvider init, selected voice: \(self.selectedVoice?.name ?? "none") id=\(self.selectedVoice?.identifier ?? "nil")")
     }
 
     // MARK: - Voice selection
 
     public func bestVoice(language: String) -> AVSpeechSynthesisVoice? {
-        let voices = AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language.hasPrefix(language) }
+        let voices = Self.installedVoices(languagePrefix: language)
         let ranked = voices.sorted { qualityRank($0.quality) > qualityRank($1.quality) }
         ttsLog.debug("Available \(language) voices: \(voices.map(\.name).joined(separator: ", "))")
         return ranked.first ?? AVSpeechSynthesisVoice(language: "\(language)-\(language.uppercased())")
     }
 
-    private func qualityRank(_ quality: AVSpeechSynthesisVoiceQuality) -> Int {
+    /// Select by concrete AVSpeechSynthesisVoice.identifier. Returns false if not installed.
+    @discardableResult
+    public func selectVoice(identifier: String) -> Bool {
+        guard let voice = AVSpeechSynthesisVoice(identifier: identifier) else {
+            ttsLog.warning("Voice identifier not installed: \(identifier)")
+            return false
+        }
+        selectedVoice = voice
+        return true
+    }
+
+    public static func installedVoices(languagePrefix: String) -> [AVSpeechSynthesisVoice] {
+        AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix(languagePrefix) }
+    }
+
+    public static func qualityRank(_ quality: AVSpeechSynthesisVoiceQuality) -> Int {
         switch quality {
         case .premium: return 3
         case .enhanced: return 2
         case .default: return 1
         @unknown default: return 0
         }
+    }
+
+    private func qualityRank(_ quality: AVSpeechSynthesisVoiceQuality) -> Int {
+        Self.qualityRank(quality)
+    }
+
+    public static func voiceInfo(from voice: AVSpeechSynthesisVoice) -> AppleVoiceInfo {
+        let gender: AppleVoiceGenderHint
+        switch voice.gender {
+        case .female: gender = .female
+        case .male: gender = .male
+        case .unspecified: gender = .unspecified
+        @unknown default: gender = .unspecified
+        }
+        return AppleVoiceInfo(
+            identifier: voice.identifier,
+            name: voice.name,
+            language: voice.language,
+            qualityRank: qualityRank(voice.quality),
+            gender: gender
+        )
     }
 
     public func checkLanguageSupport() throws {

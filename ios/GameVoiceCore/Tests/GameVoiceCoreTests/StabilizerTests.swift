@@ -45,6 +45,16 @@ final class StabilizerTests: XCTestCase {
         XCTAssertEqual(normalizeForCompare("  Мир  "), "мир")
     }
 
+    func testNormalizeForCompare_yoToYe() {
+        XCTAssertEqual(normalizeForCompare("Её должны"), normalizeForCompare("Ее должны"))
+    }
+
+    func testNormalizeForCompare_dashesAndQuotes() {
+        let a = normalizeForCompare("Ага— «Э-э», я приехал.")
+        let b = normalizeForCompare("Ага- Э-э, я приехал")
+        XCTAssertEqual(a, b)
+    }
+
     // MARK: - FuzzyMatcher
 
     func testSequenceRatioIdentical() {

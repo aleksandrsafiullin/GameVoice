@@ -195,7 +195,7 @@ final class AppViewModel: ObservableObject {
             dropPolicy: settings.dropPolicy,
             maxQueueSize: settings.maxQueueSize,
             maxAgeSec: settings.maxQueueAgeSec,
-            synthesize: { item in
+            synthesize: { [weak self] item in
                 // Resolve provider: use per-voice provider if available, else default
                 let prov: (any TTSProvider)?
                 if let assignment = item.voiceAssignment {
@@ -205,6 +205,14 @@ final class AppViewModel: ObservableObject {
                     prov = provider
                 }
                 guard let prov else { throw TTSError.notConfigured(NSLocalizedString("No TTS provider", bundle: .main, comment: "")) }
+                // Report the actual Apple voice identifier used
+                let resolvedID: String
+                if let apple = prov as? AppleTTSProvider {
+                    resolvedID = apple.selectedVoiceIdentifier ?? item.voiceAssignment?.voiceID ?? "default"
+                } else {
+                    resolvedID = item.voiceAssignment?.voiceID ?? "default"
+                }
+                Task { @MainActor in self?.debugInfo.lastTTSVoiceID = resolvedID }
                 // Cache key includes voice ID for per-character separation
                 let voiceID = item.voiceAssignment?.voiceID ?? "default"
                 if let cached = cache.get(provider: prov.info.id, voice: voiceID, text: item.text) {

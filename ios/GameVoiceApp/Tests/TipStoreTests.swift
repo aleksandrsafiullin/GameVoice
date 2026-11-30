@@ -53,10 +53,9 @@ final class TipStoreTests: XCTestCase {
         try super.setUpWithError()
         let url = Self.storeKitURL
         guard FileManager.default.fileExists(atPath: url.path) else {
-            throw XCTSkip(
-                "Configuration.storekit not found at \(url.path). " +
-                "This should not happen in CI — check that the file is committed."
-            )
+            XCTFail("Configuration.storekit not found at \(url.path)")
+            throw NSError(domain: "TipStoreTests", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "storekit missing"])
         }
         do {
             session = try SKTestSession(contentsOf: url)
@@ -64,11 +63,8 @@ final class TipStoreTests: XCTestCase {
             session?.disableDialogs = true
             session?.clearTransactions()
         } catch {
-            throw XCTSkip(
-                "SKTestSession(contentsOf:) failed: \(error). " +
-                "StoreKit testing requires iOS 14+ Simulator (we target iOS 17+). " +
-                "Actual error from runner: \(error.localizedDescription)"
-            )
+            XCTFail("SKTestSession init failed: \(error.localizedDescription)")
+            throw error
         }
         // Reset badge tier so tests are independent of execution order
         UserDefaults.standard.set(0, forKey: "TipBadgeTier_v1")
