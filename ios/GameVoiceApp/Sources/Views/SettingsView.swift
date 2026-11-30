@@ -17,6 +17,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
             providerSection
+            languageSection
             characterVoicesNavigationSection
             ocrSection
             stabilizerSection
@@ -24,6 +25,7 @@ struct SettingsView: View {
             audioSection
             cacheSection
             demoSection
+            tipJarSection
             }
             .navigationTitle("Настройки")
             .navigationBarTitleDisplayMode(.inline)
@@ -148,6 +150,19 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: - Language
+
+    private var languageSection: some View {
+        Section(String(localized: "Subtitle Language")) {
+            Picker(String(localized: "Subtitle Language"), selection: $vm.settings.subtitleLanguage) {
+                ForEach(SubtitleLanguage.allCases) { lang in
+                    Text(lang.displayName).tag(lang)
+                }
+            }
+            .pickerStyle(.menu)
+        }
+    }
+
     // MARK: - Character voices navigation
 
     private var characterVoicesNavigationSection: some View {
@@ -265,6 +280,24 @@ struct SettingsView: View {
                 Text("Тестовые изображения субтитров будут поданы в OCR-пайплайн вместо камеры.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: - Tip jar
+
+    private var tipJarSection: some View {
+        Section {
+            NavigationLink {
+                TipJarView()
+            } label: {
+                HStack {
+                    Label(String(localized: "Support the Author"), systemImage: "heart")
+                    Spacer()
+                    if let badge = vm.tipStore.badgeEmoji {
+                        Text(badge)
+                    }
+                }
             }
         }
     }

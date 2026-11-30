@@ -48,6 +48,9 @@ public struct AppSettings: Codable, Equatable {
     // Cache
     public var cacheMaxMB: Int = 100
 
+    // Language
+    public var subtitleLanguage: SubtitleLanguage = .russian
+
     // Demo
     public var demoModeEnabled: Bool = false
 

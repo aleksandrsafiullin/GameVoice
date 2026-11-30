@@ -1,0 +1,111 @@
+{
+  "identifier" : "GameVoice_Tips",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "groupID" : "",
+      "internalID" : "11111111-1111-1111-1111-111111111101",
+      "introductoryOffer" : null,
+      "localizations" : [
+        {
+          "description" : "Support the developer with a coffee",
+          "displayName" : "Small Tip",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Поддержите разработчика кофе",
+          "displayName" : "Маленькая благодарность",
+          "locale" : "ru_RU"
+        }
+      ],
+      "productID" : "com.gamevoice.tip.small",
+      "referenceName" : "Small Tip",
+      "subscriptionGroupID" : "",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : false,
+      "groupID" : "",
+      "internalID" : "11111111-1111-1111-1111-111111111102",
+      "introductoryOffer" : null,
+      "localizations" : [
+        {
+          "description" : "Support the developer with a meal",
+          "displayName" : "Medium Tip",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Поддержите разработчика обедом",
+          "displayName" : "Средняя благодарность",
+          "locale" : "ru_RU"
+        }
+      ],
+      "productID" : "com.gamevoice.tip.medium",
+      "referenceName" : "Medium Tip",
+      "subscriptionGroupID" : "",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "groupID" : "",
+      "internalID" : "11111111-1111-1111-1111-111111111103",
+      "introductoryOffer" : null,
+      "localizations" : [
+        {
+          "description" : "Support the developer generously",
+          "displayName" : "Large Tip",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Поддержите разработчика от души",
+          "displayName" : "Большая благодарность",
+          "locale" : "ru_RU"
+        }
+      ],
+      "productID" : "com.gamevoice.tip.large",
+      "referenceName" : "Large Tip",
+      "subscriptionGroupID" : "",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "groupID" : "",
+      "internalID" : "11111111-1111-1111-1111-111111111104",
+      "introductoryOffer" : null,
+      "localizations" : [
+        {
+          "description" : "Huge support for the developer",
+          "displayName" : "Huge Tip",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Огромная поддержка разработчику",
+          "displayName" : "Огромная благодарность",
+          "locale" : "ru_RU"
+        }
+      ],
+      "productID" : "com.gamevoice.tip.huge",
+      "referenceName" : "Huge Tip",
+      "subscriptionGroupID" : "",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_enabled" : true
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 2,
+    "minor" : 0,
+    "patch" : 0
+  }
+}

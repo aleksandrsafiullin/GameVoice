@@ -1,0 +1,12 @@
+// Ads.xcconfig — AdMob configuration
+// SAFE TO COMMIT: values below are Google's official public test IDs.
+// Before App Store submission, replace with your real IDs from AdMob console.
+// See ios/README.md → "Настройка рекламы (AdMob)" for instructions.
+
+// AdMob App ID — goes into Info.plist GADApplicationIdentifier via $(GAD_APPLICATION_ID)
+// Real ID format: ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX
+GAD_APPLICATION_ID = ca-app-pub-3940256099942544~1458002511
+
+// Banner ad unit ID — used at runtime in AdProvider
+// Real ID format: ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
+GAD_BANNER_AD_UNIT_ID = ca-app-pub-3940256099942544/2934735716

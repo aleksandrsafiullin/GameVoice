@@ -1,0 +1,156 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Settings" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "الإعدادات"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Settings"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Ajustes"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Paramètres"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Настройки"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "设置"}}
+      }
+    },
+    "Statistics" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "الإحصائيات"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Statistics"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Estadísticas"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Statistiques"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Статистика"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "统计"}}
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "ابدأ"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Start"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Iniciar"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Démarrer"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Старт"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "开始"}}
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "إيقاف"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Stop"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Detener"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Arrêter"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Стоп"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "停止"}}
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "تم"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Done"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Listo"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Terminé"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Готово"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "完成"}}
+      }
+    },
+    "Reset" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "إعادة تعيين"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Reset"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Restablecer"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Réinitialiser"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Сбросить"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "重置"}}
+      }
+    },
+    "TTS Provider" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "مزود TTS"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "TTS Provider"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Proveedor TTS"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Fournisseur TTS"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Провайдер TTS"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "TTS提供商"}}
+      }
+    },
+    "Subtitle Language" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "لغة الترجمة"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Subtitle Language"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Idioma de subtítulos"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Langue des sous-titres"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Язык субтитров"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "字幕语言"}}
+      }
+    },
+    "Support the Author" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "دعم المؤلف"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Support the Author"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Apoyar al autor"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Soutenir l'auteur"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Поддержать автора"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "支持作者"}}
+      }
+    },
+    "Character Voices" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "أصوات الشخصيات"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Character Voices"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Voces de personajes"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Voix des personnages"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Голоса персонажей"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "角色语音"}}
+      }
+    },
+    "Restore Purchases" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "استعادة المشتريات"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Restore Purchases"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Restaurar compras"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Restaurer les achats"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Восстановить покупки"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "恢复购买"}}
+      }
+    },
+    "Subtitle Region" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "منطقة الترجمة"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Subtitle Region"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Región de subtítulos"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Zone de sous-titres"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Регион субтитров"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "字幕区域"}}
+      }
+    },
+    "Cache" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "ذاكرة التخزين المؤقت"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Cache"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Caché"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Cache"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Кэш"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "缓存"}}
+      }
+    },
+    "Demo Mode" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "وضع العرض التوضيحي"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Demo Mode"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Modo de demostración"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Mode démo"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Демо-режим"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "演示模式"}}
+      }
+    },
+    "Thank You!" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "شكراً!"}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Thank You!"}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "¡Gracias!"}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Merci !"}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Спасибо!"}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "谢谢！"}}
+      }
+    }
+  },
+  "version" : "1.0"
+}

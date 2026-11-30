@@ -30,10 +30,11 @@ struct ContentView: View {
                 // Subtitle region overlay
                 SubtitleRegionOverlay()
 
-                // Bottom HUD
+                // Bottom HUD + ad banner (banner must not cover preview or subtitle region)
                 VStack {
                     Spacer()
                     bottomHUD
+                    BannerAdView()
                 }
             }
             .navigationTitle("GameVoice")

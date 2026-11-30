@@ -78,7 +78,8 @@ public func isSameSpeaker(_ a: String?, _ b: String?, threshold: Double = 0.80) 
 private func firstColonLikeRange(in s: String) -> Range<String.Index>? {
     for idx in s.indices {
         let ch = s[idx]
-        if ch == ":" || ch == ";" {
+        // ASCII colon, semicolon (OCR jitter), or full-width colon ： (U+FF1A, common in Chinese)
+        if ch == ":" || ch == ";" || ch == "\u{FF1A}" {
             return idx..<s.index(after: idx)
         }
     }
@@ -92,21 +93,25 @@ private func firstColonLikeRange(in s: String) -> Range<String.Index>? {
 /// - Words consist of letters (Cyrillic or Latin) and optionally a trailing dot (abbreviated)
 /// - Must contain at least one letter
 private func isValidSpeakerLabel(_ label: String) -> Bool {
-    guard !label.isEmpty, label.count <= 35 else { return false }
+    guard !label.isEmpty, label.count <= 40 else { return false }
+    // Arabic / Chinese names may not split on whitespace the same way.
+    // For Arabic RTL text, the name appears before the colon in memory order.
+    // Split on whitespace; for scripts without spaces between words (Chinese),
+    // the whole label before the colon is one "word".
     let words = label.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
-    guard words.count >= 1, words.count <= 3 else { return false }
+    // Treat single-word CJK / Arabic sequences more leniently (up to 8 chars)
+    let isSingleScript = words.count == 1
+    let maxWords = isSingleScript ? 1 : 3
+    guard words.count >= 1, words.count <= maxWords else { return false }
     let letterSet = CharacterSet.letters
     for word in words {
-        guard !word.isEmpty, word.count <= 20 else { return false }
-        // Allow trailing dot for abbreviations like "Дж."
+        guard !word.isEmpty, word.count <= (isSingleScript ? 20 : 20) else { return false }
         let core = word.hasSuffix(".") ? String(word.dropLast()) : word
         guard !core.isEmpty else { return false }
-        // All characters in `core` must be letters
         for scalar in core.unicodeScalars {
             if !letterSet.contains(scalar) { return false }
         }
     }
-    // Must contain at least one Cyrillic or Latin letter
     let hasLetter = label.unicodeScalars.contains { letterSet.contains($0) }
     return hasLetter
 }

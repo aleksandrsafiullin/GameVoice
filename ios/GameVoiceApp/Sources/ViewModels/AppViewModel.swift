@@ -30,6 +30,8 @@ final class AppViewModel: ObservableObject {
     var voiceProviders: [VoiceProviderKey: any TTSProvider] = [:]
 
     // MARK: - App services
+    let tipStore = TipStore()
+    let adProvider: any AdProvider
     let ocrService: OCRService
     var cameraService: CameraService?
     var demoFrameSource: DemoFrameSource?
@@ -50,6 +52,14 @@ final class AppViewModel: ObservableObject {
             textExpirySec: loaded.textExpirySec
         )
         self.ocrService = OCRService()
+        // AdMob: use real provider if SDK is linked, NoOp otherwise
+#if canImport(GoogleMobileAds)
+        let bannerID = Bundle.main.infoDictionary?["GAD_BANNER_AD_UNIT_ID"] as? String
+                       ?? "ca-app-pub-3940256099942544/2934735716"
+        self.adProvider = AdMobProvider(unitID: bannerID)
+#else
+        self.adProvider = NoOpAdProvider()
+#endif
         // Load persisted voice mapping or start with GTA VI preset
         if let snapData = UserDefaults.standard.data(forKey: "VoiceMapping_v1"),
            let snap = try? JSONDecoder().decode(VoiceMapping.Snapshot.self, from: snapData) {
@@ -63,11 +73,13 @@ final class AppViewModel: ObservableObject {
     // MARK: - Setup
 
     private func setup() async {
-        // Check ru-RU Vision language support
-        let supported = ocrService.checkRussianSupport()
-        if !supported {
-            languageError = "Vision OCR: ru-RU не поддерживается на этом устройстве/версии iOS. Убедитесь, что установлен iOS 17+ и добавлен русский язык в настройках."
+        // Check selected language Vision support
+        let langCode = settings.subtitleLanguage.visionLanguage
+        if !ocrService.checkLanguageSupport(langCode) {
+            languageError = "Vision OCR: \(langCode) не поддерживается на этом устройстве. Выберите другой язык или убедитесь, что он добавлен в настройках iOS."
         }
+        // Request ATT permission (non-blocking)
+        Task { await ATTManager.shared.requestIfNeeded() }
 
         // Setup TTS
         let http = URLSessionHTTPClient()

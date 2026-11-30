@@ -130,6 +130,69 @@ API-ключи хранятся **только в Keychain**, никогда в 
 
 ---
 
+## Настройка рекламы (AdMob)
+
+Приложение показывает баннер AdMob во время захвата субтитров. По умолчанию используются тестовые идентификаторы Google (безопасно коммитить).
+
+### Замена на реальные идентификаторы
+
+1. Создайте приложение в [AdMob Console](https://admob.google.com/).
+2. Скопируйте **App ID** и **Banner Ad Unit ID**.
+3. Откройте `ios/GameVoiceApp/Config/Ads.xcconfig` и замените значения:
+   ```
+   GAD_APPLICATION_ID = ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX
+   GAD_BANNER_AD_UNIT_ID = ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
+   ```
+4. **Не коммитьте** реальные идентификаторы в публичный репозиторий.
+
+### ATT (App Tracking Transparency)
+
+Запрос разрешения показывается автоматически при первом запуске. Если отклонён — показывается нерекламная (non-personalized) реклама.
+
+---
+
+## Поддержать автора (Tip Jar)
+
+Настройки → **Поддержать автора** — 4 уровня чаевых:
+
+| ID | Цена | Значок |
+|----|------|--------|
+| `com.gamevoice.tip.small`  | $0.99 | ☕ |
+| `com.gamevoice.tip.medium` | $2.99 | 🍕 |
+| `com.gamevoice.tip.large`  | $4.99 | 🎁 |
+| `com.gamevoice.tip.huge`   | $9.99 | 🏆 |
+
+### Настройка в App Store Connect
+
+1. Создайте 4 **Consumable IAP** с указанными Product ID.
+2. Убедитесь, что цены совпадают с `.storekit` конфигом (`Resources/Configuration.storekit`) — для тестирования в симуляторе.
+3. Для тестирования на устройстве используйте Sandbox-аккаунт в Настройках → App Store.
+
+---
+
+## Языки субтитров
+
+Приложение поддерживает OCR и TTS на 6 языках.
+
+Настройки → **Subtitle Language** для смены языка.
+
+### Матрица поддержки (CI — macOS 26 / Xcode 26.6)
+
+| Язык | Vision OCR | Apple TTS | Google | Azure |
+|------|-----------|-----------|--------|-------|
+| Русский (ru-RU) | ✓ CI | Встроен | Neural2-A/D | Svetlana/Dmitry |
+| English (en-US) | ✓ CI | Встроен | Chirp3-HD / Neural2 | Jenny/Guy |
+| Español (es-ES) | см. CI-лог | Встроен | Neural2-A/B* | Elvira/Alvaro |
+| Français (fr-FR) | см. CI-лог | Встроен | Neural2-A/B* | Denise/Henri |
+| 中文简体 (zh-Hans) | см. CI-лог | Встроен | Wavenet-A/B | Xiaoxiao/Yunxi |
+| العربية (ar-SA) | см. CI-лог | Встроен | Wavenet-A/B | Zariyah/Hamed |
+
+*Имена голосов из документации Google; буквенные суффиксы требуют верификации в GCP Console (см. DECISIONS.md D16).
+
+**"см. CI-лог"** означает, что Vision-поддержка зависит от конкретного iOS-раннера. Смотрите строку `[OCR] Supported languages:` в логах CI.
+
+---
+
 ## Голоса персонажей
 
 GTA VI показывает субтитры в формате **`Имя: фраза`** (например, `Лусия: Мы уезжаем сегодня.`). GameVoice автоматически:

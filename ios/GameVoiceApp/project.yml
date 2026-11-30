@@ -10,6 +10,9 @@ options:
 packages:
   GameVoiceCore:
     path: ../GameVoiceCore
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads
+    from: "11.0.0"
 
 targets:
   GameVoiceApp:
@@ -22,8 +25,13 @@ targets:
           - "Resources/TestImages/**"
     resources:
       - path: Sources/Resources
+      - path: Resources
     dependencies:
       - package: GameVoiceCore
+      - package: GoogleMobileAds
+    configFiles:
+      Debug: Config/Ads.xcconfig
+      Release: Config/Ads.xcconfig
     settings:
       base:
         SWIFT_VERSION: "5.9"
@@ -49,6 +57,8 @@ targets:
       - path: Tests
     resources:
       - path: Sources/Resources/TestImages
+      - path: Resources/Configuration.storekit
+      - path: Resources/Localizable.xcstrings
     dependencies:
       - target: GameVoiceApp
       - package: GameVoiceCore

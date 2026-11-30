@@ -111,6 +111,66 @@
 
 ---
 
+---
+
+### D13: AdMob behind AdProvider protocol (never blocks OCR/TTS)
+
+Ad load failure calls `bannerView(_:didFailToReceiveAdWithError:)` which only logs.
+No throw, no crash. `NoOpAdProvider` is used in tests and when the SDK isn't linked.
+`#if canImport(GoogleMobileAds)` isolates the real implementation.
+
+xcconfig (`Config/Ads.xcconfig`) carries Google's official test IDs (safe to commit).
+Real IDs must be added in App Store Connect and swapped in `Ads.xcconfig` before release.
+
+---
+
+### D14: StoreKit 2 — consumables, badge in UserDefaults
+
+IAPs are consumable (one-time tip, not subscription). Badges are non-financial rewards
+stored in `UserDefaults` (not Keychain — no secret value). Highest tier seen wins.
+`AppStore.sync()` on the restore path re-delivers unfinished transactions.
+
+---
+
+### D15: String Catalog (.xcstrings) over .strings files
+
+`.xcstrings` (Xcode 15+) consolidates all localizations in one JSON file, diff-friendly
+and editor-visible. `InfoPlist.xcstrings` localizes permission strings without duplicate
+Info.plist files per language.
+
+---
+
+### D16: Google/Azure voice letter assignments — verification status
+
+| Language | Google voice IDs in codebase | Verification status |
+|----------|------------------------------|---------------------|
+| Russian  | Neural2-A/C/D                | ✓ Verified (CI tests) |
+| English  | Chirp3-HD-Aoede, Chirp3-HD-Charon, Neural2-A/D | Chirp3-HD requires project allowlist; Neural2 from docs |
+| Spanish  | Neural2-A/B                  | From docs pattern — verify in GCP console |
+| French   | Neural2-A/B                  | From docs pattern — verify in GCP console |
+| Chinese  | cmn-CN-Wavenet-A/B           | From docs; Chirp3-HD not confirmed for cmn-CN |
+| Arabic   | ar-XA-Wavenet-A/B            | From docs; Neural2 not confirmed for ar-XA |
+
+Sources:
+- Google: https://cloud.google.com/text-to-speech/docs/voices
+- Azure: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support#text-to-speech
+- Google Chirp 3 HD: https://cloud.google.com/text-to-speech/docs/chirp3-hd
+
+---
+
+### D17: Splitting ios/ into a standalone repo
+
+When ready to open-source or publish independently:
+1. `git subtree split --prefix=ios -b ios-standalone` creates a branch with only `ios/` history
+2. `git push new-repo-remote ios-standalone:main` publishes it
+3. The parent repo can then use a git submodule or SPM `.package(url:)` to reference it
+4. `Ads.xcconfig` real IDs must never be committed — the template with test IDs is safe
+5. Remove any reference to the Windows app from the new repo's CI
+
+No action taken now; the structure is already isolated in `ios/`.
+
+---
+
 ## Известные ограничения
 
 ### L1: OCR точность зависит от качества изображения

@@ -149,6 +149,34 @@ final class SpeakerParserTests: XCTestCase {
         XCTAssertTrue(isSameSpeaker("Лусия", "Луcия"))
     }
 
+    // MARK: - Full-width colon (Chinese subtitles)
+
+    func testFullWidthColonChinese() {
+        let r = parseSubtitle("露西亚：我们今天离开。")
+        XCTAssertEqual(r.speaker, "露西亚")
+        XCTAssertEqual(r.text, "我们今天离开。")
+    }
+
+    func testFullWidthColonCyrillicName() {
+        let r = parseSubtitle("Лусия：Мы уезжаем сегодня.")
+        XCTAssertEqual(r.speaker, "Лусия")
+        XCTAssertEqual(r.text, "Мы уезжаем сегодня.")
+    }
+
+    // MARK: - Arabic speaker label
+
+    func testArabicSpeakerLabel() {
+        // Arabic: "لوسيا: نص الحوار"
+        let r = parseSubtitle("لوسيا: نص الحوار")
+        XCTAssertEqual(r.speaker, "لوسيا")
+        XCTAssertEqual(r.text, "نص الحوار")
+    }
+
+    func testArabicNameNoColon() {
+        let r = parseSubtitle("نص بدون علامة المتحدث")
+        XCTAssertNil(r.speaker)
+    }
+
     // MARK: - Dedupe uses text part
 
     func testDedupeOnTextPart() {
