@@ -1,0 +1,69 @@
+import Foundation
+
+// MARK: - Text cleaning for Russian subtitle OCR output
+
+private let stripCharsPattern: String = {
+    // Keep: Cyrillic, combining marks, Latin, digits, common punctuation
+    "[^\u{0400}-\u{04FF}\u{0300}-\u{036F}a-zA-Z0-9\\s.,!?;:\\-—«»\"'()…\n]"
+}()
+
+private let stripCharsRegex = try! NSRegularExpression(pattern: stripCharsPattern)
+private let whitespaceRegex = try! NSRegularExpression(pattern: "[^\\S\n]+")
+private let multiNewlineRegex = try! NSRegularExpression(pattern: "\\n{3,}")
+
+public func cleanRussianText(_ text: String) -> String {
+    guard !text.isEmpty else { return "" }
+    var t = text
+    t = t.replacingOccurrences(of: "\r\n", with: "\n")
+    t = t.replacingOccurrences(of: "\r", with: "\n")
+    t = t.replacingOccurrences(of: "\u{2013}", with: "\u{2014}")
+    let range = NSRange(t.startIndex..., in: t)
+    t = stripCharsRegex.stringByReplacingMatches(in: t, range: range, withTemplate: "")
+    let r2 = NSRange(t.startIndex..., in: t)
+    t = whitespaceRegex.stringByReplacingMatches(in: t, range: r2, withTemplate: " ")
+    let r3 = NSRange(t.startIndex..., in: t)
+    t = multiNewlineRegex.stringByReplacingMatches(in: t, range: r3, withTemplate: "\n\n")
+    let lines = t.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    return lines.joined(separator: "\n")
+}
+
+public func normalizeForCompare(_ text: String) -> String {
+    guard !text.isEmpty else { return "" }
+    var t = text.lowercased()
+    // Collapse whitespace
+    t = t.components(separatedBy: .whitespaces).filter { !$0.isEmpty }.joined(separator: " ")
+    // Strip leading/trailing punctuation
+    let strip = CharacterSet(charactersIn: ".,!?;:— ")
+    t = t.trimmingCharacters(in: strip)
+    return t
+}
+
+public func hasCyrillic(_ text: String) -> Bool {
+    text.unicodeScalars.contains { $0.value >= 0x0400 && $0.value <= 0x04FF }
+}
+
+private let garbagePatterns: [NSRegularExpression] = [
+    try! NSRegularExpression(pattern: "^\\d+$"),
+    try! NSRegularExpression(pattern: "^[^\\w]+$"),
+    try! NSRegularExpression(pattern: "^\\s*$"),
+]
+
+public func isGarbage(_ text: String, requireCyrillic: Bool = true) -> Bool {
+    guard !text.isEmpty else { return true }
+    let stripped = text.trimmingCharacters(in: .whitespaces)
+    guard stripped.count >= 2 else { return true }
+
+    if requireCyrillic && !hasCyrillic(stripped) { return true }
+
+    let range = NSRange(stripped.startIndex..., in: stripped)
+    for pat in garbagePatterns {
+        if pat.firstMatch(in: stripped, range: range) != nil { return true }
+    }
+    let alphaCount = stripped.unicodeScalars.filter { scalar in
+        CharacterSet.letters.contains(scalar)
+    }.count
+    if stripped.count > 3 && Double(alphaCount) / Double(stripped.count) < 0.35 {
+        return true
+    }
+    return false
+}
