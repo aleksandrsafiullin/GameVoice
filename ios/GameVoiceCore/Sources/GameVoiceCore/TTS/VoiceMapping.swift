@@ -116,9 +116,17 @@ public final class VoiceMapping: @unchecked Sendable {
         table.removeValue(forKey: normalizeCharacterName(speakerName))
     }
 
+    /// Returns one entry per unique VoiceAssignment, using the alphabetically first
+    /// normalized name as the canonical display name.  This ensures aliases (e.g.
+    /// "лусия" and "lucia") don't create duplicate rows in the UI.
     public var allMappedNames: [(normalizedName: String, assignment: VoiceAssignment)] {
         lock.lock(); defer { lock.unlock() }
-        return table.map { ($0.key, $0.value) }.sorted { $0.0 < $1.0 }
+        // Group by assignment, pick the first (alphabetically) key per group.
+        var byAssignment: [VoiceAssignment: String] = [:]
+        for (name, assignment) in table.sorted(by: { $0.key < $1.key }) {
+            if byAssignment[assignment] == nil { byAssignment[assignment] = name }
+        }
+        return byAssignment.map { ($0.value, $0.key) }.sorted { $0.0 < $1.0 }
     }
 
     // MARK: - Auto-learn
@@ -136,33 +144,28 @@ public final class VoiceMapping: @unchecked Sendable {
     // MARK: - Preset factory
 
     public static func gtaVIPreset(providerID: TTSProviderID) -> VoiceMapping {
-        // Only the FIRST name in each alias list is stored as the canonical table key.
-        // The other aliases (Latin transliterations, OCR variants) are found via
-        // fuzzy matching in assignment(for:); storing them all would create duplicate
-        // entries in allMappedNames (e.g. "лусия" AND "lucia" both appearing).
+        // All alias names are stored so cross-script lookups work (e.g. the table contains
+        // both "лусия" and "lucia" so both Cyrillic and Latin spellings hit exact matches,
+        // since "лусия" ≁ "lucia" across scripts via fuzzy similarity alone).
+        // Duplicates in allMappedNames are suppressed by deduplication on VoiceAssignment
+        // identity (see allMappedNames implementation).
         switch providerID {
         case .apple:
             var tbl: [String: VoiceAssignment] = [:]
             for (names, assignment) in GTAVIPreset.appleAssignments {
-                if let canonical = names.first {
-                    tbl[normalizeCharacterName(canonical)] = assignment
-                }
+                for name in names { tbl[normalizeCharacterName(name)] = assignment }
             }
             return VoiceMapping(narrator: GTAVIPreset.appleNarrator, initialTable: tbl)
         case .googleCloud:
             var tbl: [String: VoiceAssignment] = [:]
             for (names, assignment) in GTAVIPreset.googleAssignments {
-                if let canonical = names.first {
-                    tbl[normalizeCharacterName(canonical)] = assignment
-                }
+                for name in names { tbl[normalizeCharacterName(name)] = assignment }
             }
             return VoiceMapping(narrator: GTAVIPreset.googleNarrator, initialTable: tbl)
         case .azureNeural:
             var tbl: [String: VoiceAssignment] = [:]
             for (names, assignment) in GTAVIPreset.azureAssignments {
-                if let canonical = names.first {
-                    tbl[normalizeCharacterName(canonical)] = assignment
-                }
+                for name in names { tbl[normalizeCharacterName(name)] = assignment }
             }
             return VoiceMapping(narrator: GTAVIPreset.azureNarrator, initialTable: tbl)
         }

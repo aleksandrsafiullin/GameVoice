@@ -69,7 +69,9 @@ final class OCRService {
             request.usesLanguageCorrection = true
             request.minimumTextHeight = 0.0
             request.regionOfInterest = visionROI
-            ocrLog.debug("OCR request: lang=\(language) orientation=\(orientation.rawValue) roi=\(visionROI)")
+            let roiStr = String(format: "(%.3f,%.3f,%.3f,%.3f)",
+                               visionROI.minX, visionROI.minY, visionROI.width, visionROI.height)
+            ocrLog.debug("OCR request: lang=\(language) orientation=\(orientation.rawValue) roi=\(roiStr)")
 
             let handler = VNImageRequestHandler(
                 cvPixelBuffer: pixelBuffer,

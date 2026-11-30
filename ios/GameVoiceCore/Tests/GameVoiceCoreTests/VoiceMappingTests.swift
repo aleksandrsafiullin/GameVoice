@@ -171,37 +171,40 @@ final class VoiceMappingTests: XCTestCase {
     // MARK: - Preset deduplication
 
     func testGTAVIPresetNoDuplicates() {
-        // Loading the GTA VI preset must not create multiple entries per character.
-        // Previously, all alias names (Лусия, Lucia, Луcия) were stored separately,
-        // producing 3 entries where 1 was expected.
+        // allMappedNames deduplicates by VoiceAssignment: even though the table stores
+        // all aliases (лусия, lucia, луcия for Lucia; джейсон, jason, джeйсон for Jason),
+        // the display list must contain exactly 2 entries.
         let mapping = VoiceMapping.gtaVIPreset(providerID: .apple)
-        let names = mapping.allMappedNames.map { $0.normalizedName }
+        let displayed = mapping.allMappedNames
 
-        // Should have exactly 2 entries: one for Lucia and one for Jason
-        XCTAssertEqual(names.count, 2, "Expected 2 entries (Lucia + Jason), got: \(names)")
+        XCTAssertEqual(displayed.count, 2,
+                       "allMappedNames must show exactly 2 characters (Lucia + Jason), got: \(displayed.map(\.normalizedName))")
 
-        // Fuzzy match should still find both by their Latin and Cyrillic names
-        XCTAssertFalse(mapping.assignment(for: "Lucia").providerID.isEmpty)
-        XCTAssertFalse(mapping.assignment(for: "Лусия").providerID.isEmpty)
-        XCTAssertFalse(mapping.assignment(for: "Jason").providerID.isEmpty)
-        XCTAssertFalse(mapping.assignment(for: "Джейсон").providerID.isEmpty)
+        // Both Cyrillic and Latin names must still be resolvable via exact/fuzzy match
+        let luciaVoice = mapping.assignment(for: "Лусия").voiceID
+        let luciaLatinVoice = mapping.assignment(for: "Lucia").voiceID
+        XCTAssertEqual(luciaVoice, luciaLatinVoice,
+                       "Лусия and Lucia must resolve to the same voice")
+
+        let jasonVoice = mapping.assignment(for: "Джейсон").voiceID
+        let jasonLatinVoice = mapping.assignment(for: "Jason").voiceID
+        XCTAssertEqual(jasonVoice, jasonLatinVoice,
+                       "Джейсон and Jason must resolve to the same voice")
     }
 
     func testLoadPresetTwiceNoDuplicates() {
-        // Loading the preset twice (e.g. user taps Load GTA VI preset twice) must
-        // not double the entry count.
+        // Loading the GTA VI preset twice must not change the display count.
         let mapping = VoiceMapping.gtaVIPreset(providerID: .azureNeural)
         let countBefore = mapping.allMappedNames.count
 
-        // Simulate a second "Load GTA VI Preset" press by setAssignment on each entry
-        for (_, assignment) in GTAVIPreset.azureAssignments {
-            if let canonical = GTAVIPreset.azureAssignments.first(where: { $0.assignment == assignment })?.names.first {
-                mapping.setAssignment(assignment, for: canonical)
-            }
+        // Simulate second "Load GTA VI Preset" button press
+        let preset2 = VoiceMapping.gtaVIPreset(providerID: .azureNeural)
+        for entry in preset2.allMappedNames {
+            mapping.setAssignment(entry.assignment, for: entry.normalizedName)
         }
 
         let countAfter = mapping.allMappedNames.count
         XCTAssertEqual(countBefore, countAfter,
-                       "Second Load GTA VI Preset must not add new entries; before=\(countBefore) after=\(countAfter)")
+                       "Second Load GTA VI Preset must not change the displayed entry count; before=\(countBefore) after=\(countAfter)")
     }
 }
