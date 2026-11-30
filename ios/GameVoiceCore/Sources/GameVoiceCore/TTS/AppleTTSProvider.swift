@@ -21,6 +21,10 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
     private var pendingContinuation: CheckedContinuation<Data, Error>?
     private var audioFile: AVAudioFile?
     private var tempFileURL: URL?
+    /// Bumped on every synthesize() so late write()/didCancel callbacks from a
+    /// superseded utterance cannot finalize or fail the current one.
+    private var synthesisGeneration: UInt64 = 0
+    private var ignoreNextCancel = false
 
     public var selectedVoice: AVSpeechSynthesisVoice?
 
@@ -100,22 +104,40 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
             throw TTSError.notConfigured("No voice for selected language")
         }
 
-        // Cancel any in-flight synthesis (e.g. called from two tasks simultaneously)
+        // Supersede any in-flight synthesis before stopSpeaking, so a late
+        // didCancel / end-marker cannot touch the new continuation.
+        synthesisGeneration &+= 1
+        let gen = synthesisGeneration
+        if let prev = pendingContinuation {
+            pendingContinuation = nil
+            prev.resume(throwing: TTSError.synthesisError("superseded"))
+        }
+        audioFile = nil
+        if let oldURL = tempFileURL {
+            try? FileManager.default.removeItem(at: oldURL)
+            tempFileURL = nil
+        }
+
+        ignoreNextCancel = true
         synthesizer.stopSpeaking(at: .immediate)
 
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
             .appendingPathExtension("caf")
-        ttsLog.info("synthesize: '\(text.prefix(40))' → \(url.lastPathComponent)")
+        ttsLog.info("synthesize: '\(text.prefix(40))' → \(url.lastPathComponent) gen=\(gen)")
 
         return try await withCheckedThrowingContinuation { [weak self] cont in
             guard let self else {
                 cont.resume(throwing: TTSError.synthesisError("provider deallocated"))
                 return
             }
+            guard gen == self.synthesisGeneration else {
+                cont.resume(throwing: TTSError.synthesisError("superseded"))
+                return
+            }
             self.pendingContinuation = cont
             self.tempFileURL = url
-            self.audioFile = nil   // created lazily on first buffer
+            self.audioFile = nil
 
             let utterance = AVSpeechUtterance(string: text)
             utterance.voice = self.selectedVoice
@@ -123,17 +145,17 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
             utterance.pitchMultiplier = 1.0
             utterance.volume = 1.0
 
-            // The write() callback is called on an arbitrary background thread.
-            // `self` is captured strongly via the closure to prevent premature deallocation.
             self.synthesizer.write(utterance) { [self] buffer in
-                self.handleWriteBuffer(buffer)
+                guard gen == self.synthesisGeneration else { return }
+                self.handleWriteBuffer(buffer, generation: gen)
             }
         }
     }
 
     // MARK: - Buffer callback
 
-    private func handleWriteBuffer(_ buffer: AVAudioBuffer) {
+    private func handleWriteBuffer(_ buffer: AVAudioBuffer, generation: UInt64) {
+        guard generation == synthesisGeneration else { return }
         guard let pcm = buffer as? AVAudioPCMBuffer else {
             ttsLog.warning("write() delivered non-PCM buffer — ignoring")
             return
@@ -142,7 +164,7 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
         // End-marker: frameLength == 0 signals synthesis is complete.
         if pcm.frameLength == 0 {
             ttsLog.info("End-marker buffer received, finalizing audio file")
-            finalizeAudio()
+            finalizeAudio(generation: generation)
             return
         }
 
@@ -159,7 +181,8 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
                 ttsLog.debug("Audio file created: sr=\(pcm.format.sampleRate) ch=\(pcm.format.channelCount)")
             } catch {
                 ttsLog.error("Failed to create audio file: \(error)")
-                fail(TTSError.synthesisError("Cannot create temp audio file: \(error.localizedDescription)"))
+                fail(TTSError.synthesisError("Cannot create temp audio file: \(error.localizedDescription)"),
+                     generation: generation)
                 return
             }
         }
@@ -168,15 +191,17 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
             try audioFile?.write(from: pcm)
         } catch {
             ttsLog.error("Failed to write buffer (frameLength=\(pcm.frameLength)): \(error)")
-            fail(TTSError.synthesisError("Audio file write failed: \(error.localizedDescription)"))
+            fail(TTSError.synthesisError("Audio file write failed: \(error.localizedDescription)"),
+                 generation: generation)
         }
     }
 
-    private func finalizeAudio() {
+    private func finalizeAudio(generation: UInt64) {
+        guard generation == synthesisGeneration else { return }
         audioFile = nil   // closing AVAudioFile flushes and finalizes the file
 
         guard let url = tempFileURL else {
-            fail(TTSError.synthesisError("No temp file URL"))
+            fail(TTSError.synthesisError("No temp file URL"), generation: generation)
             return
         }
         tempFileURL = nil
@@ -185,7 +210,7 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
             let data = try Data(contentsOf: url)
             try? FileManager.default.removeItem(at: url)
             guard !data.isEmpty else {
-                fail(TTSError.synthesisError("Empty audio data after synthesis"))
+                fail(TTSError.synthesisError("Empty audio data after synthesis"), generation: generation)
                 return
             }
             ttsLog.info("Audio ready: \(data.count) bytes")
@@ -193,11 +218,13 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
             pendingContinuation = nil
         } catch {
             try? FileManager.default.removeItem(at: url)
-            fail(TTSError.synthesisError("Cannot read audio file: \(error.localizedDescription)"))
+            fail(TTSError.synthesisError("Cannot read audio file: \(error.localizedDescription)"),
+                 generation: generation)
         }
     }
 
-    private func fail(_ error: Error) {
+    private func fail(_ error: Error, generation: UInt64? = nil) {
+        if let generation, generation != synthesisGeneration { return }
         pendingContinuation?.resume(throwing: error)
         pendingContinuation = nil
         audioFile = nil
@@ -208,11 +235,8 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
     // MARK: - AVSpeechSynthesizerDelegate
     // On iOS 17+ (our minimum), write() always delivers the frameLength==0 end-marker,
     // so didFinish is not needed as a completion signal.
-    // We use didCancel to surface explicit cancellations only.
-    //
-    // We do NOT call finalizeAudio() from didFinish because it races with the next
-    // synthesize() call: didFinish for utterance N can fire after synthesize(N+1)
-    // has already set pendingContinuation, causing premature completion of N+1.
+    // We use didCancel to surface unexpected cancellations only.
+    // stopSpeaking() at the start of synthesize() is expected — ignore that cancel.
 
     public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
                                    didFinish utterance: AVSpeechUtterance) {
@@ -221,6 +245,11 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
 
     public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
                                    didCancel utterance: AVSpeechUtterance) {
+        if ignoreNextCancel {
+            ignoreNextCancel = false
+            ttsLog.debug("speechSynthesizer didCancel ignored (supersede)")
+            return
+        }
         ttsLog.info("speechSynthesizer didCancel")
         fail(TTSError.synthesisError("synthesis cancelled"))
     }
