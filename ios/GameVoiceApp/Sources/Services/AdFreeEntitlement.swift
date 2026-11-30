@@ -71,4 +71,9 @@ public final class AdFreeEntitlement: ObservableObject {
         keychain.delete(.adFree)
         isAdFree = false
     }
+
+    /// Re-read all stores and update isAdFree — for tests that write to stores directly.
+    public func _syncFromStoresForTesting() {
+        isAdFree = readAny()
+    }
 }
