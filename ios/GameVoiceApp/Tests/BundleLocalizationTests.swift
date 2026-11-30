@@ -3,7 +3,10 @@ import XCTest
 
 /// Resolves localization against the **built app bundle**, not the source xcstrings.
 /// Catches the xcodegen/String-Catalog gap where keys ship unresolved on device
-/// (result == key) even though the catalog file exists in the repo.
+/// (result == key for dotted keys) even though the catalog file exists in the repo.
+///
+/// Note: many catalog keys *are* the English string (e.g. "Retry"). For those,
+/// `result == key` in `en` is expected — fail only on MISSING / dotted raw keys.
 final class BundleLocalizationTests: XCTestCase {
 
     private let requiredLangs = ["en", "ar", "es", "fr", "zh-Hans", "ru"]
@@ -35,12 +38,16 @@ final class BundleLocalizationTests: XCTestCase {
                 continue
             }
             for key in keys {
+                // Sentinel: Foundation returns `value` when the key is absent.
                 let resolved = langBundle.localizedString(forKey: key, value: "<<<MISSING>>>", table: nil)
                 if resolved == "<<<MISSING>>>" {
                     failures.append("\(lang): '\(key)' MISSING from Localizable.strings")
-                } else if resolved == key {
-                    // Classic symptom of catalog not shipped / key not in .strings
-                    failures.append("\(lang): '\(key)' unresolved (result == key)")
+                    continue
+                }
+                // Device bug symptom: dotted keys (setting.info.*, tip.*) shown raw.
+                // English keys that equal their English value ("Retry") are fine.
+                if key.contains(".") && resolved == key {
+                    failures.append("\(lang): dotted key '\(key)' unresolved (result == key)")
                 }
             }
         }
@@ -52,21 +59,35 @@ final class BundleLocalizationTests: XCTestCase {
     }
 
     func testDottedInfoAndTipKeysResolve() throws {
-        let critical = [
+        let criticalDotted = [
             "setting.info.fps.title", "setting.info.fps.body",
             "setting.info.settle_delay.title", "setting.info.queue_mode.body",
             "tip.products.unavailable", "tip.products.unavailable.hint",
+        ]
+        // English-as-key strings: must be present; result == key is OK for en.
+        let criticalEnglishKeys = [
             "Debug overlay description", "Support the Author", "Retry",
         ]
-        guard let enPath = appBundle.path(forResource: "en", ofType: "lproj"),
-              let enBundle = Bundle(path: enPath) else {
-            XCTFail("en.lproj missing from app bundle")
-            return
-        }
-        for key in critical {
-            let value = enBundle.localizedString(forKey: key, value: "<<<MISSING>>>", table: nil)
-            XCTAssertNotEqual(value, "<<<MISSING>>>", "Missing key '\(key)'")
-            XCTAssertNotEqual(value, key, "Unresolved key '\(key)' (result == key)")
+
+        for lang in requiredLangs {
+            guard let lprojPath = appBundle.path(forResource: lang, ofType: "lproj"),
+                  let langBundle = Bundle(path: lprojPath) else {
+                XCTFail("\(lang).lproj missing from app bundle")
+                return
+            }
+            for key in criticalDotted {
+                let value = langBundle.localizedString(forKey: key, value: "<<<MISSING>>>", table: nil)
+                XCTAssertNotEqual(value, "<<<MISSING>>>", "\(lang): missing '\(key)'")
+                XCTAssertNotEqual(value, key, "\(lang): unresolved dotted key '\(key)' (result == key)")
+            }
+            for key in criticalEnglishKeys {
+                let value = langBundle.localizedString(forKey: key, value: "<<<MISSING>>>", table: nil)
+                XCTAssertNotEqual(value, "<<<MISSING>>>", "\(lang): missing '\(key)'")
+                if lang != "en" {
+                    // Non-English must not fall through to the raw English key string.
+                    XCTAssertNotEqual(value, key, "\(lang): untranslated '\(key)' (still English key)")
+                }
+            }
         }
     }
 
