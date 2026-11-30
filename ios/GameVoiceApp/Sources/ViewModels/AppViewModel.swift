@@ -35,6 +35,8 @@ final class AppViewModel: ObservableObject {
     let adProvider: any AdProvider
     let ocrService: OCRService
     var cameraService: CameraService?
+    // Published so CameraPreviewView.updateUIView fires when the session is ready.
+    @Published var cameraPreviewLayer: AVCaptureVideoPreviewLayer? = nil
     var demoFrameSource: DemoFrameSource?
     var ttsRegistry: TTSRegistry?
     var activeTTSProvider: (any TTSProvider)?
@@ -53,6 +55,15 @@ final class AppViewModel: ObservableObject {
             textExpirySec: loaded.textExpirySec
         )
         self.ocrService = OCRService()
+        // Initialize CameraService eagerly (session not started yet).
+        // This ensures cameraService is non-nil when CameraPreviewView.makeUIView fires.
+        if !loaded.demoModeEnabled {
+            let camera = CameraService()
+            self.cameraService = camera
+            camera.onPreviewLayerReady = { [weak self] layer in
+                self?.cameraPreviewLayer = layer   // triggers updateUIView
+            }
+        }
         // AdMob: use real provider only when NOT adFree
         let isAdFreeNow = AdFreeEntitlement.shared.readAny()
 #if canImport(GoogleMobileAds)
@@ -110,12 +121,12 @@ final class AppViewModel: ObservableObject {
         // Build per-voice provider pool
         rebuildVoiceProviders()
 
-        // Setup camera or demo source
+        // Demo frame source (non-camera path for Simulator/CI)
         if settings.demoModeEnabled {
             setupDemoFrameSource()
-        } else {
-            cameraService = CameraService()
         }
+        // CameraService is initialized synchronously in init() so the preview
+        // layer is available as soon as the view appears.
     }
 
     private func setupDemoFrameSource() {

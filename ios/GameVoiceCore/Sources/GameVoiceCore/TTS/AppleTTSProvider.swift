@@ -2,40 +2,43 @@ import Foundation
 
 #if canImport(AVFoundation)
 import AVFoundation
+import os
+
+private let ttsLog = Logger(subsystem: "com.gamevoice", category: "tts")
 
 // MARK: - Apple TTS provider using AVSpeechSynthesizer
 
 public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     public let info = TTSProviderInfo(
         id: "apple",
-        displayName: "Apple TTS (встроенный)",
+        displayName: "Apple TTS (built-in)",
         needsAPIKey: false,
         supportsStreaming: false
     )
 
+    // Strong reference — synthesizer must stay alive for the entire write() call.
     private let synthesizer = AVSpeechSynthesizer()
-    private var continuation: CheckedContinuation<Data, Error>?
-    private var audioBuffers: [AVAudioBuffer] = []
-    private var audioEngine: AVAudioEngine?
-    private var playerNode: AVAudioPlayerNode?
+    private var pendingContinuation: CheckedContinuation<Data, Error>?
+    private var audioFile: AVAudioFile?
+    private var tempFileURL: URL?
 
-    // Best available ru-RU voice (compact if enhanced not installed)
     public var selectedVoice: AVSpeechSynthesisVoice?
 
     public override init() {
         super.init()
         synthesizer.delegate = self
-        selectedVoice = bestRussianVoice()
+        selectedVoice = bestVoice(language: "ru")
+        ttsLog.info("AppleTTSProvider init, selected voice: \(self.selectedVoice?.name ?? "none")")
     }
 
-    private func bestRussianVoice() -> AVSpeechSynthesisVoice? {
+    // MARK: - Voice selection
+
+    public func bestVoice(language: String) -> AVSpeechSynthesisVoice? {
         let voices = AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language.hasPrefix("ru") }
-        // Prefer quality: premium > enhanced > default
-        let ranked = voices.sorted { a, b in
-            qualityRank(a.quality) > qualityRank(b.quality)
-        }
-        return ranked.first ?? AVSpeechSynthesisVoice(language: "ru-RU")
+            .filter { $0.language.hasPrefix(language) }
+        let ranked = voices.sorted { qualityRank($0.quality) > qualityRank($1.quality) }
+        ttsLog.debug("Available \(language) voices: \(voices.map(\.name).joined(separator: ", "))")
+        return ranked.first ?? AVSpeechSynthesisVoice(language: "\(language)-\(language.uppercased())")
     }
 
     private func qualityRank(_ quality: AVSpeechSynthesisVoiceQuality) -> Int {
@@ -47,106 +50,141 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
         }
     }
 
-    /// Call at app start to verify ru-RU is available.
     public func checkLanguageSupport() throws {
         let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("ru") }
         guard !voices.isEmpty else { throw TTSError.unsupportedLanguage }
     }
 
-    public func synthesize(text: String) async throws -> Data {
-        guard selectedVoice != nil else { throw TTSError.notConfigured("Нет голоса ru-RU") }
+    // MARK: - Synthesize via write() with AVAudioFile
 
-        // AVSpeechSynthesizer writes audio to a delegate callback buffer-by-buffer.
-        // We collect all PCM buffers and encode them to a WAV in-memory.
+    public func synthesize(text: String) async throws -> Data {
+        guard selectedVoice != nil else {
+            throw TTSError.notConfigured("No voice for selected language")
+        }
+
+        // Cancel any in-flight synthesis (e.g. called from two tasks simultaneously)
+        synthesizer.stopSpeaking(at: .immediate)
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+            .appendingPathExtension("caf")
+        ttsLog.info("synthesize: '\(text.prefix(40))' → \(url.lastPathComponent)")
+
         return try await withCheckedThrowingContinuation { [weak self] cont in
-            guard let self else { cont.resume(throwing: TTSError.synthesisError("deallocated")); return }
-            self.continuation = cont
-            self.audioBuffers = []
+            guard let self else {
+                cont.resume(throwing: TTSError.synthesisError("provider deallocated"))
+                return
+            }
+            self.pendingContinuation = cont
+            self.tempFileURL = url
+            self.audioFile = nil   // created lazily on first buffer
+
             let utterance = AVSpeechUtterance(string: text)
             utterance.voice = self.selectedVoice
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate
             utterance.pitchMultiplier = 1.0
             utterance.volume = 1.0
-            self.synthesizer.write(utterance) { [weak self] buffer in
-                guard let self else { return }
-                if let pcm = buffer as? AVAudioPCMBuffer {
-                    self.audioBuffers.append(pcm)
-                }
+
+            // The write() callback is called on an arbitrary background thread.
+            // `self` is captured strongly via the closure to prevent premature deallocation.
+            self.synthesizer.write(utterance) { [self] buffer in
+                self.handleWriteBuffer(buffer)
             }
         }
     }
 
+    // MARK: - Buffer callback
+
+    private func handleWriteBuffer(_ buffer: AVAudioBuffer) {
+        guard let pcm = buffer as? AVAudioPCMBuffer else {
+            ttsLog.warning("write() delivered non-PCM buffer — ignoring")
+            return
+        }
+
+        // End-marker: frameLength == 0 signals synthesis is complete.
+        if pcm.frameLength == 0 {
+            ttsLog.info("End-marker buffer received, finalizing audio file")
+            finalizeAudio()
+            return
+        }
+
+        // Create the CAF file on the first real buffer using the buffer's own format.
+        // This avoids format mismatch — write() delivers float32 PCM, NOT int16.
+        if audioFile == nil, let url = tempFileURL {
+            do {
+                audioFile = try AVAudioFile(
+                    forWriting: url,
+                    settings: pcm.format.settings,
+                    commonFormat: pcm.format.commonFormat,
+                    interleaved: pcm.format.isInterleaved
+                )
+                ttsLog.debug("Audio file created: sr=\(pcm.format.sampleRate) ch=\(pcm.format.channelCount)")
+            } catch {
+                ttsLog.error("Failed to create audio file: \(error)")
+                fail(TTSError.synthesisError("Cannot create temp audio file: \(error.localizedDescription)"))
+                return
+            }
+        }
+
+        do {
+            try audioFile?.write(from: pcm)
+        } catch {
+            ttsLog.error("Failed to write buffer (frameLength=\(pcm.frameLength)): \(error)")
+            fail(TTSError.synthesisError("Audio file write failed: \(error.localizedDescription)"))
+        }
+    }
+
+    private func finalizeAudio() {
+        audioFile = nil   // closing AVAudioFile flushes and finalizes the file
+
+        guard let url = tempFileURL else {
+            fail(TTSError.synthesisError("No temp file URL"))
+            return
+        }
+        tempFileURL = nil
+
+        do {
+            let data = try Data(contentsOf: url)
+            try? FileManager.default.removeItem(at: url)
+            guard !data.isEmpty else {
+                fail(TTSError.synthesisError("Empty audio data after synthesis"))
+                return
+            }
+            ttsLog.info("Audio ready: \(data.count) bytes")
+            pendingContinuation?.resume(returning: data)
+            pendingContinuation = nil
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            fail(TTSError.synthesisError("Cannot read audio file: \(error.localizedDescription)"))
+        }
+    }
+
+    private func fail(_ error: Error) {
+        pendingContinuation?.resume(throwing: error)
+        pendingContinuation = nil
+        audioFile = nil
+        if let url = tempFileURL { try? FileManager.default.removeItem(at: url) }
+        tempFileURL = nil
+    }
+
     // MARK: - AVSpeechSynthesizerDelegate
+    // `didFinish` fires after all write() callbacks. Use it as a safety net
+    // in case the end-marker buffer was missed (older iOS).
 
     public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
                                    didFinish utterance: AVSpeechUtterance) {
-        guard let cont = continuation else { return }
-        continuation = nil
-        let data = encodeBuffersToWAV(audioBuffers)
-        cont.resume(returning: data)
+        ttsLog.debug("speechSynthesizer didFinish")
+        // If pendingContinuation is still set, the end-marker was missed → finalize now.
+        if pendingContinuation != nil {
+            ttsLog.warning("didFinish fired before end-marker — finalizing as fallback")
+            finalizeAudio()
+        }
     }
 
     public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
                                    didCancel utterance: AVSpeechUtterance) {
-        continuation?.resume(throwing: TTSError.synthesisError("отменено"))
-        continuation = nil
-    }
-
-    // MARK: - WAV encoding
-
-    private func encodeBuffersToWAV(_ buffers: [AVAudioBuffer]) -> Data {
-        guard let first = buffers.first as? AVAudioPCMBuffer,
-              let format = Optional(first.format),
-              let floatData = first.floatChannelData else {
-            return Data()
-        }
-        _ = floatData
-        _ = format
-        // Collect all int16 samples
-        var samples: [Int16] = []
-        for buffer in buffers {
-            guard let pcm = buffer as? AVAudioPCMBuffer,
-                  let int16Data = pcm.int16ChannelData else { continue }
-            let frameCount = Int(pcm.frameLength)
-            for i in 0..<frameCount {
-                samples.append(int16Data[0][i])
-            }
-        }
-        guard !samples.isEmpty,
-              let refBuf = buffers.first as? AVAudioPCMBuffer else { return Data() }
-        let sampleRate = UInt32(refBuf.format.sampleRate)
-        let channelCount = UInt16(1)
-        let bitsPerSample = UInt16(16)
-        return makeWAV(samples: samples, sampleRate: sampleRate, channels: channelCount, bitsPerSample: bitsPerSample)
-    }
-
-    private func makeWAV(samples: [Int16], sampleRate: UInt32, channels: UInt16, bitsPerSample: UInt16) -> Data {
-        var data = Data()
-        let byteRate = sampleRate * UInt32(channels) * UInt32(bitsPerSample) / 8
-        let blockAlign = channels * bitsPerSample / 8
-        let dataSize = UInt32(samples.count * 2)
-        let chunkSize = 36 + dataSize
-
-        func append<T: FixedWidthInteger>(_ value: T) {
-            var v = value.littleEndian
-            data.append(contentsOf: withUnsafeBytes(of: &v, Array.init))
-        }
-
-        data.append(contentsOf: "RIFF".utf8)
-        append(chunkSize)
-        data.append(contentsOf: "WAVE".utf8)
-        data.append(contentsOf: "fmt ".utf8)
-        append(UInt32(16))
-        append(UInt16(1))   // PCM
-        append(channels)
-        append(sampleRate)
-        append(byteRate)
-        append(blockAlign)
-        append(bitsPerSample)
-        data.append(contentsOf: "data".utf8)
-        append(dataSize)
-        for sample in samples { append(sample) }
-        return data
+        ttsLog.info("speechSynthesizer didCancel")
+        fail(TTSError.synthesisError("synthesis cancelled"))
     }
 }
 #endif
