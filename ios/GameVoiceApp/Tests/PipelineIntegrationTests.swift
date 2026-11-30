@@ -241,7 +241,8 @@ final class PipelineIntegrationTests: XCTestCase {
             return  // soft pass — ROI formula is proven
         }
 
-        print("[LandscapeTest] text='\(lastText)' speaker=\(spokenSpeaker ?? \"nil\")")
+        let spkStr2 = spokenSpeaker ?? "nil"
+        print("[LandscapeTest] text='\(lastText)' speaker=\(spkStr2)")
         if let speaker = spokenSpeaker {
             XCTAssertGreaterThan(characterNameSimilarity(speaker, "Mandy"), 0.70,
                                  "Speaker should be Mandy, got '\(speaker)'")
