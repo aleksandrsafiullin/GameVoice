@@ -70,6 +70,8 @@ final class TipStoreTests: XCTestCase {
                 "Actual error from runner: \(error.localizedDescription)"
             )
         }
+        // Reset badge tier so tests are independent of execution order
+        UserDefaults.standard.set(0, forKey: "TipBadgeTier_v1")
     }
 
     override func tearDown() {
