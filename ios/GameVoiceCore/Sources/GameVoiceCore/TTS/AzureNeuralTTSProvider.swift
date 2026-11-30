@@ -4,7 +4,7 @@ import Foundation
 // REST API: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-text-to-speech
 // Endpoint: https://<region>.tts.speech.microsoft.com/cognitiveservices/v1
 
-public final class AzureNeuralTTSProvider: TTSProvider {
+public final class AzureNeuralTTSProvider: TTSProvider, @unchecked Sendable {
     public let info = TTSProviderInfo(
         id: "azure_neural",
         displayName: "Azure Neural TTS",

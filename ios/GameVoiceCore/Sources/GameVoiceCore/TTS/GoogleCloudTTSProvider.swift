@@ -4,7 +4,7 @@ import Foundation
 // REST API: https://cloud.google.com/text-to-speech/docs/reference/rest/v1/text/synthesize
 // Voice: Chirp 3 HD Russian (journey/studio voices require allowlisting; fall back to Wavenet/Neural2)
 
-public final class GoogleCloudTTSProvider: TTSProvider {
+public final class GoogleCloudTTSProvider: TTSProvider, @unchecked Sendable {
     public let info = TTSProviderInfo(
         id: "google_cloud",
         displayName: "Google Cloud TTS (Chirp 3 HD)",

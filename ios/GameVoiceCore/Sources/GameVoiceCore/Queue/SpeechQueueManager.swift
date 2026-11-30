@@ -136,8 +136,9 @@ public final class SpeechQueueManager: @unchecked Sendable {
         let needNew = (workerTask == nil || workerTask!.isCancelled) && isRunning
         lock.unlock()
         guard needNew else { return }
-        let task = Task.detached(priority: .userInitiated) { [weak self] in
-            await self?.runWorker()
+        let task = Task<Void, Never>.detached(priority: .userInitiated) { [weak self] in
+            guard let self else { return }
+            await self.runWorker()
         }
         lock.lock()
         workerTask = task

@@ -3,7 +3,7 @@ import Foundation
 // MARK: - TTS provider protocol
 
 /// Metadata describing a TTS provider.
-public struct TTSProviderInfo {
+public struct TTSProviderInfo: Sendable {
     public let id: String
     public let displayName: String
     public let needsAPIKey: Bool
@@ -19,7 +19,8 @@ public struct TTSProviderInfo {
 
 /// Synthesize text to audio data.
 /// New providers: one new file + one line in TTSRegistry.allProviders.
-public protocol TTSProvider: AnyObject, Sendable {
+/// @unchecked Sendable: concrete types are configured before concurrent use.
+public protocol TTSProvider: AnyObject {
     var info: TTSProviderInfo { get }
     /// Synthesize `text` and return audio data (PCM/AAC/WAV depending on provider).
     func synthesize(text: String) async throws -> Data

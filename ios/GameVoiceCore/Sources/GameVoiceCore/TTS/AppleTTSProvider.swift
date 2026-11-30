@@ -5,7 +5,7 @@ import AVFoundation
 
 // MARK: - Apple TTS provider using AVSpeechSynthesizer
 
-public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerDelegate {
+public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     public let info = TTSProviderInfo(
         id: "apple",
         displayName: "Apple TTS (встроенный)",
