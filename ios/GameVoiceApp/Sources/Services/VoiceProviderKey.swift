@@ -168,11 +168,12 @@ extension AppViewModel {
     }
 
     /// Installed Apple voices for the current subtitle language (for UI picker).
+    /// Sorted premium → enhanced → default, then by name.
     func appleVoicesForSubtitleLanguage() -> [AppleVoiceInfo] {
         let lang = String(settings.subtitleLanguage.avSpeechLanguage.prefix(2))
-        return AppleTTSProvider.installedVoices(languagePrefix: lang)
+        let infos = AppleTTSProvider.installedVoices(languagePrefix: lang)
             .map { AppleTTSProvider.voiceInfo(from: $0) }
-            .sorted { $0.name < $1.name }
+        return AppleVoiceAssigner.sortedForPicker(infos)
     }
 }
 

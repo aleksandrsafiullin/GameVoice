@@ -95,4 +95,65 @@ public enum AppleVoiceAssigner {
         }
         return result
     }
+
+    // MARK: - Picker sorting / filtering
+
+    public enum GenderFilter: String, CaseIterable, Equatable {
+        case all
+        case male
+        case female
+    }
+
+    /// Premium → enhanced → default; within the same quality, sort by name.
+    public static func sortedForPicker(_ voices: [AppleVoiceInfo]) -> [AppleVoiceInfo] {
+        voices.sorted { a, b in
+            if a.qualityRank != b.qualityRank { return a.qualityRank > b.qualityRank }
+            return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+        }
+    }
+
+    /// Male/Female filters exclude `.unspecified` gender voices (those appear only under All).
+    public static func filter(_ voices: [AppleVoiceInfo], by filter: GenderFilter) -> [AppleVoiceInfo] {
+        switch filter {
+        case .all: return voices
+        case .male: return voices.filter { $0.gender == .male }
+        case .female: return voices.filter { $0.gender == .female }
+        }
+    }
+
+    /// Best voice preferring `gender` (highest quality, then name).
+    /// If no voice of that gender exists, falls back to the best of any gender.
+    /// Voices whose identifier is in `excluding` are skipped when alternatives exist.
+    public static func bestVoice(
+        in voices: [AppleVoiceInfo],
+        preferring gender: AppleVoiceGenderHint,
+        excluding: Set<String> = []
+    ) -> AppleVoiceInfo? {
+        guard !voices.isEmpty else { return nil }
+        let available = voices.filter { !excluding.contains($0.identifier) }
+        let poolBase = available.isEmpty ? voices : available
+
+        let preferred: [AppleVoiceInfo]
+        switch gender {
+        case .female: preferred = poolBase.filter { $0.gender == .female }
+        case .male: preferred = poolBase.filter { $0.gender == .male }
+        case .unspecified: preferred = poolBase
+        }
+        let pool = preferred.isEmpty ? poolBase : preferred
+        return sortedForPicker(pool).first
+    }
+
+    /// GTA VI Apple preset: Lucia = best female, Jason = best male,
+    /// Narrator = next-best distinct from both when possible.
+    public static func gtaVIApplePreset(
+        voices: [AppleVoiceInfo]
+    ) -> (lucia: AppleVoiceInfo?, jason: AppleVoiceInfo?, narrator: AppleVoiceInfo?) {
+        let lucia = bestVoice(in: voices, preferring: .female)
+        let jason = bestVoice(in: voices, preferring: .male)
+        var used = Set<String>()
+        if let id = lucia?.identifier { used.insert(id) }
+        if let id = jason?.identifier { used.insert(id) }
+        let narrator = bestVoice(in: voices, preferring: .unspecified, excluding: used)
+        return (lucia, jason, narrator)
+    }
 }
