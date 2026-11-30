@@ -44,10 +44,10 @@ final class BundleLocalizationTests: XCTestCase {
                     failures.append("\(lang): '\(key)' MISSING from Localizable.strings")
                     continue
                 }
-                // Device bug symptom: dotted keys (setting.info.*, tip.*) shown raw.
-                // English keys that equal their English value ("Retry") are fine.
-                if key.contains(".") && resolved == key {
-                    failures.append("\(lang): dotted key '\(key)' unresolved (result == key)")
+                // Device bug symptom: structured keys (setting.info.*, tip.*) shown raw.
+                // English-as-key strings ("Retry") and format keys ("%.2fx") may equal their value.
+                if Self.isStructuredLocalizationKey(key) && resolved == key {
+                    failures.append("\(lang): structured key '\(key)' unresolved (result == key)")
                 }
             }
         }
@@ -122,6 +122,19 @@ final class BundleLocalizationTests: XCTestCase {
             }
         }
         return keys.sorted()
+    }
+
+    /// True for catalog keys like `setting.info.fps.title` / `tip.products.unavailable`.
+    /// False for English sentences ("…forever.") and format strings ("%.2fx").
+    private static func isStructuredLocalizationKey(_ key: String) -> Bool {
+        guard !key.contains(" "), !key.contains("%") else { return false }
+        let parts = key.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count >= 2 else { return false }
+        return parts.allSatisfy { part in
+            guard let first = part.first else { return false }
+            return first.isLetter
+                && part.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
+        }
     }
 
     private static func decodeSwiftString(_ s: String) -> String {
