@@ -171,7 +171,7 @@ public final class VoiceMapping: @unchecked Sendable {
         for (pid, slice) in providers where pid != providerID {
             allNames.formUnion(slice.table.keys)
         }
-        let existing = Set(providers[providerID]?.table.keys ?? [])
+        let existing = Set((providers[providerID]?.table ?? [:]).keys)
         return allNames.subtracting(existing).sorted()
     }
 
