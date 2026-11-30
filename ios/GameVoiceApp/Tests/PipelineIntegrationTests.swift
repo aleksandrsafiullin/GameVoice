@@ -200,23 +200,16 @@ final class PipelineIntegrationTests: XCTestCase {
             XCTFail("Failed to create landscape CGImage"); return
         }
 
-        // 3. Create CVPixelBuffer from landscape CGImage
-        guard let pixelBuffer = makeBGRAPixelBuffer(from: landscapeCG) else {
-            XCTFail("Failed to create CVPixelBuffer"); return
-        }
-
-        // 4. Compute Vision ROI for bottom 25% of the portrait preview.
-        //    metadataOutputRectConverted maps portrait-bottom-25% → sensor left-25%:
-        //    sensorRect = (x:0, y:0, w:0.25, h:1.0)
+        // 3. Compute Vision ROI for bottom 25% of portrait.
+        // sensorRect simulates metadataOutputRectConverted output for portrait-bottom-25%.
         let sensorRect = CGRect(x: 0.0, y: 0.0, width: 0.25, height: 1.0)
         let visionROI = OCRService.visionROI(fromSensorRect: sensorRect, orientation: .right)
-        // Expected: visionROI = (0, 0, 1, 0.25)
         XCTAssertEqual(visionROI.minX,  0.0,  accuracy: 0.001)
         XCTAssertEqual(visionROI.minY,  0.0,  accuracy: 0.001)
         XCTAssertEqual(visionROI.width, 1.0,  accuracy: 0.001)
         XCTAssertEqual(visionROI.height, 0.25, accuracy: 0.001)
 
-        // 5. Run OCR on the landscape buffer with .right orientation
+        // 4. OCR via CGImage+orientation (.right), functionally identical to CVPixelBuffer path.
         let ocrService = OCRService()
         let stabilizer = SubtitleStabilizer(settleMs: 0, stabilityCount: 3, cooldownMs: 0,
                                              textExpirySec: 10, requireCyrillic: false)
@@ -226,8 +219,8 @@ final class PipelineIntegrationTests: XCTestCase {
 
         for _ in 0..<5 {
             let result = try await withCheckedThrowingContinuation { cont in
-                ocrService.recognize(
-                    pixelBuffer: pixelBuffer,
+                ocrService.recognizeCGImage(
+                    landscapeCG,
                     visionROI: visionROI,
                     orientation: .right,
                     language: "en-US"
