@@ -32,20 +32,34 @@ targets:
         excludes:
           - "Resources/TestImages/**"
     resources:
-      # Ship classic .lproj/Localizable.strings (exported from xcstrings).
-      # XcodeGen + directory membership has failed to compile String Catalogs into
-      # the device product — dotted keys then show as raw keys on device.
-      - path: Resources/en.lproj
-      - path: Resources/ar.lproj
-      - path: Resources/es.lproj
-      - path: Resources/fr.lproj
-      - path: Resources/zh-Hans.lproj
-      - path: Resources/ru.lproj
+      # Prefer file-level Localizable.strings so XcodeGen builds localization variant groups.
+      - path: Resources/en.lproj/Localizable.strings
+      - path: Resources/ar.lproj/Localizable.strings
+      - path: Resources/es.lproj/Localizable.strings
+      - path: Resources/fr.lproj/Localizable.strings
+      - path: Resources/zh-Hans.lproj/Localizable.strings
+      - path: Resources/ru.lproj/Localizable.strings
       - path: Resources/InfoPlist.xcstrings
       - path: Resources/Configuration.storekit
       - path: Sources/Resources
         excludes:
           - "TestImages/**"
+    # Belt-and-suspenders: previous XcodeGen resource entries left *.lproj out of the
+    # product bundle (caught by BundleLocalizationTests). Force-copy after compile.
+    postCompileScripts:
+      - name: Embed Localizable.strings
+        basedOnDependencyAnalysis: false
+        script: |
+          set -euo pipefail
+          DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
+          SRC="${SRCROOT}/Resources"
+          for lang in en ar es fr zh-Hans ru; do
+            mkdir -p "${DEST}/${lang}.lproj"
+            cp -f "${SRC}/${lang}.lproj/Localizable.strings" \
+                  "${DEST}/${lang}.lproj/Localizable.strings"
+          done
+          echo "Embedded Localizable.strings for en/ar/es/fr/zh-Hans/ru into ${DEST}"
+          ls -la "${DEST}"/*.lproj/Localizable.strings
     dependencies:
       - package: GameVoiceCore
       - package: GoogleMobileAds
