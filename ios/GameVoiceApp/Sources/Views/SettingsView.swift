@@ -284,13 +284,19 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Demo
+    // MARK: - Demo + Debug
 
     private var demoSection: some View {
         Section(String(localized: "Demo Mode")) {
             Toggle(String(localized: "Demo Mode (no camera)"), isOn: $vm.settings.demoModeEnabled)
             if vm.settings.demoModeEnabled {
                 Text(String(localized: "Demo mode description"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Toggle("Debug Overlay", isOn: $vm.settings.showDebugOverlay)
+            if vm.settings.showDebugOverlay {
+                Text("Shows frames/OCR counters, raw text, stabilizer state, and Vision ROI rect on the camera view.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

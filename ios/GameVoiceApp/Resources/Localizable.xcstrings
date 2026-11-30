@@ -3920,6 +3920,86 @@
           }
         }
       }
+    },
+    "Debug Overlay": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تراكب التصحيح"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Debug Overlay"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Superposición de depuración"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Superposition de débogage"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отладочный оверлей"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调试叠加层"
+          }
+        }
+      }
+    },
+    "Debug overlay description": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعرض عدادات الإطارات/OCR والنص الخام وحالة المُثبّت ومستطيل ROI المرئي."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows frames/OCR counters, raw text, stabilizer state, and Vision ROI rect on the camera view."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra contadores de fotogramas/OCR, texto sin procesar, estado del estabilizador y rect ROI de Vision."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche les compteurs d'images/OCR, le texte brut, l'état du stabilisateur et le rect ROI Vision."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывает счётчики кадров/OCR, сырой текст, состояние стабилизатора и ROI-прямоугольник Vision."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示帧/OCR计数器、原始文本、稳定器状态和Vision ROI矩形。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

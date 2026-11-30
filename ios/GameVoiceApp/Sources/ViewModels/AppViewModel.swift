@@ -38,6 +38,8 @@ final class AppViewModel: ObservableObject {
     // Published so CameraPreviewView.updateUIView fires when the session is ready.
     @Published var cameraPreviewLayer: AVCaptureVideoPreviewLayer? = nil
     var demoFrameSource: DemoFrameSource?
+    // Debug pipeline info
+    let debugInfo = DebugInfo()
     var ttsRegistry: TTSRegistry?
     var activeTTSProvider: (any TTSProvider)?
 
@@ -248,15 +250,52 @@ final class AppViewModel: ObservableObject {
     }
 
     private func processCameraFrame() {
-        cameraService?.requestFrame { [weak self] pixelBuffer in
+        guard let camera = cameraService else { return }
+
+        // ── COORDINATE CONVERSION ───────────────────────────────────────────────
+        // The pixel buffer from the back camera is LANDSCAPE (e.g. 1920×1080).
+        // The preview layer renders it in PORTRAIT on screen (rotated 90°).
+        // `metadataOutputRectConverted(fromLayerRect:)` maps a rect in the preview
+        // layer's screen-coordinate space → the buffer's normalized coordinate space,
+        // accounting for all rotation and aspect-fill compensation.
+        // The resulting rect is in Vision's coordinate space (bottom-left origin, 0–1).
+        let visionROI: CGRect
+        if let previewLayer = cameraPreviewLayer, previewLayer.bounds.width > 0 {
+            let layerBounds = previewLayer.bounds
+            let region = settings.subtitleRegion
+            let layerRect = CGRect(
+                x: region.x * layerBounds.width,
+                y: region.y * layerBounds.height,
+                width: region.width * layerBounds.width,
+                height: region.height * layerBounds.height
+            )
+            visionROI = previewLayer.metadataOutputRectConverted(fromLayerRect: layerRect)
+        } else {
+            // Fallback if preview layer isn't ready: flip Y only
+            let r = settings.subtitleRegion
+            visionROI = CGRect(x: r.x, y: 1.0 - r.y - r.height, width: r.width, height: r.height)
+        }
+        let language = settings.subtitleLanguage.visionLanguage
+
+        debugInfo.visionROI = visionROI
+        debugInfo.framesRequested += 1
+
+        camera.requestFrame { [weak self] pixelBuffer in
             guard let self, let pixelBuffer else { return }
+            self.debugInfo.framesReceived += 1
             let token = LatencyToken()
             Task {
-                await self.ocrService.recognize(pixelBuffer: pixelBuffer, region: self.settings.subtitleRegion) { [weak self] text in
+                // Back camera in portrait: pixel buffer is landscape, orientation = .right
+                await self.ocrService.recognize(
+                    pixelBuffer: pixelBuffer,
+                    visionROI: visionROI,
+                    orientation: .right,
+                    language: language
+                ) { [weak self] result in
                     guard let self else { return }
                     var t = token
                     t.ocrDoneTime = ProcessInfo.processInfo.systemUptime
-                    await MainActor.run { self.handleOCRResult(text, token: t) }
+                    await MainActor.run { self.handleOCRResult(result, token: t) }
                 }
             }
         }
@@ -265,49 +304,78 @@ final class AppViewModel: ObservableObject {
     private func processDemoFrame() {
         guard let frameData = demoFrameSource?.nextFrame() else { return }
         guard let uiImage = UIImage(data: frameData), let cgImage = uiImage.cgImage else { return }
+        let language = settings.subtitleLanguage.visionLanguage
+        debugInfo.framesRequested += 1
         let token = LatencyToken()
         Task {
-            await self.ocrService.recognize(cgImage: cgImage, region: self.settings.subtitleRegion) { [weak self] text in
+            // CGImage (natural orientation): OCRService flips Y internally
+            await self.ocrService.recognize(
+                cgImage: cgImage,
+                region: self.settings.subtitleRegion,
+                language: language
+            ) { [weak self] result in
                 guard let self else { return }
                 var t = token
                 t.ocrDoneTime = ProcessInfo.processInfo.systemUptime
-                await MainActor.run { self.handleOCRResult(text, token: t) }
+                await MainActor.run {
+                    self.debugInfo.framesReceived += 1
+                    self.handleOCRResult(result, token: t)
+                }
             }
         }
     }
 
-    private func handleOCRResult(_ text: String?, token: LatencyToken) {
-        guard let text, !text.isEmpty else {
+    private func handleOCRResult(_ result: OCRResult?, token: LatencyToken) {
+        debugInfo.framesOCRd += 1
+
+        guard let result, !result.text.isEmpty else {
+            debugInfo.lastOCRText = "<empty>"
+            debugInfo.lastOCRConfidence = 0
+            statsTracker.record(PipelineEvent(kind: .ocrEmpty, text: "", detail: "OCR empty"))
             stabilizer.clear()
             return
         }
+
+        debugInfo.lastOCRText = result.text
+        debugInfo.lastOCRConfidence = result.confidence
+
         // 1. Parse speaker label
-        let parsed = parseSubtitle(text)
-        // 2. Stabilizer deduplicates on the TEXT part (not the full raw line with speaker)
-        let result = stabilizer.update(rawText: parsed.text)
-        guard result.shouldSpeak else {
-            // After markSpoken, state == .spoken; same subtitle re-appearing is a dedupe.
-            // No string matching needed.
-            if result.state == .spoken {
-                statsTracker.record(PipelineEvent(kind: .deduped, text: result.text, speaker: parsed.speaker))
+        let parsed = parseSubtitle(result.text)
+        debugInfo.lastParsedSpeaker = parsed.speaker
+        debugInfo.lastParsedText = parsed.text
+
+        // 2. Stabilizer deduplicates on the TEXT part
+        let stabResult = stabilizer.update(rawText: parsed.text)
+        debugInfo.stabilizerState = stabResult.state
+        debugInfo.stabilizerSkipReason = stabResult.skipReason
+        debugInfo.queueDepth = speechQueue?.queueDepth ?? 0
+
+        guard stabResult.shouldSpeak else {
+            if stabResult.state == .spoken {
+                statsTracker.record(PipelineEvent(kind: .deduped, text: stabResult.text, speaker: parsed.speaker))
+            } else if !stabResult.skipReason.isEmpty {
+                statsTracker.record(PipelineEvent(kind: .ocrJitter, text: stabResult.text,
+                                                   detail: stabResult.skipReason))
             }
             return
         }
-        stabilizer.markSpoken(result.normalized)
+        stabilizer.markSpoken(stabResult.normalized)
         var t = token
         t.synthStartTime = ProcessInfo.processInfo.systemUptime
+        debugInfo.lastEnqueuedText = stabResult.text
         // 3. Look up voice for this speaker
         let assignment = voiceMapping.assignment(for: parsed.speaker)
         let item = SpeechItem(
-            text: result.text,
-            normalized: result.normalized,
+            text: stabResult.text,
+            normalized: stabResult.normalized,
             speaker: parsed.speaker,
             voiceAssignment: assignment
         )
         speechQueue?.enqueue(item)
+        debugInfo.queueDepth = speechQueue?.queueDepth ?? 0
         statsTracker.record(PipelineEvent(
             kind: .spoken,
-            text: result.text,
+            text: stabResult.text,
             speaker: parsed.speaker,
             captureToOCRMs: t.captureToOCRMs,
             ocrToSynthMs: t.ocrToSynthMs

@@ -167,4 +167,41 @@ final class VoiceMappingTests: XCTestCase {
         XCTAssertTrue(names.contains("лусия"))
         XCTAssertTrue(names.contains("джейсон"))
     }
+
+    // MARK: - Preset deduplication
+
+    func testGTAVIPresetNoDuplicates() {
+        // Loading the GTA VI preset must not create multiple entries per character.
+        // Previously, all alias names (Лусия, Lucia, Луcия) were stored separately,
+        // producing 3 entries where 1 was expected.
+        let mapping = VoiceMapping.gtaVIPreset(providerID: .apple)
+        let names = mapping.allMappedNames.map { $0.normalizedName }
+
+        // Should have exactly 2 entries: one for Lucia and one for Jason
+        XCTAssertEqual(names.count, 2, "Expected 2 entries (Lucia + Jason), got: \(names)")
+
+        // Fuzzy match should still find both by their Latin and Cyrillic names
+        XCTAssertFalse(mapping.assignment(for: "Lucia").providerID.isEmpty)
+        XCTAssertFalse(mapping.assignment(for: "Лусия").providerID.isEmpty)
+        XCTAssertFalse(mapping.assignment(for: "Jason").providerID.isEmpty)
+        XCTAssertFalse(mapping.assignment(for: "Джейсон").providerID.isEmpty)
+    }
+
+    func testLoadPresetTwiceNoDuplicates() {
+        // Loading the preset twice (e.g. user taps Load GTA VI preset twice) must
+        // not double the entry count.
+        let mapping = VoiceMapping.gtaVIPreset(providerID: .azureNeural)
+        let countBefore = mapping.allMappedNames.count
+
+        // Simulate a second "Load GTA VI Preset" press by setAssignment on each entry
+        for (_, assignment) in GTAVIPreset.azureAssignments {
+            if let canonical = GTAVIPreset.azureAssignments.first(where: { $0.assignment == assignment })?.names.first {
+                mapping.setAssignment(assignment, for: canonical)
+            }
+        }
+
+        let countAfter = mapping.allMappedNames.count
+        XCTAssertEqual(countBefore, countAfter,
+                       "Second Load GTA VI Preset must not add new entries; before=\(countBefore) after=\(countAfter)")
+    }
 }

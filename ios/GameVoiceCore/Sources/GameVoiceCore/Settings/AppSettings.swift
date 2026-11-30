@@ -51,6 +51,13 @@ public struct AppSettings: Codable, Equatable {
     // Language
     public var subtitleLanguage: SubtitleLanguage = .russian
 
+    // Debug overlay (on by default in Debug builds, off in Release)
+    #if DEBUG
+    public var showDebugOverlay: Bool = true
+    #else
+    public var showDebugOverlay: Bool = false
+    #endif
+
     // Demo
     public var demoModeEnabled: Bool = false
 

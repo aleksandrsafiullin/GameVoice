@@ -30,6 +30,11 @@ struct ContentView: View {
                 // Subtitle region overlay
                 SubtitleRegionOverlay()
 
+                // Debug overlay (shown when showDebugOverlay is on)
+                if vm.settings.showDebugOverlay {
+                    DebugOverlayView()
+                }
+
                 // Bottom HUD + ad banner
                 VStack {
                     Spacer()
