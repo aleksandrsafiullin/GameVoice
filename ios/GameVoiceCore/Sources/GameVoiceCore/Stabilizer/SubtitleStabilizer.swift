@@ -50,23 +50,29 @@ public final class SubtitleStabilizer {
 
     private static let sentenceEndings: Set<Character> = [".", "!", "?", "…", "。", "！", "？"]
 
+    // When false, non-Cyrillic text is NOT rejected as garbage.
+    // Set to false for non-Russian subtitle languages.
+    public var requireCyrillic: Bool
+
     public init(
         settleMs: Double = 250,
         stabilityCount: Int = 2,
         cooldownMs: Double = 200,
-        textExpirySec: Double = 4.0
+        textExpirySec: Double = 4.0,
+        requireCyrillic: Bool = true
     ) {
         self.settleMs = settleMs
         self.stabilityCount = stabilityCount
         self.cooldownMs = cooldownMs
         self.textExpirySec = textExpirySec
+        self.requireCyrillic = requireCyrillic
     }
 
     // MARK: - Public API
 
     @discardableResult
     public func update(rawText: String) -> StabilizerResult {
-        if isGarbage(rawText) {
+        if isGarbage(rawText, requireCyrillic: requireCyrillic) {
             return makeResult(shouldSpeak: false, skipReason: "мусор OCR")
         }
         let cleaned = cleanRussianText(rawText)

@@ -89,7 +89,9 @@ final class PipelineIntegrationTests: XCTestCase {
         let expectation = XCTestExpectation(description: "Speech item enqueued for Mandy")
         expectation.expectedFulfillmentCount = 1
 
-        let stabilizer = SubtitleStabilizer(settleMs: 0, stabilityCount: 3, cooldownMs: 0, textExpirySec: 10)
+        // requireCyrillic: false — subtitle language is English, not Russian
+        let stabilizer = SubtitleStabilizer(settleMs: 0, stabilityCount: 3, cooldownMs: 0,
+                                             textExpirySec: 10, requireCyrillic: false)
 
         var callbacks = SpeechQueueCallbacks()
         callbacks.onSpeak = { item in

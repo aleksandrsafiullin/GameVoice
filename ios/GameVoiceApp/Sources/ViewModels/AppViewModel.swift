@@ -54,7 +54,8 @@ final class AppViewModel: ObservableObject {
             settleMs: loaded.settleMs,
             stabilityCount: loaded.stabilityCount,
             cooldownMs: loaded.cooldownMs,
-            textExpirySec: loaded.textExpirySec
+            textExpirySec: loaded.textExpirySec,
+            requireCyrillic: loaded.subtitleLanguage == .russian
         )
         self.ocrService = OCRService()
         // AdMob: use real provider only when NOT adFree
@@ -394,6 +395,7 @@ final class AppViewModel: ObservableObject {
         stabilizer.cooldownMs = settings.cooldownMs
         stabilizer.textExpirySec = settings.textExpirySec
         stabilizer.stabilityCount = settings.stabilityCount
+        stabilizer.requireCyrillic = (settings.subtitleLanguage == .russian)
         activeTTSProvider = ttsRegistry?.provider(for: settings.selectedProviderID)
         applyAPIKeys()
         rebuildVoiceProviders()

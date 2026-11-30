@@ -153,6 +153,21 @@ final class StabilizerTests: XCTestCase {
         XCTAssertTrue(r2.shouldSpeak)
     }
 
+    func testStabilizerEnglishWithRequireCyrillicFalse() {
+        let stab = SubtitleStabilizer(settleMs: 0, stabilityCount: 2, requireCyrillic: false)
+        let text = "Mandy: We should probably talk."
+        stab.update(rawText: text)
+        let r = stab.update(rawText: text)
+        XCTAssertTrue(r.shouldSpeak, "English text should speak when requireCyrillic=false")
+    }
+
+    func testStabilizerEnglishRejectedWhenRequireCyrillic() {
+        let stab = SubtitleStabilizer(settleMs: 0, stabilityCount: 2, requireCyrillic: true)
+        stab.update(rawText: "Hello world")
+        let r = stab.update(rawText: "Hello world")
+        XCTAssertFalse(r.shouldSpeak, "English text must be rejected as garbage when requireCyrillic=true")
+    }
+
     func testStabilizerReset() {
         let stab = SubtitleStabilizer(settleMs: 0, stabilityCount: 2)
         stab.update(rawText: "Привет мир")
