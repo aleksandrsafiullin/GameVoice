@@ -19,19 +19,19 @@ struct BannerAdView: View {
 
     @ViewBuilder
     private var adBanner: some View {
+        if vm.adProvider.isEnabled {
 #if canImport(GoogleMobileAds)
-        if let provider = vm.adProvider as? AdMobProvider {
             let personalized = ATTManager.shared.status.allowsPersonalizedAds
-            AdMobBannerView(unitID: provider.bannerUnitID, isPersonalized: personalized)
+            AdMobBannerView(unitID: vm.adProvider.bannerUnitID, isPersonalized: personalized)
                 .frame(height: 50)
                 .frame(maxWidth: .infinity)
                 .background(Color.black.opacity(0.6))
+#else
+            noOpBanner
+#endif
         } else {
             noOpBanner
         }
-#else
-        noOpBanner
-#endif
     }
 
     // Shown when no real AdMob provider is configured (test/CI builds)

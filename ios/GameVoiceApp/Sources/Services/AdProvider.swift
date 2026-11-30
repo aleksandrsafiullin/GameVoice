@@ -62,20 +62,19 @@ public final class ATTManager {
 #if canImport(GoogleMobileAds)
 import GoogleMobileAds
 
-public final class AdMobProvider: NSObject, AdProvider, BannerViewDelegate {
+public final class AdMobProvider: NSObject, AdProvider, GADBannerViewDelegate {
     public let bannerUnitID: String
     public let isEnabled: Bool = true
-    private var bannerView: BannerView?
 
     public init(unitID: String) {
         self.bannerUnitID = unitID
         super.init()
         // Initialize the SDK; failure must not crash the app
-        MobileAds.shared.start(completionHandler: nil)
+        GADMobileAds.sharedInstance().start(completionHandler: nil)
     }
 
-    // MARK: - BannerViewDelegate (errors must never propagate to pipeline)
-    public func bannerView(_ bannerView: BannerView,
+    // MARK: - GADBannerViewDelegate (errors must never propagate to pipeline)
+    public func bannerView(_ bannerView: GADBannerView,
                            didFailToReceiveAdWithError error: Error) {
         print("[AdMob] Banner load failed (non-fatal): \(error.localizedDescription)")
     }
@@ -92,15 +91,17 @@ public struct AdMobBannerView: UIViewRepresentable {
         self.isPersonalized = isPersonalized
     }
 
-    public func makeUIView(context: Context) -> BannerView {
-        let banner = BannerView(adSize: currentOrientationAnchoredAdaptiveBannerAdSize(
-            withWidth: UIScreen.main.bounds.width
-        ))
+    public func makeUIView(context: Context) -> GADBannerView {
+        let adSize = GADCurrentOrientationAnchoredAdaptiveBannerAdSizeWithWidth(
+            UIScreen.main.bounds.width
+        )
+        let banner = GADBannerView(adSize: adSize)
         banner.adUnitID = unitID
         banner.rootViewController = context.coordinator.rootVC
-        let req = Request()
+        banner.delegate = context.coordinator.delegate
+        let req = GADRequest()
         if !isPersonalized {
-            let extras = Extras()
+            let extras = GADExtras()
             extras.additionalParameters = ["npa": "1"]
             req.register(extras)
         }
@@ -108,12 +109,13 @@ public struct AdMobBannerView: UIViewRepresentable {
         return banner
     }
 
-    public func updateUIView(_ uiView: BannerView, context: Context) {}
+    public func updateUIView(_ uiView: GADBannerView, context: Context) {}
 
     public func makeCoordinator() -> Coordinator { Coordinator() }
 
     public final class Coordinator {
-        // Find the topmost view controller for banner presentation
+        let delegate = AdMobProvider(unitID: "")  // just for delegate; unitID unused here
+
         var rootVC: UIViewController {
             UIApplication.shared.connectedScenes
                 .compactMap { $0 as? UIWindowScene }
