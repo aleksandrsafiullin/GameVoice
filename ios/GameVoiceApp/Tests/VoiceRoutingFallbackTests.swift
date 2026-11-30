@@ -29,7 +29,7 @@ final class VoiceRoutingFallbackTests: XCTestCase {
         XCTAssertEqual(aKey.providerID, "apple")
     }
 
-    func testGoogleProviderErrorIsNotSilent() async {
+    func testGoogleProviderErrorIsNotSilent() async throws {
         let http = ThrowingHTTPClient()
         let google = GoogleCloudTTSProvider(
             http: http,
