@@ -97,6 +97,62 @@ final class ROICoordinateTests: XCTestCase {
         XCTAssertEqual(vision.height, 0.20, accuracy: 0.001)
     }
 
+    func testLandscapeLeft_up_bottomQuarter() {
+        // Landscape home-right ≈ sensor aligned with display → .up formula.
+        // Subtitle region bottom 25% of screen → sensor (0, 0.75, 1, 0.25)
+        let sensorRect = CGRect(x: 0.0, y: 0.75, width: 1.0, height: 0.25)
+        let vision = OCRService.visionROI(fromSensorRect: sensorRect, orientation: .up)
+        XCTAssertEqual(vision.minX, 0.0, accuracy: 0.001)
+        XCTAssertEqual(vision.minY, 0.0, accuracy: 0.001, "y_bl = 1-1.0 = 0")
+        XCTAssertEqual(vision.width, 1.0, accuracy: 0.001)
+        XCTAssertEqual(vision.height, 0.25, accuracy: 0.001)
+    }
+
+    func testLandscapeRight_down_bottomQuarter() {
+        // Landscape home-left → .down (180°). Bottom screen strip maps via down formula.
+        let sensorRect = CGRect(x: 0.0, y: 0.0, width: 1.0, height: 0.25)
+        let vision = OCRService.visionROI(fromSensorRect: sensorRect, orientation: .down)
+        XCTAssertEqual(vision.minX, 0.0, accuracy: 0.001, "x = 1-maxX = 0")
+        XCTAssertEqual(vision.minY, 0.75, accuracy: 0.001, "y = 1-maxY = 0.75")
+        XCTAssertEqual(vision.width, 1.0, accuracy: 0.001)
+        XCTAssertEqual(vision.height, 0.25, accuracy: 0.001)
+    }
+
+    func testRoiOrientationMappingFromRotationAngle() {
+        XCTAssertEqual(CameraService.roiOrientation(forVideoRotationAngle: 90), .right)
+        XCTAssertEqual(CameraService.roiOrientation(forVideoRotationAngle: 0), .up)
+        XCTAssertEqual(CameraService.roiOrientation(forVideoRotationAngle: 180), .down)
+        XCTAssertEqual(CameraService.roiOrientation(forVideoRotationAngle: 270), .left)
+        XCTAssertEqual(CameraService.sensorVisionOrientation(for: .portrait), .right)
+        XCTAssertEqual(CameraService.sensorVisionOrientation(for: .landscapeLeft), .up)
+        XCTAssertEqual(CameraService.sensorVisionOrientation(for: .landscapeRight), .down)
+    }
+
+    func testSubtitleRegionMapsConsistently_allOrientations_negativeControl() {
+        // Same screen-normalized subtitle region (bottom-ish band) must produce a
+        // Vision ROI whose area stays in the lower half for portrait/.right and
+        // for landscape/.up. Negative: a top-of-screen sensor rect must NOT land
+        // in the same ROI as the bottom band.
+        let bottomPortraitSensor = CGRect(x: 0.75, y: 0.1, width: 0.25, height: 0.8)
+        let bottomVision = OCRService.visionROI(fromSensorRect: bottomPortraitSensor, orientation: .right)
+        XCTAssertLessThan(bottomVision.midY, 0.5, "portrait bottom band → Vision lower half")
+
+        let topPortraitSensor = CGRect(x: 0.0, y: 0.1, width: 0.25, height: 0.8)
+        let topVision = OCRService.visionROI(fromSensorRect: topPortraitSensor, orientation: .right)
+        XCTAssertGreaterThan(topVision.midY, 0.5, "portrait top band → Vision upper half")
+        XCTAssertFalse(bottomVision.intersects(topVision.insetBy(dx: 0.05, dy: 0.05)),
+                       "negative control: top and bottom portrait ROIs must not overlap meaningfully")
+
+        let bottomLandscapeSensor = CGRect(x: 0.1, y: 0.75, width: 0.8, height: 0.25)
+        let bottomL = OCRService.visionROI(fromSensorRect: bottomLandscapeSensor, orientation: .up)
+        let topLandscapeSensor = CGRect(x: 0.1, y: 0.0, width: 0.8, height: 0.25)
+        let topL = OCRService.visionROI(fromSensorRect: topLandscapeSensor, orientation: .up)
+        XCTAssertLessThan(bottomL.midY, 0.5)
+        XCTAssertGreaterThan(topL.midY, 0.5)
+        XCTAssertFalse(bottomL.intersects(topL.insetBy(dx: 0.05, dy: 0.05)),
+                       "negative control: landscape top/bottom ROIs must not overlap")
+    }
+
     // MARK: - Landscape CVPixelBuffer test (production path)
     //
     // Physical camera output (back camera, portrait, .right orientation):

@@ -101,6 +101,7 @@ for swift_file in sorted(CORE_SOURCES.rglob("*.swift")):
                 )
 
 # ── Check 2: Localizable.xcstrings completeness ──────────────────────────────
+strings: dict = {}
 if not XCSTRINGS.exists():
     errors.append(f"MISSING: {XCSTRINGS.relative_to(REPO_ROOT)}")
 else:
@@ -116,6 +117,41 @@ else:
                 errors.append(f"Localizable.xcstrings: '{key}' has empty '{lang}' value")
     if strings:
         print(f"OK: {len(strings)} catalog keys × {len(REQUIRED_LANGS)} languages checked")
+
+# ── Check 2b: Every String(localized:)/NSLocalizedString key used in Sources ─
+# must exist in Localizable.xcstrings (catches raw keys like
+# "Debug overlay description" shown on device when the catalog entry is missing).
+LOCALIZED_KEY_RE = re.compile(
+    r'(?:String\s*\(\s*localized\s*:\s*|NSLocalizedString\s*\(\s*)"([^"\\]*(?:\\.[^"\\]*)*)"'
+)
+# Also LocalizedStringKey literals passed to SettingInfo / info sheets.
+INFO_KEY_RE = re.compile(
+    r'(?:infoTitleKey|infoBodyKey|titleKey|bodyKey|labelKey)\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"'
+)
+def decode_swift_string(s: str) -> str:
+    """Decode Swift \\u{XXXX} escapes so catalog lookup matches runtime keys."""
+    return re.sub(
+        r"\\u\{([0-9a-fA-F]+)\}",
+        lambda m: chr(int(m.group(1), 16)),
+        s,
+    )
+
+if strings:
+    referenced: set[str] = set()
+    for swift_file in sorted(SOURCES.rglob("*.swift")):
+        text = swift_file.read_text(encoding="utf-8")
+        for m in LOCALIZED_KEY_RE.finditer(text):
+            referenced.add(decode_swift_string(m.group(1)))
+        for m in INFO_KEY_RE.finditer(text):
+            referenced.add(decode_swift_string(m.group(1)))
+    # Format-string keys with %@ / %d are still catalog keys — keep them.
+    missing_refs = sorted(k for k in referenced if k not in strings)
+    for k in missing_refs:
+        errors.append(
+            f"Unresolved localization key (not in Localizable.xcstrings): '{k}'"
+        )
+    print(f"OK: {len(referenced)} localized key reference(s) checked; "
+          f"{len(missing_refs)} missing")
 
 # ── Check 3: Info.plist base values contain no Cyrillic ──────────────────────
 if not INFO_PLIST.exists():

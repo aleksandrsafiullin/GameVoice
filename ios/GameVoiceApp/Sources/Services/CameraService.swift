@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import CoreVideo
+import UIKit
 import os
 
 private let log = Logger(subsystem: "com.gamevoice", category: "camera")
@@ -10,12 +11,17 @@ private let log = Logger(subsystem: "com.gamevoice", category: "camera")
 final class CameraService: NSObject {
     private var captureSession: AVCaptureSession?
     private var videoOutput: AVCaptureVideoDataOutput?
+    private var captureDevice: AVCaptureDevice?
     private let sessionQueue = DispatchQueue(label: "com.gamevoice.camera", qos: .userInitiated)
 
     // Set by callers to receive the preview layer once the session is running.
     var onPreviewLayerReady: ((AVCaptureVideoPreviewLayer) -> Void)?
     private(set) var previewLayer: AVCaptureVideoPreviewLayer?
     private var isSessionRunning = false
+
+    // iOS 17+ rotation sync for preview + capture
+    private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
+    private var rotationObservations: [NSKeyValueObservation] = []
 
     // Last delivered frame metadata (for debug overlay / ROI diagnostics)
     private(set) var lastBufferWidth: Int = 0
@@ -24,8 +30,14 @@ final class CameraService: NSObject {
     private(set) var lastVideoRotationAngle: Double = -1
     /// Legacy AVCaptureVideoOrientation.rawValue; -1 when unavailable / unused.
     private(set) var lastVideoOrientationRaw: Int = -1
-    /// True if this code path ever assigns rotation/orientation on the connection.
+    /// True if this code path assigns rotation/orientation on the connection.
     private(set) var connectionRotationExplicitlySet: Bool = false
+    /// Orientation for VNImageRequestHandler (`.up` when buffers are pre-rotated upright).
+    private(set) var bufferOrientation: CGImagePropertyOrientation = .right
+    /// Orientation for `OCRService.visionROI` (sensor → oriented-image mapping).
+    private(set) var roiOrientation: CGImagePropertyOrientation = .right
+    /// Back-compat alias used by AppViewModel / debug overlay.
+    var visionOrientation: CGImagePropertyOrientation { bufferOrientation }
 
     override init() {
         super.init()
@@ -71,7 +83,6 @@ final class CameraService: NSObject {
         session.beginConfiguration()
         session.sessionPreset = .hd1920x1080
 
-        // Video input — back wide-angle, video-only (no audio input added)
         guard let device = AVCaptureDevice.default(
             .builtInWideAngleCamera, for: .video, position: .back
         ) else {
@@ -88,9 +99,9 @@ final class CameraService: NSObject {
             return
         }
         session.addInput(input)
+        self.captureDevice = device
         log.info("Camera input added: \(device.localizedName)")
 
-        // Video data output — frames delivered on sessionQueue
         let output = AVCaptureVideoDataOutput()
         output.videoSettings = [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
@@ -104,29 +115,21 @@ final class CameraService: NSObject {
             return
         }
         session.addOutput(output)
-        // Do NOT set videoRotationAngle / videoOrientation on the connection —
-        // the production path assumes the raw landscape buffer + Vision .right.
-        if let connection = output.connection(with: .video) {
-            connectionRotationExplicitlySet = false
-            if #available(iOS 17.0, *) {
-                log.info("videoRotationAngle=\(connection.videoRotationAngle) (not modified)")
-            } else {
-                log.info("videoOrientation=\(connection.videoOrientation.rawValue) (not modified)")
-            }
-        }
         session.commitConfiguration()
 
         self.captureSession = session
         self.videoOutput = output
 
-        // Create the preview layer on the main thread before starting
+        // Create the preview layer on the main thread, then wire RotationCoordinator
+        // so preview + capture follow interface orientation.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             let preview = AVCaptureVideoPreviewLayer(session: session)
             preview.videoGravity = .resizeAspectFill
             self.previewLayer = preview
+            self.installRotationCoordinator(device: device, preview: preview, output: output)
             self.onPreviewLayerReady?(preview)
-            log.info("Preview layer created and published")
+            log.info("Preview layer created; rotation sync installed")
         }
 
         session.startRunning()
@@ -136,9 +139,111 @@ final class CameraService: NSObject {
         DispatchQueue.main.async { completion(session.isRunning) }
     }
 
+    /// Sync preview + video-data connections to the interface orientation via RotationCoordinator.
+    private func installRotationCoordinator(
+        device: AVCaptureDevice,
+        preview: AVCaptureVideoPreviewLayer,
+        output: AVCaptureVideoDataOutput
+    ) {
+        rotationObservations.forEach { $0.invalidate() }
+        rotationObservations.removeAll()
+
+        if #available(iOS 17.0, *) {
+            let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: preview)
+            rotationCoordinator = coordinator
+            applyRotation(
+                previewAngle: coordinator.videoRotationAngleForHorizonLevelPreview,
+                captureAngle: coordinator.videoRotationAngleForHorizonLevelCapture,
+                preview: preview,
+                output: output
+            )
+            let previewObs = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.new]) { [weak self] coord, _ in
+                guard let self else { return }
+                self.applyRotation(
+                    previewAngle: coord.videoRotationAngleForHorizonLevelPreview,
+                    captureAngle: coord.videoRotationAngleForHorizonLevelCapture,
+                    preview: preview,
+                    output: output
+                )
+            }
+            let captureObs = coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.new]) { [weak self] coord, _ in
+                guard let self else { return }
+                self.applyRotation(
+                    previewAngle: coord.videoRotationAngleForHorizonLevelPreview,
+                    captureAngle: coord.videoRotationAngleForHorizonLevelCapture,
+                    preview: preview,
+                    output: output
+                )
+            }
+            rotationObservations = [previewObs, captureObs]
+        } else {
+            // Pre-iOS 17 fallback: portrait upright via videoOrientation.
+            if let connection = output.connection(with: .video),
+               connection.isVideoOrientationSupported {
+                connection.videoOrientation = .portrait
+                connectionRotationExplicitlySet = true
+                bufferOrientation = .right
+                roiOrientation = .right
+            }
+            if let pconn = preview.connection, pconn.isVideoOrientationSupported {
+                pconn.videoOrientation = .portrait
+            }
+        }
+    }
+
+    @available(iOS 17.0, *)
+    private func applyRotation(
+        previewAngle: CGFloat,
+        captureAngle: CGFloat,
+        preview: AVCaptureVideoPreviewLayer,
+        output: AVCaptureVideoDataOutput
+    ) {
+        if let pconn = preview.connection, pconn.isVideoRotationAngleSupported(previewAngle) {
+            pconn.videoRotationAngle = previewAngle
+        }
+        if let conn = output.connection(with: .video),
+           conn.isVideoRotationAngleSupported(captureAngle) {
+            conn.videoRotationAngle = captureAngle
+            connectionRotationExplicitlySet = true
+            lastVideoRotationAngle = Double(captureAngle)
+            // Pre-rotated upright buffers → Vision handler uses .up.
+            bufferOrientation = .up
+            // metadataOutputRectConverted is still sensor-space; map with interface orientation.
+            roiOrientation = Self.roiOrientation(forVideoRotationAngle: Double(captureAngle))
+            log.info("Rotation applied preview=\(previewAngle) capture=\(captureAngle) buffer=\(self.bufferOrientation.rawValue) roi=\(self.roiOrientation.rawValue)")
+        }
+    }
+
+    /// Sensor→oriented ROI mapping from capture `videoRotationAngle`.
+    /// 90° ≈ portrait (.right), 0° ≈ landscapeLeft (.up), 180° ≈ landscapeRight (.down).
+    static func roiOrientation(forVideoRotationAngle angle: Double) -> CGImagePropertyOrientation {
+        let normalized = ((Int(angle.rounded()) % 360) + 360) % 360
+        switch normalized {
+        case 90:  return .right
+        case 270: return .left
+        case 180: return .down
+        case 0:   return .up
+        default:  return .right
+        }
+    }
+
+    /// Map interface orientation → sensor Vision orientation (ROI formula / tests).
+    static func sensorVisionOrientation(for interface: UIInterfaceOrientation) -> CGImagePropertyOrientation {
+        switch interface {
+        case .landscapeLeft:  return .up
+        case .landscapeRight: return .down
+        case .portraitUpsideDown: return .left
+        case .portrait, .unknown: return .right
+        @unknown default: return .right
+        }
+    }
+
     func stop() {
         sessionQueue.async { [weak self] in
             guard let self, self.isSessionRunning else { return }
+            self.rotationObservations.forEach { $0.invalidate() }
+            self.rotationObservations.removeAll()
+            self.rotationCoordinator = nil
             self.captureSession?.stopRunning()
             self.isSessionRunning = false
             log.info("Capture session stopped")
@@ -173,12 +278,16 @@ extension CameraService: AVCaptureVideoDataOutputSampleBufferDelegate {
         if #available(iOS 17.0, *) {
             lastVideoRotationAngle = connection.videoRotationAngle
             lastVideoOrientationRaw = -1
+            if connectionRotationExplicitlySet {
+                bufferOrientation = .up
+                roiOrientation = Self.roiOrientation(forVideoRotationAngle: connection.videoRotationAngle)
+            }
         } else {
             lastVideoRotationAngle = -1
             lastVideoOrientationRaw = connection.videoOrientation.rawValue
         }
         if !firstFrameLogged {
-            log.info("First frame \(self.lastBufferWidth)x\(self.lastBufferHeight) rotAngle=\(self.lastVideoRotationAngle) orient=\(self.lastVideoOrientationRaw) rotationSet=\(self.connectionRotationExplicitlySet)")
+            log.info("First frame \(self.lastBufferWidth)x\(self.lastBufferHeight) rotAngle=\(self.lastVideoRotationAngle) orient=\(self.lastVideoOrientationRaw) rotationSet=\(self.connectionRotationExplicitlySet) buffer=\(self.bufferOrientation.rawValue) roi=\(self.roiOrientation.rawValue)")
             firstFrameLogged = true
         }
         callback(pixelBuffer)

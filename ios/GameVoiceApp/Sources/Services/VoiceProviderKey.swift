@@ -261,34 +261,92 @@ extension AppViewModel {
     }
 
     /// Derive (or refresh) the internal default cloud voice for unknown/narrator fallback.
-    /// No Settings UI — best-tier voice for the current subtitle language; alternate gender
-    /// by hashing so successive unknown speakers can diverge when auto-assigned.
+    /// Also activates the selected provider slice and fills any missing character assignments.
     func ensureDefaultCloudVoice() async {
+        await switchActiveProvider()
+    }
+
+    /// Activate `settings.selectedProviderID`, keep other providers' slices intact,
+    /// auto-assign missing characters (best tier for subtitle language + gender),
+    /// and refresh Settings default cloud voice IDs.
+    func switchActiveProvider() async {
         let pid = settings.selectedProviderID
-        guard pid == .googleCloud || pid == .azureNeural else {
-            applyAPIKeys()
-            rebuildVoiceProviders()
-            return
-        }
+        let missing = voiceMapping.activateProvider(pid.rawValue)
         let code = languageCode(for: pid, lang: settings.subtitleLanguage)
         let voices = (try? await catalog(for: pid).voices(languageCode: code)) ?? []
-        guard !voices.isEmpty else { return }
 
-        let currentID = pid == .googleCloud ? settings.googleVoiceID : settings.azureVoiceID
-        let currentMatches = voices.contains {
-            $0.identifier == currentID && VoiceCatalogSort.matchesLanguage($0.languageCode, code)
-        }
-        if !currentMatches,
-           let best = VoiceCatalogSort.best(in: voices, preferring: .male) {
-            if pid == .googleCloud {
-                settings.googleVoiceID = best.identifier
+        // Narrator must belong to the active provider.
+        if voiceMapping.narrator.providerID != pid.rawValue
+            || voiceMapping.narrator.voiceID == "default" {
+            if let best = VoiceCatalogSort.best(in: voices, preferring: .female) {
+                voiceMapping.narrator = VoiceAssignment(from: best, label: "Narrator")
             } else {
-                settings.azureVoiceID = best.identifier
+                let fallback = VoiceMapping.gtaVIPreset(providerID: pid)
+                voiceMapping.narrator = fallback.narrator
             }
-            settingsStore.save(settings)
         }
+
+        // Characters present on other providers but missing here → auto-assign.
+        for name in missing {
+            let prefer = genderHintAcrossProviders(for: name) ?? .female
+            if let best = VoiceCatalogSort.best(in: voices, preferring: prefer) {
+                voiceMapping.setAssignment(
+                    VoiceAssignment(from: best, label: name.capitalized),
+                    for: name
+                )
+            }
+        }
+
+        // Empty active table → seed GTA VI preset for this provider only.
+        if voiceMapping.allMappedNames.isEmpty {
+            let preset: VoiceMapping
+            if !voices.isEmpty {
+                preset = VoiceMapping.gtaVIPreset(from: voices, providerID: pid.rawValue)
+            } else {
+                preset = VoiceMapping.gtaVIPreset(providerID: pid)
+            }
+            if let slice = preset.snapshot().providers[pid.rawValue] {
+                voiceMapping.replaceActiveSlice(slice)
+            }
+        }
+
+        // Settings default cloud voice ID for synthesis fallback.
+        if pid == .googleCloud || pid == .azureNeural, !voices.isEmpty {
+            let currentID = pid == .googleCloud ? settings.googleVoiceID : settings.azureVoiceID
+            let currentMatches = voices.contains {
+                $0.identifier == currentID && VoiceCatalogSort.matchesLanguage($0.languageCode, code)
+            }
+            if !currentMatches,
+               let best = VoiceCatalogSort.best(in: voices, preferring: .male) {
+                if pid == .googleCloud {
+                    settings.googleVoiceID = best.identifier
+                } else {
+                    settings.azureVoiceID = best.identifier
+                }
+                settingsStore.save(settings)
+            }
+        }
+
+        saveVoiceMapping()
         applyAPIKeys()
         rebuildVoiceProviders()
+    }
+
+    /// Prefer gender from another provider's assignment for the same character.
+    private func genderHintAcrossProviders(for name: String) -> VoiceGender? {
+        let key = normalizeCharacterName(name)
+        let snap = voiceMapping.snapshot()
+        for (pid, slice) in snap.providers where pid != snap.activeProviderID {
+            if let a = slice.table[key], a.gender != .unspecified { return a.gender }
+        }
+        // Known GTA VI defaults
+        if GTAVIPreset.luciaNames.contains(where: { normalizeCharacterName($0) == key }) {
+            return .female
+        }
+        if GTAVIPreset.jasonNames.contains(where: { normalizeCharacterName($0) == key }) {
+            return .male
+        }
+        return nil
     }
 
     /// Auto-assign a voice for an unknown speaker: best tier for subtitle language,
@@ -328,17 +386,15 @@ extension AppViewModel {
             byProvider[active.rawValue] = (try? await catalog(for: active).voices(languageCode: code)) ?? []
         }
 
-        let unknowns = voiceMapping.unknownSpeakers
         let result = VoiceLanguageReassigner.reassign(
             mapping: voiceMapping,
             voicesByProvider: byProvider,
             wantedLanguage: languageCode(for: active, lang: lang)
         )
         if result.replacedCount > 0 {
-            voiceMapping = VoiceMapping(
-                narrator: result.narrator,
-                initialTable: result.table,
-                unknownSpeakers: unknowns
+            // Only replace the active provider slice — keep other providers intact.
+            voiceMapping.replaceActiveSlice(
+                ProviderVoiceSlice(narrator: result.narrator, table: result.table)
             )
             let langLabel = result.note ?? lang.displayName
             settings.voiceLanguageNote = String(

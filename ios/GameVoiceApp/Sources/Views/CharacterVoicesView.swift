@@ -252,26 +252,17 @@ struct CharacterVoicesView: View {
         let provID = vm.settings.selectedProviderID
         let lang = vm.languageCode(for: provID, lang: vm.settings.subtitleLanguage)
         let voices = (try? await vm.catalog(for: provID).voices(languageCode: lang)) ?? []
+        let preset: VoiceMapping
         if !voices.isEmpty {
-            let unknowns = vm.voiceMapping.unknownSpeakers
-            let preset = VoiceMapping.gtaVIPreset(from: voices, providerID: provID.rawValue)
-            vm.voiceMapping = VoiceMapping(
-                narrator: preset.narrator,
-                initialTable: preset.snapshot().table,
-                unknownSpeakers: unknowns
-            )
-            // Soft Apple IDs → concrete on rebuild
-            vm.saveVoiceMapping()
-            return
+            preset = VoiceMapping.gtaVIPreset(from: voices, providerID: provID.rawValue)
+        } else {
+            preset = VoiceMapping.gtaVIPreset(providerID: provID)
         }
-        // Offline table fallback
-        let preset = VoiceMapping.gtaVIPreset(providerID: provID)
-        let unknowns = vm.voiceMapping.unknownSpeakers
-        vm.voiceMapping = VoiceMapping(
-            narrator: preset.narrator,
-            initialTable: preset.snapshot().table,
-            unknownSpeakers: unknowns
-        )
+        // Replace only the active provider slice — keep other providers' assignments.
+        _ = vm.voiceMapping.activateProvider(provID.rawValue)
+        if let slice = preset.snapshot().providers[provID.rawValue] {
+            vm.voiceMapping.replaceActiveSlice(slice)
+        }
         vm.saveVoiceMapping()
     }
 

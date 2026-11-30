@@ -24,7 +24,6 @@ struct TipJarView: View {
             }
 
             Section(String(localized: "Support the Developer")) {
-                // Ad-free status indicator
                 if adFree.isAdFree {
                     Label(String(localized: "Ad-free"), systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.green)
@@ -36,10 +35,30 @@ struct TipJarView: View {
                 }
 
                 if store.isLoading {
-                    HStack { Spacer(); ProgressView(); Spacer() }
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                        Text(String(localized: "Loading products\u{2026}"))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                    }
                 } else if store.products.isEmpty {
-                    Text(store.errorMessage ?? String(localized: "Loading products\u{2026}"))
-                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label(
+                            store.errorMessage ?? String(localized: "tip.products.unavailable"),
+                            systemImage: "exclamationmark.triangle"
+                        )
+                        .foregroundStyle(.orange)
+                        .font(.subheadline)
+                        Text(String(localized: "tip.products.unavailable.hint"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Button(String(localized: "Retry")) {
+                            Task { await store.loadProducts() }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .padding(.vertical, 4)
                 } else {
                     ForEach(store.products, id: \.id) { product in
                         tipRow(product)
@@ -57,7 +76,7 @@ struct TipJarView: View {
                     .foregroundStyle(.secondary)
             }
 
-            if let error = store.errorMessage {
+            if let error = store.errorMessage, !store.products.isEmpty {
                 Section {
                     Text(error).foregroundStyle(.red).font(.caption)
                 }
@@ -107,7 +126,7 @@ struct ThankYouView: View {
             Label(String(localized: "Ads removed!"), systemImage: "checkmark.seal.fill")
                 .foregroundStyle(.green)
                 .fontWeight(.semibold)
-            Button(String(localized: "Done"), action: dismiss.callAsFunction)
+            Button(String(localized: "Done")) { dismiss() }
                 .buttonStyle(.borderedProminent)
         }
         .padding(32)

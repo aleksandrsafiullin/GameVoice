@@ -20,8 +20,8 @@ Hardcoded enum names in Google/Azure providers are **legacy bridges only** — c
 
 ## Global vs character
 
-- **Settings → Provider** is the default for new / unassigned characters and the Settings “Voice” list.
-- Settings Voice list is filtered by **Subtitle Language** (BCP-47 for that provider).
+- **Settings → Provider** selects the active TTS engine. Character assignments are stored **per provider** (`VoiceMapping.providers[providerID]`); switching providers restores that provider’s narrator/table and never shows another provider’s voice IDs in the HUD or Character Voices.
+- On switch, characters present on other providers but missing on the new active slice are auto-assigned (best-tier voice for subtitle language + gender hint from the other slice / GTA defaults).
 - **Character Voices** opens a full-screen `VoicePickerView` locked to the **global Settings provider** (no Apple/Google/Azure switch in the picker). All/Male/Female segmented filter, quality-sorted rows (name + quality badge + gender icon), single **Preview** per row, checkmark on selection. Apple fallback on cloud failure is runtime-only, not a picker option.
 - Settings has **no Voice picker** — voices are per-character. Unknown/default cloud voice is auto-derived (best tier for subtitle language).
 
@@ -36,7 +36,7 @@ Changing Subtitle Language:
 
 ## Unknown characters
 
-Discovered speakers (e.g. Mandy / Hank / Bert) are stored in `VoiceMapping.Snapshot.unknownSpeakers` and persist across launches until assigned or deleted.
+Discovered speakers (e.g. Mandy / Hank / Bert) are stored in `VoiceMapping.Snapshot.unknownSpeakers` and persist across launches until assigned or deleted. OCR fragments that fail `isPlausibleSpeakerName` (min length, letters-only, fragment denylist) are never recorded.
 
 ## GTA VI preset / auto-assign
 

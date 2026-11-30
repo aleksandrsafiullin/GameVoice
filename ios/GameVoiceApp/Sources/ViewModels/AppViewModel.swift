@@ -75,6 +75,10 @@ final class AppViewModel: ObservableObject {
         if let snapData = UserDefaults.standard.data(forKey: "VoiceMapping_v1"),
            let snap = try? JSONDecoder().decode(VoiceMapping.Snapshot.self, from: snapData) {
             self.voiceMapping = VoiceMapping(snapshot: snap)
+            // Align active slice with Settings provider (keeps other providers intact).
+            if self.voiceMapping.activeProviderID != loaded.selectedProviderID.rawValue {
+                _ = self.voiceMapping.activateProvider(loaded.selectedProviderID.rawValue)
+            }
         } else {
             self.voiceMapping = VoiceMapping.gtaVIPreset(providerID: loaded.selectedProviderID)
         }
@@ -290,15 +294,11 @@ final class AppViewModel: ObservableObject {
         guard let camera = cameraService else { return }
 
         // ── COORDINATE CONVERSION ───────────────────────────────────────────────
-        // Step 1: layer rect (portrait, top-left) → sensor rect (landscape, top-left)
-        //         via previewLayer.metadataOutputRectConverted
-        // Step 2: sensor rect → Vision ROI (oriented portrait, bottom-left)
-        //         via OCRService.visionROI(fromSensorRect:orientation:)
-        //
-        // The two steps must NOT be collapsed. metadataOutputRectConverted gives sensor
-        // space; Vision expects oriented-image space. They differ by an axis-swap.
+        // Preview + capture follow interface orientation via RotationCoordinator.
+        // Buffers are upright → VNImageRequestHandler uses bufferOrientation (.up).
+        // metadataOutputRectConverted stays sensor-space → visionROI uses roiOrientation.
+        let roiOrientation = camera.roiOrientation
         let visionROI: CGRect
-        let orientation: CGImagePropertyOrientation = .right  // back camera, portrait
         if let previewLayer = cameraPreviewLayer, previewLayer.bounds.width > 0 {
             let layerBounds = previewLayer.bounds
             let region = settings.subtitleRegion
@@ -308,12 +308,9 @@ final class AppViewModel: ObservableObject {
                 width: region.width * layerBounds.width,
                 height: region.height * layerBounds.height
             )
-            // Step 1: portrait layer → sensor (landscape, top-left, normalised)
             let sensorRect = previewLayer.metadataOutputRectConverted(fromLayerRect: layerRect)
-            // Step 2: sensor → Vision ROI (oriented portrait, bottom-left, normalised)
-            visionROI = OCRService.visionROI(fromSensorRect: sensorRect, orientation: orientation)
+            visionROI = OCRService.visionROI(fromSensorRect: sensorRect, orientation: roiOrientation)
         } else {
-            // Fallback when preview layer not yet ready: apply only the Y-flip
             let r = settings.subtitleRegion
             visionROI = CGRect(x: r.x, y: 1.0 - r.y - r.height, width: r.width, height: r.height)
         }
@@ -331,11 +328,12 @@ final class AppViewModel: ObservableObject {
             self.debugInfo.videoOrientationRaw = camera.lastVideoOrientationRaw
             self.debugInfo.connectionRotationExplicitlySet = camera.connectionRotationExplicitlySet
             let token = LatencyToken()
+            let frameBufferOrientation = camera.bufferOrientation
             Task {
                 await self.ocrService.recognize(
                     pixelBuffer: pixelBuffer,
                     visionROI: visionROI,
-                    orientation: orientation,
+                    orientation: frameBufferOrientation,
                     language: language,
                     debugCropHandler: { [weak self] crop in
                         Task { @MainActor in self?.debugInfo.lastROICrop = crop }

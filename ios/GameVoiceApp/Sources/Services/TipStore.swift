@@ -25,6 +25,7 @@ public final class TipStore: ObservableObject {
     @Published public private(set) var products: [Product] = []
     @Published public private(set) var isLoading: Bool = false
     @Published public private(set) var errorMessage: String?
+    @Published public private(set) var loadFailed: Bool = false
     @Published public private(set) var thankYouProduct: Product?
 
     // Highest badge tier earned — persisted in UserDefaults
@@ -49,17 +50,29 @@ public final class TipStore: ObservableObject {
 
     public func loadProducts() async {
         isLoading = true
+        loadFailed = false
         defer { isLoading = false }
         do {
             let ids = TipProductID.allCases.map { $0.rawValue }
-            products = try await Product.products(for: ids)
+            let loaded = try await Product.products(for: ids)
                 .sorted { a, b in
                     let ta = TipProductID(rawValue: a.id)?.tier ?? 0
                     let tb = TipProductID(rawValue: b.id)?.tier ?? 0
                     return ta < tb
                 }
-            errorMessage = nil
+            products = loaded
+            if loaded.isEmpty {
+                // StoreKit returns [] (not an error) when products are missing from
+                // App Store Connect AND no .storekit config is attached to the scheme.
+                loadFailed = true
+                errorMessage = String(localized: "tip.products.unavailable")
+            } else {
+                errorMessage = nil
+                loadFailed = false
+            }
         } catch {
+            products = []
+            loadFailed = true
             errorMessage = error.localizedDescription
         }
     }
@@ -88,7 +101,6 @@ public final class TipStore: ObservableObject {
     public func restore() async {
         do {
             try await AppStore.sync()
-            // Check Transaction.all for any historic tip.* purchase to restore adFree
             await AdFreeEntitlement.shared.restoreFromTransactionHistory()
         } catch {
             errorMessage = error.localizedDescription
@@ -102,7 +114,6 @@ public final class TipStore: ObservableObject {
         if let tipID = TipProductID(rawValue: transaction.productID) {
             if tipID.tier > badgeTier { badgeTier = tipID.tier }
             thankYouProduct = products.first { $0.id == transaction.productID }
-            // Any verified tip purchase removes ads permanently
             await AdFreeEntitlement.shared.grant()
         }
         await transaction.finish()

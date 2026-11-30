@@ -28,6 +28,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                tipJarSection
                 providerSection
                 languageSection
                 characterVoicesNavigationSection
@@ -37,7 +38,6 @@ struct SettingsView: View {
                 audioSection
                 cacheSection
                 demoSection
-                tipJarSection
             }
             .navigationTitle(String(localized: "Settings"))
             .navigationBarTitleDisplayMode(.inline)
@@ -65,22 +65,65 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: - Tip jar (prominent, top)
+
+    private var tipJarSection: some View {
+        Section {
+            NavigationLink {
+                TipJarView()
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "heart.fill")
+                        .font(.title2)
+                        .foregroundStyle(.pink)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(String(localized: "Support the Author"))
+                            .font(.headline)
+                        Text(String(localized: "Any tip removes ads forever."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if vm.adFree.isAdFree {
+                        Text(String(localized: "Ad-free"))
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    } else if let badge = vm.tipStore.badgeEmoji {
+                        Text(badge)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        }
+    }
+
     // MARK: - Provider section
-    // No Voice picker here — voices are chosen per character in Character Voices.
-    // Default/unknown voice is derived automatically (best tier for subtitle language).
 
     private var providerSection: some View {
-        Section(String(localized: "TTS Provider")) {
-            Picker(String(localized: "Provider"), selection: $vm.settings.selectedProviderID) {
-                Text("Apple (built-in)").tag(TTSProviderID.apple)
-                Text("Google Cloud TTS").tag(TTSProviderID.googleCloud)
-                Text("Azure Neural TTS").tag(TTSProviderID.azureNeural)
+        Section {
+            HStack {
+                SettingLabelWithInfo(
+                    labelKey: "Provider",
+                    infoTitleKey: "setting.info.provider.title",
+                    infoBodyKey: "setting.info.provider.body"
+                )
+                Spacer()
+                Picker("", selection: $vm.settings.selectedProviderID) {
+                    Text("Apple (built-in)").tag(TTSProviderID.apple)
+                    Text("Google Cloud TTS").tag(TTSProviderID.googleCloud)
+                    Text("Azure Neural TTS").tag(TTSProviderID.azureNeural)
+                }
+                .labelsHidden()
             }
 
             if vm.settings.selectedProviderID == .googleCloud {
                 googleKeyField
                 HStack {
-                    Text(String(localized: "Speaking Rate"))
+                    SettingLabelWithInfo(
+                        labelKey: "Speaking Rate",
+                        infoTitleKey: "setting.info.speaking_rate.title",
+                        infoBodyKey: "setting.info.speaking_rate.body"
+                    )
                     Slider(value: $vm.settings.googleSpeakingRate, in: 0.5...2.0, step: 0.05)
                     Text(String(format: NSLocalizedString("%.2fx", bundle: .main, comment: ""),
                                 vm.settings.googleSpeakingRate))
@@ -96,6 +139,8 @@ struct SettingsView: View {
             }
 
             testButton
+        } header: {
+            Text(String(localized: "TTS Provider"))
         }
     }
 
@@ -170,13 +215,24 @@ struct SettingsView: View {
     // MARK: - Language
 
     private var languageSection: some View {
-        Section(String(localized: "Subtitle Language")) {
-            Picker(String(localized: "Subtitle Language"), selection: $vm.settings.subtitleLanguage) {
-                ForEach(SubtitleLanguage.allCases) { lang in
-                    Text(lang.displayName).tag(lang)
+        Section {
+            HStack {
+                SettingLabelWithInfo(
+                    labelKey: "Subtitle Language",
+                    infoTitleKey: "setting.info.subtitle_language.title",
+                    infoBodyKey: "setting.info.subtitle_language.body"
+                )
+                Spacer()
+                Picker("", selection: $vm.settings.subtitleLanguage) {
+                    ForEach(SubtitleLanguage.allCases) { lang in
+                        Text(lang.displayName).tag(lang)
+                    }
                 }
+                .labelsHidden()
+                .pickerStyle(.menu)
             }
-            .pickerStyle(.menu)
+        } header: {
+            Text(String(localized: "Subtitle Language"))
         }
     }
 
@@ -209,123 +265,180 @@ struct SettingsView: View {
     // MARK: - OCR
 
     private var ocrSection: some View {
-        Section(String(localized: "OCR")) {
+        Section {
             HStack {
-                Text(String(localized: "Frame Rate (FPS)"))
+                SettingLabelWithInfo(
+                    labelKey: "Frame Rate (FPS)",
+                    infoTitleKey: "setting.info.fps.title",
+                    infoBodyKey: "setting.info.fps.body"
+                )
                 Spacer()
                 Stepper("\(String(format: "%.0f", vm.settings.ocrFPS)) FPS",
                         value: $vm.settings.ocrFPS, in: 1...15, step: 1)
             }
+        } header: {
+            Text(String(localized: "OCR"))
         }
     }
 
     // MARK: - Stabilizer
 
     private var stabilizerSection: some View {
-        Section(String(localized: "Stabilizer")) {
-            LabeledContent(String(localized: "Settle Delay (ms)")) {
+        Section {
+            LabeledContent {
                 Stepper(fmtMs(vm.settings.settleMs),
                         value: $vm.settings.settleMs, in: 0...2000, step: 50)
+            } label: {
+                SettingLabelWithInfo(
+                    labelKey: "Settle Delay (ms)",
+                    infoTitleKey: "setting.info.settle_delay.title",
+                    infoBodyKey: "setting.info.settle_delay.body"
+                )
             }
-            LabeledContent(String(localized: "Cooldown (ms)")) {
+            LabeledContent {
                 Stepper(fmtMs(vm.settings.cooldownMs),
                         value: $vm.settings.cooldownMs, in: 0...2000, step: 50)
+            } label: {
+                SettingLabelWithInfo(
+                    labelKey: "Cooldown (ms)",
+                    infoTitleKey: "setting.info.cooldown.title",
+                    infoBodyKey: "setting.info.cooldown.body"
+                )
             }
-            LabeledContent(String(localized: "Deduplication Window (s)")) {
+            LabeledContent {
                 Stepper(fmtSec(vm.settings.textExpirySec),
                         value: $vm.settings.textExpirySec, in: 1...30, step: 1)
+            } label: {
+                SettingLabelWithInfo(
+                    labelKey: "Deduplication Window (s)",
+                    infoTitleKey: "setting.info.dedup_window.title",
+                    infoBodyKey: "setting.info.dedup_window.body"
+                )
             }
-            LabeledContent(String(localized: "Stability Frames")) {
+            LabeledContent {
                 Stepper("\(vm.settings.stabilityCount)",
                         value: $vm.settings.stabilityCount, in: 1...5)
+            } label: {
+                SettingLabelWithInfo(
+                    labelKey: "Stability Frames",
+                    infoTitleKey: "setting.info.stability_frames.title",
+                    infoBodyKey: "setting.info.stability_frames.body"
+                )
             }
+        } header: {
+            Text(String(localized: "Stabilizer"))
         }
     }
 
     // MARK: - Queue
 
     private var queueSection: some View {
-        Section(String(localized: "Speech Queue")) {
-            Picker(String(localized: "Queue Mode"), selection: $vm.settings.dropPolicy) {
-                Text("Natural (don't interrupt)").tag(DropPolicy.natural)
-                Text("Fast (interrupt)").tag(DropPolicy.fast)
+        Section {
+            HStack {
+                SettingLabelWithInfo(
+                    labelKey: "Queue Mode",
+                    infoTitleKey: "setting.info.queue_mode.title",
+                    infoBodyKey: "setting.info.queue_mode.body"
+                )
+                Spacer()
+                Picker("", selection: $vm.settings.dropPolicy) {
+                    Text("Natural (don't interrupt)").tag(DropPolicy.natural)
+                    Text("Fast (interrupt)").tag(DropPolicy.fast)
+                }
+                .labelsHidden()
             }
-            LabeledContent(String(localized: "Max Queue Size")) {
+            LabeledContent {
                 Stepper("\(vm.settings.maxQueueSize)",
                         value: $vm.settings.maxQueueSize, in: 1...5)
+            } label: {
+                SettingLabelWithInfo(
+                    labelKey: "Max Queue Size",
+                    infoTitleKey: "setting.info.max_queue_size.title",
+                    infoBodyKey: "setting.info.max_queue_size.body"
+                )
             }
-            LabeledContent(String(localized: "Max Queue Age (s)")) {
+            LabeledContent {
                 Stepper(fmtSec(vm.settings.maxQueueAgeSec),
                         value: $vm.settings.maxQueueAgeSec, in: 1...10, step: 1)
+            } label: {
+                SettingLabelWithInfo(
+                    labelKey: "Max Queue Age (s)",
+                    infoTitleKey: "setting.info.max_queue_age.title",
+                    infoBodyKey: "setting.info.max_queue_age.body"
+                )
             }
+        } header: {
+            Text(String(localized: "Speech Queue"))
         }
     }
 
     // MARK: - Audio
 
     private var audioSection: some View {
-        Section(String(localized: "Audio")) {
+        Section {
             HStack {
                 Text(String(localized: "Choose Bluetooth Speaker"))
                 Spacer()
                 AudioRoutePickerButton()
                     .frame(width: 44, height: 32)
             }
+        } header: {
+            Text(String(localized: "Audio"))
         }
     }
 
     // MARK: - Cache
 
     private var cacheSection: some View {
-        Section(String(localized: "Cache")) {
-            LabeledContent(String(localized: "Cache Size")) {
+        Section {
+            LabeledContent {
                 Text(fmtKB(vm.cache.sizeBytes, vm.settings.cacheMaxMB * 1024))
                     .foregroundStyle(.secondary)
+            } label: {
+                SettingLabelWithInfo(
+                    labelKey: "Cache Size",
+                    infoTitleKey: "setting.info.cache.title",
+                    infoBodyKey: "setting.info.cache.body"
+                )
             }
             Button(String(localized: "Clear Cache"), role: .destructive) {
                 vm.cache.clear()
             }
+        } header: {
+            Text(String(localized: "Cache"))
         }
     }
 
     // MARK: - Demo + Debug
 
     private var demoSection: some View {
-        Section(String(localized: "Demo Mode")) {
-            Toggle(String(localized: "Demo Mode (no camera)"), isOn: $vm.settings.demoModeEnabled)
+        Section {
+            Toggle(isOn: $vm.settings.demoModeEnabled) {
+                SettingLabelWithInfo(
+                    labelKey: "Demo Mode (no camera)",
+                    infoTitleKey: "setting.info.demo_mode.title",
+                    infoBodyKey: "setting.info.demo_mode.body"
+                )
+            }
             if vm.settings.demoModeEnabled {
                 Text(String(localized: "Demo mode description"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Toggle(String(localized: "Debug Overlay"), isOn: $vm.settings.showDebugOverlay)
+            Toggle(isOn: $vm.settings.showDebugOverlay) {
+                SettingLabelWithInfo(
+                    labelKey: "Debug Overlay",
+                    infoTitleKey: "setting.info.debug_overlay.title",
+                    infoBodyKey: "setting.info.debug_overlay.body"
+                )
+            }
             if vm.settings.showDebugOverlay {
                 Text(String(localized: "Debug overlay description"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-        }
-    }
-
-    // MARK: - Tip jar
-
-    private var tipJarSection: some View {
-        Section {
-            NavigationLink {
-                TipJarView()
-            } label: {
-                HStack {
-                    Label(String(localized: "Support the Author"), systemImage: "heart")
-                    Spacer()
-                    if vm.adFree.isAdFree {
-                        Text(String(localized: "Ad-free"))
-                            .font(.caption)
-                            .foregroundStyle(.green)
-                    } else if let badge = vm.tipStore.badgeEmoji {
-                        Text(badge)
-                    }
-                }
-            }
+        } header: {
+            Text(String(localized: "Demo Mode"))
         }
     }
 

@@ -105,10 +105,13 @@ struct ContentView: View {
     }
 
     private var statusVoiceRows: [(label: String, voice: String)] {
-        var rows: [(String, String)] = [
-            (String(localized: "Narrator"), shortVoiceName(vm.voiceMapping.narrator))
-        ]
-        for entry in vm.voiceMapping.allMappedNames.prefix(6) {
+        let pid = vm.settings.selectedProviderID.rawValue
+        var rows: [(String, String)] = []
+        if vm.voiceMapping.narrator.providerID == pid {
+            rows.append((String(localized: "Narrator"), shortVoiceName(vm.voiceMapping.narrator)))
+        }
+        for entry in vm.voiceMapping.allMappedNames.prefix(6)
+        where entry.assignment.providerID == pid {
             rows.append((entry.normalizedName.capitalized, shortVoiceName(entry.assignment)))
         }
         return rows

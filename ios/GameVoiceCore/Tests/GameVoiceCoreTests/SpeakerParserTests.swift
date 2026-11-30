@@ -99,6 +99,36 @@ final class SpeakerParserTests: XCTestCase {
         XCTAssertNil(r.speaker)
     }
 
+    func testRejectsShortOCRFragmentIya() {
+        // Device: garbage OCR fragment "ия" was recorded as Unknown Character.
+        let r = parseSubtitle("ия: Мы уезжаем сегодня.")
+        XCTAssertNil(r.speaker, "2-letter fragment must not be a speaker")
+        XCTAssertFalse(isPlausibleSpeakerName("ия"))
+        XCTAssertFalse(isPlausibleSpeakerName("ии"))
+        XCTAssertTrue(isPlausibleSpeakerName("Лусия"))
+        XCTAssertTrue(isPlausibleSpeakerName("Jason"))
+    }
+
+    func testRejectsCommonWordFragments() {
+        XCTAssertFalse(isPlausibleSpeakerName("the"))
+        XCTAssertFalse(isPlausibleSpeakerName("and"))
+        XCTAssertFalse(isPlausibleSpeakerName("ой"))
+        // Min length 3 for Latin/Cyrillic
+        XCTAssertFalse(isPlausibleSpeakerName("ab"))
+        XCTAssertTrue(isPlausibleSpeakerName("Bob"))
+    }
+
+    func testUnknownSpeakerRejectsGarbageViaMapping() {
+        let mapping = VoiceMapping.gtaVIPreset(providerID: .apple)
+        _ = mapping.assignment(for: "ия")
+        XCTAssertFalse(mapping.unknownSpeakers.contains("ия"),
+                       "VoiceMapping must not record implausible OCR fragments")
+        mapping.recordUnknown("ия")
+        XCTAssertFalse(mapping.unknownSpeakers.contains("ия"))
+        mapping.recordUnknown("Незнакомец")
+        XCTAssertTrue(mapping.unknownSpeakers.contains("Незнакомец"))
+    }
+
     // MARK: - Name normalization
 
     func testNormalizeBasic() {

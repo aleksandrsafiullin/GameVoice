@@ -114,34 +114,66 @@ private func firstColonLikeRange(in s: String) -> Range<String.Index>? {
     return nil
 }
 
+/// Public plausibility check used by VoiceMapping unknown-speaker recording
+/// and by the subtitle label parser. Rejects OCR fragments like "ия".
+public func isPlausibleSpeakerName(_ label: String) -> Bool {
+    isValidSpeakerLabel(label)
+}
+
 /// A valid speaker label is:
-/// - 1–3 words
-/// - Each word ≤ 20 characters
-/// - Total label length ≤ 35 characters
-/// - Words consist of letters (Cyrillic or Latin) and optionally a trailing dot (abbreviated)
-/// - Must contain at least one letter
+/// - Letters only (optional trailing `.` for abbreviations)
+/// - 1–3 words (CJK may be a single contiguous glyph run)
+/// - Min length: 3 letters for Latin/Cyrillic/Arabic; 2 glyphs for CJK
+/// - Not a known OCR/common-word fragment
+/// - Total ≤ 40 characters
 private func isValidSpeakerLabel(_ label: String) -> Bool {
-    guard !label.isEmpty, label.count <= 40 else { return false }
-    // Arabic / Chinese names may not split on whitespace the same way.
-    // For Arabic RTL text, the name appears before the colon in memory order.
-    // Split on whitespace; for scripts without spaces between words (Chinese),
-    // the whole label before the colon is one "word".
-    let words = label.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
-    // Treat single-word CJK / Arabic sequences more leniently (up to 8 chars)
-    let isSingleScript = words.count == 1
-    let maxWords = isSingleScript ? 1 : 3
-    guard words.count >= 1, words.count <= maxWords else { return false }
+    let trimmed = label.trimmingCharacters(in: .whitespaces)
+    guard !trimmed.isEmpty, trimmed.count <= 40 else { return false }
+
+    let words = trimmed.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
+    guard words.count >= 1, words.count <= 3 else { return false }
+
     let letterSet = CharacterSet.letters
+    var letterCount = 0
+    var cjkCount = 0
     for word in words {
-        guard !word.isEmpty, word.count <= (isSingleScript ? 20 : 20) else { return false }
+        guard word.count <= 20 else { return false }
         let core = word.hasSuffix(".") ? String(word.dropLast()) : word
         guard !core.isEmpty else { return false }
         for scalar in core.unicodeScalars {
             if !letterSet.contains(scalar) { return false }
+            letterCount += 1
+            if isCJKScalar(scalar) { cjkCount += 1 }
         }
     }
-    let hasLetter = label.unicodeScalars.contains { letterSet.contains($0) }
-    return hasLetter
+    guard letterCount > 0 else { return false }
+
+    // CJK names are often 2–3 characters; Latin/Cyrillic/Arabic need ≥ 3 letters.
+    if cjkCount == letterCount {
+        if letterCount < 2 { return false }
+    } else if letterCount < 3 {
+        return false
+    }
+
+    let normalized = normalizeCharacterName(trimmed)
+    if rejectedSpeakerFragments.contains(normalized) { return false }
+    return true
+}
+
+private let rejectedSpeakerFragments: Set<String> = [
+    // Common OCR leftovers / morphology fragments mistaken for names
+    "ия", "ии", "ой", "ая", "ый", "ое", "ые", "ам", "ом", "ем",
+    "the", "and", "for", "with", "from", "that", "this",
+    "el", "la", "los", "las", "del", "una", "uno",
+    "le", "la", "les", "des", "une",
+]
+
+private func isCJKScalar(_ scalar: Unicode.Scalar) -> Bool {
+    let v = scalar.value
+    return (0x4E00...0x9FFF).contains(v)      // CJK Unified
+        || (0x3400...0x4DBF).contains(v)      // CJK Ext A
+        || (0x3040...0x30FF).contains(v)      // Hiragana / Katakana
+        || (0xAC00...0xD7AF).contains(v)      // Hangul
 }
 
 // MARK: - Levenshtein distance

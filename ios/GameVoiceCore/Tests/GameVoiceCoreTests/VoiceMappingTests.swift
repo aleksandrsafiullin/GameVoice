@@ -207,4 +207,83 @@ final class VoiceMappingTests: XCTestCase {
         XCTAssertEqual(countBefore, countAfter,
                        "Second Load GTA VI Preset must not change the displayed entry count; before=\(countBefore) after=\(countAfter)")
     }
+
+    // MARK: - Per-provider slices
+
+    func testProviderSwitchKeepsAssignmentsIsolated() {
+        let google = VoiceMapping.gtaVIPreset(providerID: .googleCloud)
+        XCTAssertEqual(google.activeProviderID, "google_cloud")
+        let googleLucia = google.assignment(for: "Лусия").voiceID
+        XCTAssertTrue(googleLucia.contains("Chirp3"), "Google lucia=\(googleLucia)")
+
+        // Switch to Apple: active slice must not expose Chirp3 voices.
+        _ = google.activateProvider("apple")
+        // Seed Apple slice (simulates AppViewModel.switchActiveProvider fill)
+        let applePreset = VoiceMapping.gtaVIPreset(providerID: .apple)
+        google.replaceActiveSlice(applePreset.snapshot().providers["apple"]!)
+
+        for entry in google.allMappedNames {
+            XCTAssertEqual(entry.assignment.providerID, "apple",
+                           "Active HUD entry must be Apple, got \(entry.assignment.displayName)")
+        }
+        XCTAssertEqual(google.narrator.providerID, "apple")
+        XCTAssertFalse(google.assignment(for: "Лусия").voiceID.contains("Chirp3"))
+        XCTAssertFalse(google.assignment(for: "Jason").voiceID.contains("Chirp3"))
+
+        // Switch back: original Google assignments restored.
+        _ = google.activateProvider("google_cloud")
+        XCTAssertEqual(google.assignment(for: "Лусия").voiceID, googleLucia)
+        XCTAssertEqual(google.narrator.providerID, "google_cloud")
+        for entry in google.allMappedNames {
+            XCTAssertEqual(entry.assignment.providerID, "google_cloud")
+        }
+    }
+
+    func testProviderSwitchSnapshotRoundtrip() throws {
+        let mapping = VoiceMapping.gtaVIPreset(providerID: .googleCloud)
+        let apple = VoiceMapping.gtaVIPreset(providerID: .apple)
+        _ = mapping.activateProvider("apple")
+        mapping.replaceActiveSlice(apple.snapshot().providers["apple"]!)
+        _ = mapping.activateProvider("google_cloud")
+
+        let data = try JSONEncoder().encode(mapping.snapshot())
+        let restored = VoiceMapping(snapshot: try JSONDecoder().decode(VoiceMapping.Snapshot.self, from: data))
+        XCTAssertEqual(restored.activeProviderID, "google_cloud")
+        XCTAssertEqual(restored.assignment(for: "Лусия").voiceID, "ru-RU-Chirp3-HD-Aoede")
+        _ = restored.activateProvider("apple")
+        XCTAssertEqual(restored.narrator.providerID, "apple")
+        XCTAssertEqual(restored.assignment(for: "Jason").providerID, "apple")
+    }
+
+    func testLegacySnapshotMigratesToProviders() throws {
+        // Encode legacy flat shape and ensure decoder lifts it into providers[].
+        let legacy: [String: Any] = [
+            "narrator": [
+                "providerID": "google_cloud",
+                "voiceID": "ru-RU-Chirp3-HD-Kore",
+                "displayName": "Narrator",
+                "gender": "female",
+                "qualityRank": 4,
+                "languageCode": "ru-RU",
+            ],
+            "table": [
+                "лусия": [
+                    "providerID": "google_cloud",
+                    "voiceID": "ru-RU-Chirp3-HD-Aoede",
+                    "displayName": "Lucia",
+                    "gender": "female",
+                    "qualityRank": 4,
+                    "languageCode": "ru-RU",
+                ]
+            ],
+            "unknownSpeakers": ["Незнакомец"],
+        ]
+        let data = try JSONSerialization.data(withJSONObject: legacy)
+        let snap = try JSONDecoder().decode(VoiceMapping.Snapshot.self, from: data)
+        XCTAssertEqual(snap.activeProviderID, "google_cloud")
+        XCTAssertEqual(snap.providers["google_cloud"]?.table["лусия"]?.voiceID, "ru-RU-Chirp3-HD-Aoede")
+        let mapping = VoiceMapping(snapshot: snap)
+        XCTAssertEqual(mapping.assignment(for: "Лусия").voiceID, "ru-RU-Chirp3-HD-Aoede")
+        XCTAssertTrue(mapping.unknownSpeakers.contains("Незнакомец"))
+    }
 }

@@ -86,8 +86,12 @@ schemes:
         GameVoiceApp: all
     run:
       config: Debug
+      # Local StoreKit testing — required for Product.products to return the 4 tip tiers
+      # when App Store Connect products are not yet created / approved.
+      storeKitConfiguration: Resources/Configuration.storekit
     test:
       config: Debug
+      storeKitConfiguration: Resources/Configuration.storekit
       targets:
         - name: GameVoiceAppTests
           parallelizable: false

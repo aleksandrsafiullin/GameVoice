@@ -61,7 +61,6 @@ public enum GTAVIPreset {
     public static let luciaNames  = ["Лусия", "Lucia", "Луcия"]
     public static let jasonNames  = ["Джейсон", "Jason", "Джeйсон"]
 
-    // Legacy soft Apple IDs (resolved to concrete AVSpeech identifiers at runtime)
     public static let appleAssignments: [(names: [String], assignment: VoiceAssignment)] = [
         (luciaNames,  VoiceAssignment(providerID: "apple", voiceID: "female_ru", displayName: "Lucia (Apple, Female)", gender: .female)),
         (jasonNames,  VoiceAssignment(providerID: "apple", voiceID: "male_ru",   displayName: "Jason (Apple, Male)", gender: .male)),
@@ -89,80 +88,172 @@ public enum GTAVIPreset {
     )
 }
 
-// MARK: - Voice mapping table
+// MARK: - Per-provider slice
 
-/// Maps (normalized) speaker names to voice assignments.
-/// Thread-safe via NSLock for read/write.
-public final class VoiceMapping: @unchecked Sendable {
+public struct ProviderVoiceSlice: Codable, Equatable {
     public var narrator: VoiceAssignment
-    private var table: [String: VoiceAssignment]
+    public var table: [String: VoiceAssignment]
+
+    public init(narrator: VoiceAssignment, table: [String: VoiceAssignment] = [:]) {
+        self.narrator = narrator
+        self.table = table
+    }
+}
+
+// MARK: - Voice mapping table (keyed by provider)
+
+/// Maps (normalized) speaker names to voice assignments, **per provider**.
+/// Switching providers restores that provider's slice; missing characters are
+/// filled by the caller via catalog auto-assign.
+public final class VoiceMapping: @unchecked Sendable {
+    public private(set) var activeProviderID: String
+    private var providers: [String: ProviderVoiceSlice]
     private let lock = NSLock()
     private var _unknownSpeakers: [String] = []
 
-    public init(narrator: VoiceAssignment, initialTable: [String: VoiceAssignment] = [:],
-                unknownSpeakers: [String] = []) {
-        self.narrator = narrator
-        self.table = initialTable
+    public var narrator: VoiceAssignment {
+        get {
+            lock.lock(); defer { lock.unlock() }
+            return providers[activeProviderID]?.narrator
+                ?? VoiceAssignment(providerID: activeProviderID, voiceID: "default", displayName: "Narrator")
+        }
+        set {
+            lock.lock(); defer { lock.unlock() }
+            var slice = providers[activeProviderID]
+                ?? ProviderVoiceSlice(narrator: newValue)
+            slice.narrator = newValue
+            providers[activeProviderID] = slice
+        }
+    }
+
+    public init(
+        narrator: VoiceAssignment,
+        initialTable: [String: VoiceAssignment] = [:],
+        unknownSpeakers: [String] = [],
+        activeProviderID: String? = nil
+    ) {
+        let pid = activeProviderID ?? narrator.providerID
+        self.activeProviderID = pid
+        self.providers = [pid: ProviderVoiceSlice(narrator: narrator, table: initialTable)]
         self._unknownSpeakers = unknownSpeakers
     }
 
-    // MARK: - Lookup
+    public init(
+        providers: [String: ProviderVoiceSlice],
+        activeProviderID: String,
+        unknownSpeakers: [String] = []
+    ) {
+        self.providers = providers
+        self.activeProviderID = activeProviderID
+        self._unknownSpeakers = unknownSpeakers
+        if self.providers[activeProviderID] == nil {
+            self.providers[activeProviderID] = ProviderVoiceSlice(
+                narrator: VoiceAssignment(providerID: activeProviderID, voiceID: "default", displayName: "Narrator")
+            )
+        }
+    }
+
+    // MARK: - Provider switch
+
+    /// Activate `providerID`, keeping other providers' slices intact.
+    /// Returns character names (normalized) that need auto-assign on the new slice.
+    @discardableResult
+    public func activateProvider(_ providerID: String) -> [String] {
+        lock.lock(); defer { lock.unlock() }
+        activeProviderID = providerID
+        if providers[providerID] == nil {
+            providers[providerID] = ProviderVoiceSlice(
+                narrator: VoiceAssignment(providerID: providerID, voiceID: "default", displayName: "Narrator")
+            )
+        }
+        // Names present on ANY other provider but missing here need auto-assign.
+        var allNames = Set<String>()
+        for (pid, slice) in providers where pid != providerID {
+            allNames.formUnion(slice.table.keys)
+        }
+        let existing = Set(providers[providerID]?.table.keys ?? [])
+        return allNames.subtracting(existing).sorted()
+    }
+
+    public func providerSlice(_ providerID: String) -> ProviderVoiceSlice? {
+        lock.lock(); defer { lock.unlock() }
+        return providers[providerID]
+    }
+
+    public func replaceActiveSlice(_ slice: ProviderVoiceSlice) {
+        lock.lock(); defer { lock.unlock() }
+        providers[activeProviderID] = slice
+    }
+
+    // MARK: - Lookup (active provider only)
 
     public func assignment(for speaker: String?) -> VoiceAssignment {
         guard let name = speaker, !name.isEmpty else { return narrator }
         lock.lock(); defer { lock.unlock() }
 
         let normalized = normalizeCharacterName(name)
+        let slice = providers[activeProviderID]
 
-        if let hit = table[normalized] { return hit }
+        if let hit = slice?.table[normalized] { return hit }
 
-        var best: (VoiceAssignment, Double)?
-        for (key, assignment) in table {
-            let sim = characterNameSimilarity(normalized, key)
-            if sim >= 0.80 {
-                if best == nil || sim > best!.1 { best = (assignment, sim) }
+        if let table = slice?.table {
+            var best: (VoiceAssignment, Double)?
+            for (key, assignment) in table {
+                let sim = characterNameSimilarity(normalized, key)
+                if sim >= 0.80 {
+                    if best == nil || sim > best!.1 { best = (assignment, sim) }
+                }
             }
+            if let (assignment, _) = best { return assignment }
         }
-        if let (assignment, _) = best { return assignment }
 
-        if !_unknownSpeakers.contains(where: { normalizeCharacterName($0) == normalized }) {
+        if isPlausibleSpeakerName(name),
+           !_unknownSpeakers.contains(where: { normalizeCharacterName($0) == normalized }) {
             _unknownSpeakers.append(name)
         }
-        return narrator
+        return slice?.narrator
+            ?? VoiceAssignment(providerID: activeProviderID, voiceID: "default", displayName: "Narrator")
     }
 
-    // MARK: - Table management
+    // MARK: - Table management (active provider)
 
     public func setAssignment(_ assignment: VoiceAssignment, for speakerName: String) {
         lock.lock(); defer { lock.unlock() }
         let key = normalizeCharacterName(speakerName)
-        if table[key] == assignment { return }
-        table[key] = assignment
+        var slice = providers[activeProviderID]
+            ?? ProviderVoiceSlice(narrator: assignment)
+        if slice.table[key] == assignment {
+            _unknownSpeakers.removeAll { normalizeCharacterName($0) == key }
+            return
+        }
+        slice.table[key] = assignment
+        providers[activeProviderID] = slice
         _unknownSpeakers.removeAll { normalizeCharacterName($0) == key }
     }
 
     public func removeAssignment(for speakerName: String) {
         lock.lock(); defer { lock.unlock() }
-        table.removeValue(forKey: normalizeCharacterName(speakerName))
+        guard var slice = providers[activeProviderID] else { return }
+        slice.table.removeValue(forKey: normalizeCharacterName(speakerName))
+        providers[activeProviderID] = slice
     }
 
-    /// Delete an unknown speaker without assigning a voice.
     public func removeUnknown(_ speakerName: String) {
         lock.lock(); defer { lock.unlock() }
         let key = normalizeCharacterName(speakerName)
         _unknownSpeakers.removeAll { normalizeCharacterName($0) == key }
     }
 
+    /// Active-provider mapped names only.
     public var allMappedNames: [(normalizedName: String, assignment: VoiceAssignment)] {
         lock.lock(); defer { lock.unlock() }
+        guard let table = providers[activeProviderID]?.table else { return [] }
         var byAssignment: [VoiceAssignment: String] = [:]
         for (name, assignment) in table.sorted(by: { $0.key < $1.key }) {
             if byAssignment[assignment] == nil { byAssignment[assignment] = name }
         }
         return byAssignment.map { ($0.value, $0.key) }.sorted { $0.0 < $1.0 }
     }
-
-    // MARK: - Auto-learn
 
     public var unknownSpeakers: [String] {
         lock.lock(); defer { lock.unlock() }
@@ -174,12 +265,12 @@ public final class VoiceMapping: @unchecked Sendable {
         _unknownSpeakers.removeAll()
     }
 
-    /// Seed unknowns (e.g. restore from snapshot). Deduplicates by normalized name.
     public func recordUnknown(_ name: String) {
         lock.lock(); defer { lock.unlock() }
+        guard isPlausibleSpeakerName(name) else { return }
         let normalized = normalizeCharacterName(name)
         guard !normalized.isEmpty else { return }
-        if table[normalized] != nil { return }
+        if providers[activeProviderID]?.table[normalized] != nil { return }
         if !_unknownSpeakers.contains(where: { normalizeCharacterName($0) == normalized }) {
             _unknownSpeakers.append(name)
         }
@@ -194,23 +285,22 @@ public final class VoiceMapping: @unchecked Sendable {
             for (names, assignment) in GTAVIPreset.appleAssignments {
                 for name in names { tbl[normalizeCharacterName(name)] = assignment }
             }
-            return VoiceMapping(narrator: GTAVIPreset.appleNarrator, initialTable: tbl)
+            return VoiceMapping(narrator: GTAVIPreset.appleNarrator, initialTable: tbl, activeProviderID: "apple")
         case .googleCloud:
             var tbl: [String: VoiceAssignment] = [:]
             for (names, assignment) in GTAVIPreset.googleAssignments {
                 for name in names { tbl[normalizeCharacterName(name)] = assignment }
             }
-            return VoiceMapping(narrator: GTAVIPreset.googleNarrator, initialTable: tbl)
+            return VoiceMapping(narrator: GTAVIPreset.googleNarrator, initialTable: tbl, activeProviderID: "google_cloud")
         case .azureNeural:
             var tbl: [String: VoiceAssignment] = [:]
             for (names, assignment) in GTAVIPreset.azureAssignments {
                 for name in names { tbl[normalizeCharacterName(name)] = assignment }
             }
-            return VoiceMapping(narrator: GTAVIPreset.azureNarrator, initialTable: tbl)
+            return VoiceMapping(narrator: GTAVIPreset.azureNarrator, initialTable: tbl, activeProviderID: "azure_neural")
         }
     }
 
-    /// Build a GTA VI preset from a live catalog (language-aware, active provider).
     public static func gtaVIPreset(from voices: [CatalogVoice], providerID: String) -> VoiceMapping {
         let preset = VoiceCatalogSort.gtaPreset(voices: voices)
         var tbl: [String: VoiceAssignment] = [:]
@@ -231,51 +321,85 @@ public final class VoiceMapping: @unchecked Sendable {
                 displayName: "Narrator", gender: .unspecified
             )
         }
-        return VoiceMapping(narrator: narrator, initialTable: tbl)
+        return VoiceMapping(narrator: narrator, initialTable: tbl, activeProviderID: providerID)
     }
 
     // MARK: - Persistence
 
     public struct Snapshot: Codable {
-        public var narrator: VoiceAssignment
-        public var table: [String: VoiceAssignment]
+        public var providers: [String: ProviderVoiceSlice]
+        public var activeProviderID: String
         public var unknownSpeakers: [String]
 
-        public init(narrator: VoiceAssignment, table: [String: VoiceAssignment],
-                    unknownSpeakers: [String] = []) {
-            self.narrator = narrator
-            self.table = table
+        public init(
+            providers: [String: ProviderVoiceSlice],
+            activeProviderID: String,
+            unknownSpeakers: [String] = []
+        ) {
+            self.providers = providers
+            self.activeProviderID = activeProviderID
             self.unknownSpeakers = unknownSpeakers
         }
 
+        /// Active-provider table (call-site convenience; empty if missing).
+        public var table: [String: VoiceAssignment] {
+            providers[activeProviderID]?.table ?? [:]
+        }
+
+        /// Active-provider narrator (call-site convenience).
+        public var narrator: VoiceAssignment {
+            providers[activeProviderID]?.narrator
+                ?? VoiceAssignment(providerID: activeProviderID, voiceID: "default", displayName: "Narrator")
+        }
+
         private enum CodingKeys: String, CodingKey {
-            case narrator, table, unknownSpeakers
+            case providers, activeProviderID, unknownSpeakers, narrator, table
         }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            narrator = try c.decode(VoiceAssignment.self, forKey: .narrator)
-            table = try c.decode([String: VoiceAssignment].self, forKey: .table)
-            // Legacy snapshots omit unknowns — restore empty rather than drop mapping.
             unknownSpeakers = try c.decodeIfPresent([String].self, forKey: .unknownSpeakers) ?? []
+            if let providers = try c.decodeIfPresent([String: ProviderVoiceSlice].self, forKey: .providers),
+               let active = try c.decodeIfPresent(String.self, forKey: .activeProviderID) {
+                self.providers = providers
+                self.activeProviderID = active
+            } else {
+                // Legacy v1: single narrator + table
+                let narr = try c.decode(VoiceAssignment.self, forKey: .narrator)
+                let tbl = try c.decodeIfPresent([String: VoiceAssignment].self, forKey: .table) ?? [:]
+                let pid = narr.providerID
+                self.providers = [pid: ProviderVoiceSlice(narrator: narr, table: tbl)]
+                self.activeProviderID = pid
+            }
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(providers, forKey: .providers)
+            try c.encode(activeProviderID, forKey: .activeProviderID)
+            try c.encode(unknownSpeakers, forKey: .unknownSpeakers)
         }
     }
 
     public func snapshot() -> Snapshot {
         lock.lock(); defer { lock.unlock() }
-        return Snapshot(narrator: narrator, table: table, unknownSpeakers: _unknownSpeakers)
+        return Snapshot(
+            providers: providers,
+            activeProviderID: activeProviderID,
+            unknownSpeakers: _unknownSpeakers
+        )
     }
 
     public convenience init(snapshot: Snapshot) {
         self.init(
-            narrator: snapshot.narrator,
-            initialTable: snapshot.table,
+            providers: snapshot.providers,
+            activeProviderID: snapshot.activeProviderID,
             unknownSpeakers: snapshot.unknownSpeakers
         )
     }
 }
 
-// MARK: - Language reassignment
+// MARK: - Language reassignment (active provider slice)
 
 public enum VoiceLanguageReassigner {
     public struct Result: Equatable {
@@ -293,27 +417,27 @@ public enum VoiceLanguageReassigner {
         }
     }
 
-    /// Replace assignments whose language no longer matches `wantedLanguage`.
-    /// Prefers same provider + same gender; deterministic via VoiceCatalogSort.best.
     public static func reassign(
         mapping: VoiceMapping,
         voicesByProvider: [String: [CatalogVoice]],
         wantedLanguage: String
     ) -> Result {
         let snap = mapping.snapshot()
+        let pid = snap.activeProviderID
+        let slice = snap.providers[pid] ?? ProviderVoiceSlice(
+            narrator: VoiceAssignment(providerID: pid, voiceID: "default", displayName: "Narrator")
+        )
         var replaced = 0
 
         func effectiveLang(_ a: VoiceAssignment) -> String {
             if !a.languageCode.isEmpty { return a.languageCode }
             if a.providerID == "apple" { return localeFromAppleID(a.voiceID) ?? "" }
-            // Google/Azure: "en-US-Neural2-A" / "ru-RU-DmitryNeural"
             let parts = a.voiceID.split(separator: "-")
             if parts.count >= 2 { return "\(parts[0])-\(parts[1])" }
             return ""
         }
 
         func fix(_ a: VoiceAssignment) -> VoiceAssignment {
-            // Soft Apple gender hints are resolved later by resolveSoftAppleVoiceAssignments.
             if a.providerID == "apple", !AppleVoiceAssigner.isConcreteIdentifier(a.voiceID) {
                 return a
             }
@@ -321,7 +445,7 @@ public enum VoiceLanguageReassigner {
             if !lang.isEmpty, VoiceCatalogSort.matchesLanguage(lang, wantedLanguage) {
                 return a
             }
-            let pool = voicesByProvider[a.providerID] ?? []
+            let pool = voicesByProvider[a.providerID] ?? voicesByProvider[pid] ?? []
             guard let best = VoiceCatalogSort.best(in: pool, preferring: a.gender) else {
                 return a
             }
@@ -329,9 +453,9 @@ public enum VoiceLanguageReassigner {
             return VoiceAssignment(from: best, label: shortLabel(from: a.displayName))
         }
 
-        let newNarrator = fix(snap.narrator)
+        let newNarrator = fix(slice.narrator)
         var newTable: [String: VoiceAssignment] = [:]
-        for (k, v) in snap.table {
+        for (k, v) in slice.table {
             newTable[k] = fix(v)
         }
         return Result(
@@ -343,7 +467,6 @@ public enum VoiceLanguageReassigner {
     }
 
     private static func shortLabel(from displayName: String) -> String? {
-        // "Lucia (Chirp3-HD Aoede)" → "Lucia"
         if let idx = displayName.firstIndex(of: "(") {
             let prefix = displayName[..<idx].trimmingCharacters(in: .whitespaces)
             return prefix.isEmpty ? nil : String(prefix)
@@ -352,7 +475,6 @@ public enum VoiceLanguageReassigner {
     }
 
     private static func localeFromAppleID(_ id: String) -> String? {
-        // com.apple.voice.compact.ru-RU.Milena
         let parts = id.split(separator: ".")
         for p in parts where p.contains("-") && p.count >= 4 {
             return String(p)
