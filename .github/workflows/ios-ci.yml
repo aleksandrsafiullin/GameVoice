@@ -104,8 +104,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
             -parallel-testing-enabled NO \
-            -resultBundlePath "$RUNNER_TEMP/GameVoiceAppTests.xcresult" \
-            -testenv GAMEVOICE_REPO_ROOT="${{ github.workspace }}"
+            -resultBundlePath "$RUNNER_TEMP/GameVoiceAppTests.xcresult"
 
       - name: Upload test results
         if: always()
