@@ -168,17 +168,17 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
     }
 
     // MARK: - AVSpeechSynthesizerDelegate
-    // `didFinish` fires after all write() callbacks. Use it as a safety net
-    // in case the end-marker buffer was missed (older iOS).
+    // On iOS 17+ (our minimum), write() always delivers the frameLength==0 end-marker,
+    // so didFinish is not needed as a completion signal.
+    // We use didCancel to surface explicit cancellations only.
+    //
+    // We do NOT call finalizeAudio() from didFinish because it races with the next
+    // synthesize() call: didFinish for utterance N can fire after synthesize(N+1)
+    // has already set pendingContinuation, causing premature completion of N+1.
 
     public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
                                    didFinish utterance: AVSpeechUtterance) {
-        ttsLog.debug("speechSynthesizer didFinish")
-        // If pendingContinuation is still set, the end-marker was missed → finalize now.
-        if pendingContinuation != nil {
-            ttsLog.warning("didFinish fired before end-marker — finalizing as fallback")
-            finalizeAudio()
-        }
+        ttsLog.debug("speechSynthesizer didFinish (no action needed — end-marker handles completion)")
     }
 
     public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
