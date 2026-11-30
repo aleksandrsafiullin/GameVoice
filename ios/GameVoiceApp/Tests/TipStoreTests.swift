@@ -1,5 +1,6 @@
 import XCTest
 import StoreKit
+import StoreKitTest
 @testable import GameVoiceApp
 
 // MARK: - StoreKit tip jar tests
