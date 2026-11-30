@@ -3,6 +3,7 @@ import StoreKit
 
 struct TipJarView: View {
     @StateObject private var store = TipStore()
+    @ObservedObject private var adFree = AdFreeEntitlement.shared
     @State private var showThankYou = false
 
     var body: some View {
@@ -23,6 +24,17 @@ struct TipJarView: View {
             }
 
             Section(String(localized: "Support the Developer")) {
+                // Ad-free status indicator
+                if adFree.isAdFree {
+                    Label(String(localized: "Ad-free"), systemImage: "checkmark.seal.fill")
+                        .foregroundStyle(.green)
+                        .fontWeight(.semibold)
+                } else {
+                    Text(String(localized: "Any tip removes ads forever."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 if store.isLoading {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if store.products.isEmpty {
@@ -40,6 +52,9 @@ struct TipJarView: View {
                     Task { await store.restore() }
                 }
                 .foregroundStyle(.blue)
+                Text(String(localized: "To restore on a new device, tap Restore Purchases."))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
 
             if let error = store.errorMessage {
@@ -89,6 +104,9 @@ struct ThankYouView: View {
             if let p = product { Text(p.displayName).foregroundStyle(.secondary) }
             Text(String(localized: "Your support helps develop the app."))
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Label(String(localized: "Ads removed!"), systemImage: "checkmark.seal.fill")
+                .foregroundStyle(.green)
+                .fontWeight(.semibold)
             Button(String(localized: "Done"), action: dismiss.callAsFunction)
                 .buttonStyle(.borderedProminent)
         }

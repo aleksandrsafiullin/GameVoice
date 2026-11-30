@@ -307,7 +307,11 @@ struct SettingsView: View {
                 HStack {
                     Label(String(localized: "Support the Author"), systemImage: "heart")
                     Spacer()
-                    if let badge = vm.tipStore.badgeEmoji {
+                    if vm.adFree.isAdFree {
+                        Text(String(localized: "Ad-free"))
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    } else if let badge = vm.tipStore.badgeEmoji {
                         Text(badge)
                     }
                 }

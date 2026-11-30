@@ -9,6 +9,7 @@ import Security
 public enum KeychainKey: String {
     case googleAPIKey  = "com.gamevoice.google_api_key"
     case azureAPIKey   = "com.gamevoice.azure_api_key"
+    case adFree        = "com.gamevoice.ad_free"       // persists through reinstall
 }
 
 public enum KeychainError: Error, LocalizedError {

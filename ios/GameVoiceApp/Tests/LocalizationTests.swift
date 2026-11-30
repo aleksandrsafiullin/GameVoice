@@ -56,10 +56,10 @@ final class LocalizationTests: XCTestCase {
 
     func testCatalogHasExpectedKeyCount() throws {
         let catalog = try loadCatalog()
-        // We require at least 90 keys (the full l10n sweep added 93)
+        // We require at least 95 keys (93 from l10n sweep + 4 adFree strings)
         XCTAssertGreaterThanOrEqual(
-            catalog.strings.count, 90,
-            "Expected ≥90 catalog keys, got \(catalog.strings.count). " +
+            catalog.strings.count, 95,
+            "Expected ≥95 catalog keys, got \(catalog.strings.count). " +
             "Run ios/scripts/check_localizations.py to see missing keys."
         )
         print("[L10n] Catalog key count: \(catalog.strings.count)")
@@ -120,7 +120,11 @@ final class LocalizationTests: XCTestCase {
             "Purchase pending", "No TTS provider", "Provider not found",
             "TTS Error: %@", "Vision OCR: %@ not supported on this device.",
             "%d KB / %d KB", "%d ms", "OCR: %d ms", "%d assigned",
-            "Test OK: %d KB", "Test audio phrase",
+            "Test OK: %d KB",             "Test audio phrase",
+            "Any tip removes ads forever.",
+            "Ads removed!",
+            "Ad-free",
+            "To restore on a new device, tap Restore Purchases.",
         ]
         var notFound: [String] = []
         for key in mustExist {

@@ -88,6 +88,8 @@ public final class TipStore: ObservableObject {
     public func restore() async {
         do {
             try await AppStore.sync()
+            // Check Transaction.all for any historic tip.* purchase to restore adFree
+            await AdFreeEntitlement.shared.restoreFromTransactionHistory()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -100,6 +102,8 @@ public final class TipStore: ObservableObject {
         if let tipID = TipProductID(rawValue: transaction.productID) {
             if tipID.tier > badgeTier { badgeTier = tipID.tier }
             thankYouProduct = products.first { $0.id == transaction.productID }
+            // Any verified tip purchase removes ads permanently
+            await AdFreeEntitlement.shared.grant()
         }
         await transaction.finish()
     }

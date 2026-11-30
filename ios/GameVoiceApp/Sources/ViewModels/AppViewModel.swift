@@ -31,6 +31,7 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - App services
     let tipStore = TipStore()
+    let adFree = AdFreeEntitlement.shared
     let adProvider: any AdProvider
     let ocrService: OCRService
     var cameraService: CameraService?
@@ -52,11 +53,16 @@ final class AppViewModel: ObservableObject {
             textExpirySec: loaded.textExpirySec
         )
         self.ocrService = OCRService()
-        // AdMob: use real provider if SDK is linked, NoOp otherwise
+        // AdMob: use real provider only when NOT adFree
+        let isAdFreeNow = AdFreeEntitlement.shared.readAny()
 #if canImport(GoogleMobileAds)
-        let bannerID = Bundle.main.infoDictionary?["GAD_BANNER_AD_UNIT_ID"] as? String
-                       ?? "ca-app-pub-3940256099942544/2934735716"
-        self.adProvider = AdMobProvider(unitID: bannerID)
+        if isAdFreeNow {
+            self.adProvider = NoOpAdProvider()
+        } else {
+            let bannerID = Bundle.main.infoDictionary?["GAD_BANNER_AD_UNIT_ID"] as? String
+                           ?? "ca-app-pub-3940256099942544/2934735716"
+            self.adProvider = AdMobProvider(unitID: bannerID)
+        }
 #else
         self.adProvider = NoOpAdProvider()
 #endif
@@ -78,8 +84,12 @@ final class AppViewModel: ObservableObject {
         if !ocrService.checkLanguageSupport(langCode) {
             languageError = String(format: NSLocalizedString("Vision OCR: %@ not supported on this device.", bundle: .main, comment: ""), langCode)
         }
-        // Request ATT permission (non-blocking)
-        Task { await ATTManager.shared.requestIfNeeded() }
+        // Request ATT only if not ad-free (no ads = no tracking needed)
+        if !adFree.isAdFree {
+            Task { await ATTManager.shared.requestIfNeeded() }
+        }
+        // Restore ad-free from transaction history (also covers new device same Apple ID)
+        Task { await adFree.restoreFromTransactionHistory() }
 
         // Setup TTS
         let http = URLSessionHTTPClient()
@@ -265,8 +275,9 @@ final class AppViewModel: ObservableObject {
         // 2. Stabilizer deduplicates on the TEXT part (not the full raw line with speaker)
         let result = stabilizer.update(rawText: parsed.text)
         guard result.shouldSpeak else {
-            // skipReason contains "уже произнесено" (Russian) for deduplication — check by enum state
-            if result.state == .spoken || (!result.skipReason.isEmpty && result.skipReason.contains("произнесено")) {
+            // After markSpoken, state == .spoken; same subtitle re-appearing is a dedupe.
+            // No string matching needed.
+            if result.state == .spoken {
                 statsTracker.record(PipelineEvent(kind: .deduped, text: result.text, speaker: parsed.speaker))
             }
             return
