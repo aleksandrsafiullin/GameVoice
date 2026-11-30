@@ -30,14 +30,17 @@ struct ContentView: View {
                 // Subtitle region overlay
                 SubtitleRegionOverlay()
 
-                // Debug overlay (shown when showDebugOverlay is on)
+                // Debug overlay only when explicitly enabled (off by default).
                 if vm.settings.showDebugOverlay {
                     DebugOverlayView()
                 }
 
-                // Bottom HUD + ad banner
-                VStack {
+                // Bottom HUD + status + ad banner
+                VStack(spacing: 0) {
                     Spacer()
+                    if !vm.settings.showDebugOverlay {
+                        statusSummary
+                    }
                     bottomHUD
                     BannerAdView()
                 }
@@ -65,11 +68,75 @@ struct ContentView: View {
         }
     }
 
+    // MARK: - Compact status (replaces idle debug block)
+
+    private var statusSummary: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Label(providerLabel(vm.settings.selectedProviderID), systemImage: "waveform")
+                Spacer(minLength: 8)
+                Label(vm.settings.subtitleLanguage.displayName, systemImage: "text.bubble")
+            }
+            .font(.caption.weight(.semibold))
+
+            ForEach(statusVoiceRows, id: \.label) { row in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(row.label)
+                        .fontWeight(.medium)
+                        .frame(width: 72, alignment: .leading)
+                    Text("→")
+                        .opacity(0.5)
+                    Text(row.voice)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .font(.caption2)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.black.opacity(0.55))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .padding(.horizontal, 12)
+        .padding(.bottom, 6)
+        .accessibilityIdentifier("status-summary")
+    }
+
+    private var statusVoiceRows: [(label: String, voice: String)] {
+        var rows: [(String, String)] = [
+            (String(localized: "Narrator"), shortVoiceName(vm.voiceMapping.narrator))
+        ]
+        for entry in vm.voiceMapping.allMappedNames.prefix(6) {
+            rows.append((entry.normalizedName.capitalized, shortVoiceName(entry.assignment)))
+        }
+        return rows
+    }
+
+    private func shortVoiceName(_ a: VoiceAssignment) -> String {
+        if let open = a.displayName.firstIndex(of: "("),
+           let close = a.displayName.firstIndex(of: ")") {
+            let inner = a.displayName[a.displayName.index(after: open)..<close]
+                .trimmingCharacters(in: .whitespaces)
+            if !inner.isEmpty { return inner }
+        }
+        if !a.displayName.isEmpty { return a.displayName }
+        return a.voiceID.split(separator: ".").last.map(String.init) ?? a.voiceID
+    }
+
+    private func providerLabel(_ id: TTSProviderID) -> String {
+        switch id {
+        case .apple: return "Apple"
+        case .googleCloud: return "Google Cloud TTS"
+        case .azureNeural: return "Azure Neural TTS"
+        }
+    }
+
     // MARK: - Bottom HUD
 
     private var bottomHUD: some View {
         VStack(spacing: 8) {
-            // Last subtitle
             if !vm.lastSubtitle.isEmpty {
                 Text(vm.lastSubtitle)
                     .font(.headline)
@@ -82,7 +149,6 @@ struct ContentView: View {
                     .padding(.horizontal, 24)
             }
 
-            // Status bar
             HStack(spacing: 12) {
                 HStack(spacing: 4) {
                     Image(systemName: "speaker.wave.2")
@@ -106,7 +172,6 @@ struct ContentView: View {
             .padding(.horizontal, 16).padding(.vertical, 6)
             .background(.ultraThinMaterial)
 
-            // Start/Stop + route picker
             HStack(spacing: 16) {
                 AudioRoutePickerButton().frame(width: 44, height: 44)
                 Spacer()
@@ -131,7 +196,7 @@ struct ContentView: View {
                     Color.clear.frame(width: 44, height: 44)
                 }
             }
-            .padding(.horizontal, 24).padding(.bottom, 16)
+            .padding(.horizontal, 24).padding(.bottom, 8)
         }
     }
 }

@@ -22,7 +22,8 @@ Hardcoded enum names in Google/Azure providers are **legacy bridges only** — c
 
 - **Settings → Provider** is the default for new / unassigned characters and the Settings “Voice” list.
 - Settings Voice list is filtered by **Subtitle Language** (BCP-47 for that provider).
-- **Character Voices** opens a full-screen `VoicePickerView`: provider switch (only configured/usable providers), All/Male/Female tabs, quality-sorted rows (name + quality badge + gender icon), single **Preview** per row, checkmark on selection.
+- **Character Voices** opens a full-screen `VoicePickerView` locked to the **global Settings provider** (no Apple/Google/Azure switch in the picker). All/Male/Female segmented filter, quality-sorted rows (name + quality badge + gender icon), single **Preview** per row, checkmark on selection. Apple fallback on cloud failure is runtime-only, not a picker option.
+- Settings has **no Voice picker** — voices are per-character. Unknown/default cloud voice is auto-derived (best tier for subtitle language).
 
 ## Language change
 

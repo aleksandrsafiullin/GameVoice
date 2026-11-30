@@ -111,9 +111,6 @@ struct CharacterVoicesView: View {
             NavigationLink {
                 VoicePickerView(
                     selectedID: assignment.voiceID,
-                    initialProviderID: assignment.providerID.isEmpty
-                        ? vm.settings.selectedProviderID.rawValue
-                        : assignment.providerID,
                     onSelect: onSelect
                 )
             } label: {
@@ -215,7 +212,6 @@ struct CharacterVoicesView: View {
             NavigationLink {
                 VoicePickerView(
                     selectedID: "",
-                    initialProviderID: vm.settings.selectedProviderID.rawValue,
                     onSelect: { voice in
                         let a = VoiceAssignment(from: voice, label: name)
                         vm.voiceMapping.setAssignment(a, for: name)

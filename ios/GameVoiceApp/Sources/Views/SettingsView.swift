@@ -24,8 +24,6 @@ struct SettingsView: View {
     @State private var showAzureKey = false
     @State private var testResult: String = ""
     @State private var isTesting = false
-    @State private var catalogVoices: [CatalogVoice] = []
-    @State private var catalogLoading = false
 
     var body: some View {
         NavigationStack {
@@ -53,21 +51,23 @@ struct SettingsView: View {
             }
             .onAppear {
                 loadKeys()
-                Task { await reloadCatalogVoices() }
+                Task { await vm.ensureDefaultCloudVoice() }
             }
             .onChange(of: vm.settings.selectedProviderID) { _, _ in
-                Task { await reloadCatalogVoices() }
+                Task { await vm.ensureDefaultCloudVoice() }
             }
             .onChange(of: vm.settings.subtitleLanguage) { _, _ in
                 Task {
                     await vm.reassignVoicesForCurrentLanguage()
-                    await reloadCatalogVoices()
+                    await vm.ensureDefaultCloudVoice()
                 }
             }
         }
     }
 
     // MARK: - Provider section
+    // No Voice picker here — voices are chosen per character in Character Voices.
+    // Default/unknown voice is derived automatically (best tier for subtitle language).
 
     private var providerSection: some View {
         Section(String(localized: "TTS Provider")) {
@@ -79,10 +79,6 @@ struct SettingsView: View {
 
             if vm.settings.selectedProviderID == .googleCloud {
                 googleKeyField
-                globalVoicePicker(
-                    selection: $vm.settings.googleVoiceID,
-                    voices: catalogVoices
-                )
                 HStack {
                     Text(String(localized: "Speaking Rate"))
                     Slider(value: $vm.settings.googleSpeakingRate, in: 0.5...2.0, step: 0.05)
@@ -97,51 +93,9 @@ struct SettingsView: View {
                 TextField(String(localized: "Region placeholder"), text: $vm.settings.azureRegion)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                globalVoicePicker(
-                    selection: $vm.settings.azureVoiceID,
-                    voices: catalogVoices
-                )
             }
 
             testButton
-        }
-    }
-
-    private func globalVoicePicker(selection: Binding<String>, voices: [CatalogVoice]) -> some View {
-        Group {
-            if catalogLoading {
-                HStack {
-                    ProgressView()
-                    Text(String(localized: "Loading voices…"))
-                        .foregroundStyle(.secondary)
-                }
-            } else if voices.isEmpty {
-                Text(String(localized: "Voice not installed"))
-                    .foregroundStyle(.secondary)
-            } else {
-                Picker(String(localized: "Voice"), selection: selection) {
-                    ForEach(voices, id: \.identifier) { v in
-                        Text(v.name).tag(v.identifier)
-                    }
-                }
-                .onChange(of: selection.wrappedValue) { _, _ in
-                    vm.applyAPIKeys()
-                    vm.rebuildVoiceProviders()
-                }
-            }
-            NavigationLink {
-                VoicePickerView(
-                    selectedID: selection.wrappedValue,
-                    initialProviderID: vm.settings.selectedProviderID.rawValue,
-                    onSelect: { voice in
-                        selection.wrappedValue = voice.identifier
-                        vm.applyAPIKeys()
-                        vm.rebuildVoiceProviders()
-                    }
-                )
-            } label: {
-                Text(String(localized: "Select Voice"))
-            }
         }
     }
 
@@ -344,9 +298,9 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Toggle("Debug Overlay", isOn: $vm.settings.showDebugOverlay)
+            Toggle(String(localized: "Debug Overlay"), isOn: $vm.settings.showDebugOverlay)
             if vm.settings.showDebugOverlay {
-                Text("Shows frames/OCR counters, raw text, stabilizer state, and Vision ROI rect on the camera view.")
+                Text(String(localized: "Debug overlay description"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -434,29 +388,6 @@ struct SettingsView: View {
         }
     }
 
-    private func reloadCatalogVoices() async {
-        catalogLoading = true
-        let pid = vm.settings.selectedProviderID
-        guard pid != .apple else {
-            catalogVoices = []
-            catalogLoading = false
-            return
-        }
-        let code = vm.languageCode(for: pid, lang: vm.settings.subtitleLanguage)
-        catalogVoices = (try? await vm.catalog(for: pid).voices(languageCode: code)) ?? []
-        // Ensure current selection is in the list; otherwise pick best male.
-        let current = pid == .googleCloud ? vm.settings.googleVoiceID : vm.settings.azureVoiceID
-        if !catalogVoices.contains(where: { $0.identifier == current }),
-           let best = VoiceCatalogSort.best(in: catalogVoices, preferring: .male) {
-            if pid == .googleCloud {
-                vm.settings.googleVoiceID = best.identifier
-            } else {
-                vm.settings.azureVoiceID = best.identifier
-            }
-            vm.applyAPIKeys()
-        }
-        catalogLoading = false
-    }
 }
 
 #Preview {

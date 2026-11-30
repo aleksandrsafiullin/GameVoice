@@ -64,12 +64,8 @@ public struct AppSettings: Codable, Equatable {
     // Language
     public var subtitleLanguage: SubtitleLanguage = .russian
 
-    // Debug overlay (on by default in Debug builds, off in Release)
-    #if DEBUG
-    public var showDebugOverlay: Bool = true
-    #else
+    // Debug overlay — off by default (even in Debug); enable via Settings toggle.
     public var showDebugOverlay: Bool = false
-    #endif
 
     // Demo
     public var demoModeEnabled: Bool = false
@@ -122,11 +118,7 @@ public struct AppSettings: Codable, Equatable {
         outputVolume = try c.decodeIfPresent(Float.self, forKey: .outputVolume) ?? 1.0
         cacheMaxMB = try c.decodeIfPresent(Int.self, forKey: .cacheMaxMB) ?? 100
         subtitleLanguage = try c.decodeIfPresent(SubtitleLanguage.self, forKey: .subtitleLanguage) ?? .russian
-        #if DEBUG
-        showDebugOverlay = try c.decodeIfPresent(Bool.self, forKey: .showDebugOverlay) ?? true
-        #else
         showDebugOverlay = try c.decodeIfPresent(Bool.self, forKey: .showDebugOverlay) ?? false
-        #endif
         demoModeEnabled = try c.decodeIfPresent(Bool.self, forKey: .demoModeEnabled) ?? false
         voiceLanguageNote = try c.decodeIfPresent(String.self, forKey: .voiceLanguageNote)
     }

@@ -112,6 +112,7 @@ final class LocalizationTests: XCTestCase {
             "Narrator (nil speaker)", "Characters", "No characters yet",
             "Voice not assigned", "Presets",
             "Select Voice", "Preview", "Premium", "Enhanced", "Standard",
+            "All", "Male", "Female", "Debug Overlay",
             "Latency (ms, moving average)", "Capture → OCR", "OCR → Synth Start",
             "Synth → First Audio", "Counters", "Spoken", "Deduped", "Dropped",
             "Errors", "Recent Events", "No events",

@@ -260,6 +260,52 @@ extension AppViewModel {
         return ids
     }
 
+    /// Derive (or refresh) the internal default cloud voice for unknown/narrator fallback.
+    /// No Settings UI — best-tier voice for the current subtitle language; alternate gender
+    /// by hashing so successive unknown speakers can diverge when auto-assigned.
+    func ensureDefaultCloudVoice() async {
+        let pid = settings.selectedProviderID
+        guard pid == .googleCloud || pid == .azureNeural else {
+            applyAPIKeys()
+            rebuildVoiceProviders()
+            return
+        }
+        let code = languageCode(for: pid, lang: settings.subtitleLanguage)
+        let voices = (try? await catalog(for: pid).voices(languageCode: code)) ?? []
+        guard !voices.isEmpty else { return }
+
+        let currentID = pid == .googleCloud ? settings.googleVoiceID : settings.azureVoiceID
+        let currentMatches = voices.contains {
+            $0.identifier == currentID && VoiceCatalogSort.matchesLanguage($0.languageCode, code)
+        }
+        if !currentMatches,
+           let best = VoiceCatalogSort.best(in: voices, preferring: .male) {
+            if pid == .googleCloud {
+                settings.googleVoiceID = best.identifier
+            } else {
+                settings.azureVoiceID = best.identifier
+            }
+            settingsStore.save(settings)
+        }
+        applyAPIKeys()
+        rebuildVoiceProviders()
+    }
+
+    /// Auto-assign a voice for an unknown speaker: best tier for subtitle language,
+    /// gender alternates based on how many mapped voices already lean male/female.
+    func autoAssignVoice(for name: String) async {
+        let pid = settings.selectedProviderID
+        let code = languageCode(for: pid, lang: settings.subtitleLanguage)
+        let voices = (try? await catalog(for: pid).voices(languageCode: code)) ?? []
+        let mapped = voiceMapping.allMappedNames.map(\.assignment)
+        let femaleCount = mapped.filter { $0.gender == .female }.count
+        let maleCount = mapped.filter { $0.gender == .male }.count
+        let prefer: VoiceGender = femaleCount <= maleCount ? .female : .male
+        guard let best = VoiceCatalogSort.best(in: voices, preferring: prefer) else { return }
+        voiceMapping.setAssignment(VoiceAssignment(from: best, label: name), for: name)
+        saveVoiceMapping()
+    }
+
     /// Re-filter assignments when subtitle language changes; auto-replace mismatched voices.
     func reassignVoicesForCurrentLanguage() async {
         let lang = settings.subtitleLanguage

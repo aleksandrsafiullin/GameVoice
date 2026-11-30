@@ -1,7 +1,14 @@
 import SwiftUI
 
-// MARK: - Ad banner shown while OCR is running and the user is NOT ad-free.
-// Hidden immediately after a tip purchase (AdFreeEntitlement.shared.isAdFree flips to true).
+// MARK: - Ad banner on the main screen when the user is NOT ad-free.
+// Not gated on isRunning — visible on the idle main screen too.
+// Hidden immediately after a tip purchase (AdFreeEntitlement.shared.isAdFree flips).
+
+enum BannerAdVisibility {
+    /// Root policy: show whenever there is no tip entitlement.
+    /// (Previously also required `isRunning`, which hid the banner on the idle main screen.)
+    static func shouldShow(isAdFree: Bool) -> Bool { !isAdFree }
+}
 
 struct BannerAdView: View {
     @EnvironmentObject var vm: AppViewModel
@@ -9,28 +16,43 @@ struct BannerAdView: View {
 
     var body: some View {
         Group {
-            if vm.isRunning && !adFree.isAdFree {
+            if BannerAdVisibility.shouldShow(isAdFree: adFree.isAdFree) {
                 adBanner
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.easeInOut(duration: 0.3), value: adFree.isAdFree)
+        .accessibilityIdentifier("banner-ad-slot")
     }
 
     @ViewBuilder
     private var adBanner: some View {
 #if canImport(GoogleMobileAds)
-        if let provider = vm.adProvider as? AdMobProvider {
+        if let provider = vm.adProvider as? AdMobProvider, provider.isEnabled {
             let personalized = ATTManager.shared.status.allowsPersonalizedAds
             AdMobBannerView(unitID: provider.bannerUnitID, isPersonalized: personalized)
                 .frame(height: 50)
                 .frame(maxWidth: .infinity)
                 .background(Color.black.opacity(0.6))
+                .accessibilityIdentifier("banner-ad-view")
+        } else if vm.adProvider.isEnabled {
+            // Enabled non-AdMob provider (shouldn't happen in prod) — reserve space for tests.
+            Color.black.opacity(0.01)
+                .frame(height: 50)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("banner-ad-placeholder")
         } else {
             Color.clear.frame(height: 0)
         }
 #else
-        Color.clear.frame(height: 0)
+        if vm.adProvider.isEnabled {
+            Color.black.opacity(0.01)
+                .frame(height: 50)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("banner-ad-placeholder")
+        } else {
+            Color.clear.frame(height: 0)
+        }
 #endif
     }
 }

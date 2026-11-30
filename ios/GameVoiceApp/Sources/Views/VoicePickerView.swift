@@ -2,18 +2,16 @@ import SwiftUI
 import AVFoundation
 import GameVoiceCore
 
-// MARK: - Unified full-screen voice picker (Apple / Google / Azure)
+// MARK: - Full-screen voice picker locked to the global Settings provider
 
 struct VoicePickerView: View {
     @EnvironmentObject var vm: AppViewModel
     let selectedID: String
-    let initialProviderID: String
     let onSelect: (CatalogVoice) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
-    @State private var providerID: String
     @State private var voices: [CatalogVoice] = []
     @State private var filter: VoiceCatalogSort.GenderFilter = .all
     @State private var previewingID: String? = nil
@@ -21,32 +19,12 @@ struct VoicePickerView: View {
     @State private var loadError: String? = nil
     @State private var showDownloadHelp = false
 
-    init(selectedID: String, initialProviderID: String, onSelect: @escaping (CatalogVoice) -> Void) {
-        self.selectedID = selectedID
-        self.initialProviderID = initialProviderID
-        self.onSelect = onSelect
-        _providerID = State(initialValue: initialProviderID)
-    }
-
-    private var usableProviders: [TTSProviderID] {
-        vm.configuredProviderIDs()
-    }
+    /// Always the global Settings provider — no in-picker switch.
+    private var providerID: TTSProviderID { vm.settings.selectedProviderID }
 
     var body: some View {
         List {
-            if usableProviders.count > 1 {
-                Section {
-                    Picker(String(localized: "Provider"), selection: $providerID) {
-                        ForEach(usableProviders, id: \.rawValue) { id in
-                            Text(providerLabel(id)).tag(id.rawValue)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-                }
-            }
-
-            if providerID == "apple" {
+            if providerID == .apple {
                 Section {
                     Button(String(localized: "Download More Voices")) {
                         showDownloadHelp = true
@@ -55,13 +33,18 @@ struct VoicePickerView: View {
             }
 
             Section {
-                Picker(String(localized: "Voice filter"), selection: $filter) {
-                    Text(String(localized: "Voice filter: All")).tag(VoiceCatalogSort.GenderFilter.all)
-                    Text(String(localized: "Voice gender: Male")).tag(VoiceCatalogSort.GenderFilter.male)
-                    Text(String(localized: "Voice gender: Female")).tag(VoiceCatalogSort.GenderFilter.female)
+                // Plain All / Male / Female — no title label (avoids truncation).
+                Picker(selection: $filter) {
+                    Text(String(localized: "All")).tag(VoiceCatalogSort.GenderFilter.all)
+                    Text(String(localized: "Male")).tag(VoiceCatalogSort.GenderFilter.male)
+                    Text(String(localized: "Female")).tag(VoiceCatalogSort.GenderFilter.female)
+                } label: {
+                    EmptyView()
                 }
+                .labelsHidden()
                 .pickerStyle(.segmented)
                 .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                .accessibilityIdentifier("voice-gender-filter")
             }
 
             Section {
@@ -93,11 +76,13 @@ struct VoicePickerView: View {
             }
         }
         .onAppear { Task { await refreshVoices() } }
-        .onChange(of: providerID) { _, _ in Task { await refreshVoices() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await refreshVoices() } }
         }
         .onChange(of: vm.settings.subtitleLanguage) { _, _ in
+            Task { await refreshVoices() }
+        }
+        .onChange(of: vm.settings.selectedProviderID) { _, _ in
             Task { await refreshVoices() }
         }
         .alert(String(localized: "Download More Voices"), isPresented: $showDownloadHelp) {
@@ -167,25 +152,15 @@ struct VoicePickerView: View {
         }
     }
 
-    private func providerLabel(_ id: TTSProviderID) -> String {
-        switch id {
-        case .apple: return "Apple"
-        case .googleCloud: return "Google"
-        case .azureNeural: return "Azure"
-        }
-    }
-
     private func refreshVoices() async {
         isLoading = true
         loadError = nil
-        guard let pid = TTSProviderID(rawValue: providerID) else {
-            isLoading = false
-            return
-        }
+        let pid = providerID
         let lang = vm.languageCode(for: pid, lang: vm.settings.subtitleLanguage)
         do {
             let list = try await vm.catalog(for: pid).voices(languageCode: lang)
-            voices = list
+            // Enforce global provider — never mix Apple into a Google/Azure picker.
+            voices = list.filter { $0.providerID == pid.rawValue }
         } catch {
             loadError = error.localizedDescription
             voices = []
@@ -246,4 +221,16 @@ struct VoicePickerView: View {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         UIApplication.shared.open(url)
     }
+}
+
+// MARK: - Pure helpers (unit-tested)
+
+enum VoicePickerPolicy {
+    /// Character picker is always locked to the global Settings provider.
+    static func pickerProvider(settingsProvider: TTSProviderID) -> TTSProviderID {
+        settingsProvider
+    }
+
+    /// Gender filter segment titles — short, no "Voice gender:" prefix.
+    static let genderFilterTitles = ["All", "Male", "Female"]
 }
