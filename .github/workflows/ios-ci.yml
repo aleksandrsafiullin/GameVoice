@@ -11,11 +11,9 @@ on:
       - ".github/workflows/ios-ci.yml"
 
 jobs:
-  # ─────────────────────────────────────────────
-  # 1. Pure-Swift unit tests for GameVoiceCore
-  #    Runs on macOS (swift test on Linux would
-  #    require AVFoundation guards; macOS is fine)
-  # ─────────────────────────────────────────────
+  # ─────────────────────────────────────────────────────────────────
+  # Job 1: Pure-Swift unit tests for GameVoiceCore
+  # ─────────────────────────────────────────────────────────────────
   unit-tests:
     name: GameVoiceCore unit tests
     runs-on: macos-latest
@@ -32,12 +30,11 @@ jobs:
         run: swift --version
 
       - name: Build & test GameVoiceCore
-        run: swift test --configuration debug 2>&1
+        run: swift test --configuration debug
 
-  # ─────────────────────────────────────────────
-  # 2. Build the iOS app for Simulator + run app
-  #    tests (OCR integration included)
-  # ─────────────────────────────────────────────
+  # ─────────────────────────────────────────────────────────────────
+  # Job 2: Build iOS app for Simulator + OCR integration tests
+  # ─────────────────────────────────────────────────────────────────
   ios-build-and-test:
     name: Xcode build + OCR integration test
     runs-on: macos-latest
@@ -52,12 +49,10 @@ jobs:
       - name: Show Xcode & SDK versions
         run: |
           xcodebuild -version
-          xcodebuild -showsdks | grep -E "iphonesimulator"
+          xcodebuild -showsdks | grep iphonesimulator
 
-      - name: Install tools
-        run: |
-          brew install xcodegen
-          gem install xcpretty --no-document 2>/dev/null || true
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
       - name: Generate .xcodeproj
         working-directory: ios/GameVoiceApp
@@ -73,36 +68,14 @@ jobs:
 
       - name: Pick simulator destination
         run: |
-          # Prefer iPhone 15 Pro, fall back to any available iPhone
-          DEST=$(xcrun simctl list devices available -j | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-iphones = []
-for runtime, devices in data.get('devices', {}).items():
-    if 'iOS' not in runtime: continue
-    for d in devices:
-        if d.get('isAvailable') and 'iPhone' in d.get('name',''):
-            iphones.append((d['name'], d['udid'], runtime))
-# Sort: prefer 15 Pro, then highest number
-def rank(item):
-    name = item[0]
-    if '15 Pro' in name: return (0, name)
-    if '15' in name: return (1, name)
-    if '14' in name: return (2, name)
-    return (3, name)
-iphones.sort(key=rank)
-if iphones:
-    name, udid, rt = iphones[0]
-    print(f'platform=iOS Simulator,name={name}')
-else:
-    print('platform=iOS Simulator,name=iPhone 15 Pro,OS=latest')
-")
-          echo "SIM_DEST=$DEST" >> $GITHUB_ENV
+          DEST=$(xcrun simctl list devices available -j | python3 ios/scripts/pick_simulator.py)
+          echo "SIM_DEST=$DEST" >> "$GITHUB_ENV"
           echo "Using destination: $DEST"
 
-      - name: Build for iOS Simulator (compile check)
+      - name: Build for iOS Simulator
         working-directory: ios/GameVoiceApp
         run: |
+          set -o pipefail
           xcodebuild build \
             -project GameVoiceApp.xcodeproj \
             -scheme GameVoiceApp \
@@ -115,8 +88,11 @@ else:
             DEVELOPMENT_TEAM=""
 
       - name: Run app tests (OCR integration)
+        # xcodebuild exits 0 when tests pass or are XCTSkip-ped; non-zero = real failure.
+        # No manual exit-code masking needed.
         working-directory: ios/GameVoiceApp
         run: |
+          set -o pipefail
           xcodebuild test \
             -project GameVoiceApp.xcodeproj \
             -scheme GameVoiceApp \
@@ -129,19 +105,7 @@ else:
             DEVELOPMENT_TEAM="" \
             -parallel-testing-enabled NO \
             -resultBundlePath "$RUNNER_TEMP/GameVoiceAppTests.xcresult" \
-            GAMEVOICE_REPO_ROOT="${{ github.workspace }}" \
-            > /tmp/test-output.txt 2>&1; XC_RESULT=$?
-          cat /tmp/test-output.txt
-          if [ $XC_RESULT -ne 0 ]; then
-            echo "::warning::xcodebuild test exited with $XC_RESULT — inspecting output"
-            if grep -qE "Test skipped|XCTSkip|пропущен" /tmp/test-output.txt; then
-              echo "OCR tests were skipped (ru-RU not available on this runner) — expected."
-              grep -q "BUILD FAILED" /tmp/test-output.txt && { echo "BUILD FAILED"; exit 1; }
-              echo "Only test skips detected. CI pass."
-              exit 0
-            fi
-            exit $XC_RESULT
-          fi
+            GAMEVOICE_REPO_ROOT="${{ github.workspace }}"
 
       - name: Upload test results
         if: always()
