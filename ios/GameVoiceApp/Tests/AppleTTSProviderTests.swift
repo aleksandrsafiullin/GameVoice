@@ -78,6 +78,29 @@ final class AppleTTSProviderTests: XCTestCase {
         }
     }
 
+    // MARK: - Voice language follows subtitle language
+
+    func testVoiceLanguageFollowsSubtitleLanguage() throws {
+        // Apple TTS narrator voice must use the subtitle language, not hardcoded Russian.
+        let provider = AppleTTSProvider()
+
+        // Set English voice
+        provider.selectedVoice = provider.bestVoice(language: "en")
+        guard let enVoice = provider.selectedVoice else {
+            throw XCTSkip("No English voice installed on this simulator")
+        }
+        XCTAssertTrue(enVoice.language.hasPrefix("en"),
+                      "English subtitle language → English voice, got: \(enVoice.language)")
+
+        // Set Russian voice
+        provider.selectedVoice = provider.bestVoice(language: "ru")
+        if let voice = provider.selectedVoice {
+            XCTAssertTrue(voice.language.hasPrefix("ru"),
+                          "Russian subtitle language → Russian voice, got: \(voice.language)")
+        }
+        // (ru might be nil if not installed — that's OK)
+    }
+
     // MARK: - Sequential calls don't interfere
 
     func testSequentialSynthesisCalls() async throws {

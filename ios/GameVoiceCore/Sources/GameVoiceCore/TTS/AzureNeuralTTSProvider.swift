@@ -19,9 +19,9 @@ public final class AzureNeuralTTSProvider: TTSProvider, @unchecked Sendable {
 
         public var displayName: String {
             switch self {
-            case .dmitryNeural:  return "Дмитрий (мужской)"
-            case .svetlanaNeural: return "Светлана (женский)"
-            case .dariyaNeural:  return "Дарья (женский)"
+            case .dmitryNeural:  return "Dmitry (Male)"
+            case .svetlanaNeural: return "Svetlana (Female)"
+            case .dariyaNeural:  return "Dariya (Female)"
             }
         }
         public var gender: String {
@@ -56,10 +56,10 @@ public final class AzureNeuralTTSProvider: TTSProvider, @unchecked Sendable {
 
     public func synthesize(text: String) async throws -> Data {
         guard let key = subscriptionKey, !key.isEmpty else {
-            throw TTSError.notConfigured("Требуется Azure subscription key")
+            throw TTSError.notConfigured("Azure subscription key required")
         }
         guard !region.isEmpty else {
-            throw TTSError.notConfigured("Требуется Azure region")
+            throw TTSError.notConfigured("Azure region required")
         }
         let ssml = buildSSML(text: text)
         let url = endpointURL()

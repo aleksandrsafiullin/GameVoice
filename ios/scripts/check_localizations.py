@@ -27,6 +27,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 REPO_ROOT = HERE.parent.parent          # GameVoice/
 SOURCES = REPO_ROOT / "ios/GameVoiceApp/Sources"
+CORE_SOURCES = REPO_ROOT / "ios/GameVoiceCore/Sources"
 XCSTRINGS = REPO_ROOT / "ios/GameVoiceApp/Resources/Localizable.xcstrings"
 INFO_PLIST = REPO_ROOT / "ios/GameVoiceApp/Sources/Resources/Info.plist"
 INFO_XCSTRINGS = REPO_ROOT / "ios/GameVoiceApp/Resources/InfoPlist.xcstrings"
@@ -34,7 +35,8 @@ REQUIRED_LANGS = {"en", "ar", "es", "fr", "zh-Hans", "ru"}
 
 CYRILLIC = re.compile(r"[\u0400-\u04FF]")
 
-CALL_RE = re.compile(
+# Check 1a: SwiftUI/UIKit call sites in the App sources (must use English keys)
+SWIFTUI_CALL_RE = re.compile(
     r"""\b(?:Text|Label|Button|Section|Picker|Toggle|Stepper|LabeledContent|"""
     r"""navigationTitle|TextField|SecureField)\s*\(\s*"([^"\\]*(?:\\.[^"\\]*)*)"|"""
     r"""String\s*\(\s*localized\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"|"""
@@ -43,21 +45,58 @@ CALL_RE = re.compile(
     re.VERBOSE,
 )
 
+# Check 1b: ANY quoted string literal in Core — catches skip reasons, error messages, etc.
+# These strings can reach the UI via DebugInfo or PipelineEvent.
+ANY_STRING_RE = re.compile(r'"([^"\\]*(?:\\.[^"\\]*)*)"')
+
 errors: list[str] = []
 
-# ── Check 1: Cyrillic in source literals ────────────────────────────────────
+# ── Check 1a: Cyrillic in SwiftUI/NSLocalizedString calls in App sources ─────
 for swift_file in sorted(SOURCES.rglob("*.swift")):
     lines = swift_file.read_text(encoding="utf-8").splitlines()
     for lineno, line in enumerate(lines, 1):
         stripped = line.lstrip()
         if stripped.startswith("//") or stripped.startswith("/*") or stripped.startswith("*"):
             continue
-        for m in CALL_RE.finditer(line):
+        for m in SWIFTUI_CALL_RE.finditer(line):
             literal = m.group(1) or m.group(2) or m.group(3) or ""
             if CYRILLIC.search(literal):
                 rel = swift_file.relative_to(REPO_ROOT)
                 errors.append(
-                    f"{rel}:{lineno}: Cyrillic in string literal: "
+                    f"{rel}:{lineno}: Cyrillic in SwiftUI/localized literal: "
+                    f'"{literal[:70]}"'
+                )
+
+# ── Check 1b: ANY Cyrillic string literal in GameVoiceCore (all skip reasons, ──
+#             error strings, display names that reach the UI via DebugInfo) ───
+CORE_ALLOWLIST = {
+    # Test files may contain Russian subtitle content as test data
+    "StabilizerTests.swift", "SpeakerParserTests.swift", "VoiceMappingTests.swift",
+    "PipelineIntegrationTests.swift",
+    # SubtitleLanguage.displayName shows each language in its own name ("Русский" for Russian)
+    # — standard i18n practice, not a bug.
+    "SubtitleLanguage.swift",
+    # Character alias names ("Лусия", "Джейсон") are game data matched against OCR output
+    # from Russian-language game subtitles; they are not UI labels.
+    "VoiceMapping.swift",
+    # SpeakerParser normalises ё→е as a character-level transform; "ё" and "е" are
+    # single-character processing constants, not user-visible strings.
+    "SpeakerParser.swift",
+}
+for swift_file in sorted(CORE_SOURCES.rglob("*.swift")):
+    if swift_file.name in CORE_ALLOWLIST:
+        continue
+    lines = swift_file.read_text(encoding="utf-8").splitlines()
+    for lineno, line in enumerate(lines, 1):
+        stripped = line.lstrip()
+        if stripped.startswith("//") or stripped.startswith("/*") or stripped.startswith("*"):
+            continue
+        for m in ANY_STRING_RE.finditer(line):
+            literal = m.group(1)
+            if CYRILLIC.search(literal):
+                rel = swift_file.relative_to(REPO_ROOT)
+                errors.append(
+                    f"{rel}:{lineno}: Cyrillic string in GameVoiceCore (will appear in UI): "
                     f'"{literal[:70]}"'
                 )
 

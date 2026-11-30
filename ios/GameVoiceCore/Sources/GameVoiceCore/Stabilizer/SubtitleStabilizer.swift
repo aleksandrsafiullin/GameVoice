@@ -73,15 +73,15 @@ public final class SubtitleStabilizer {
     @discardableResult
     public func update(rawText: String) -> StabilizerResult {
         if isGarbage(rawText, requireCyrillic: requireCyrillic) {
-            return makeResult(shouldSpeak: false, skipReason: "мусор OCR")
+            return makeResult(shouldSpeak: false, skipReason: "garbage: not subtitle text")
         }
         let cleaned = cleanRussianText(rawText)
         guard !cleaned.isEmpty else {
-            return makeResult(shouldSpeak: false, skipReason: "пустой текст после очистки")
+            return makeResult(shouldSpeak: false, skipReason: "empty after cleaning")
         }
         let normalized = normalizeForCompare(cleaned)
         guard normalized.count >= 2 else {
-            return makeResult(shouldSpeak: false, skipReason: "слишком короткий")
+            return makeResult(shouldSpeak: false, skipReason: "too short")
         }
         return process(cleaned: cleaned, normalized: normalized, now: now())
     }
@@ -165,19 +165,19 @@ public final class SubtitleStabilizer {
         }
 
         if isRecentlySpoken(currentNormalized) {
-            return makeResult(shouldSpeak: false, skipReason: "уже произнесено в этом эпизоде")
+            return makeResult(shouldSpeak: false, skipReason: "already spoken this episode")
         }
         if inCooldown(now) {
-            return makeResult(shouldSpeak: false, skipReason: "кулдаун")
+            return makeResult(shouldSpeak: false, skipReason: "cooldown")
         }
         if !isSettled(now) {
-            return makeResult(shouldSpeak: false, skipReason: "ожидание стабилизации (\(Int(effectiveSettleMs()))мс)")
+            return makeResult(shouldSpeak: false, skipReason: "settling (\(Int(effectiveSettleMs()))ms)")
         }
         if consecutiveCount < stabilityCount {
-            return makeResult(shouldSpeak: false, skipReason: "нужно \(stabilityCount) последовательных кадра")
+            return makeResult(shouldSpeak: false, skipReason: "need \(stabilityCount) stable frames")
         }
         if state == .spoken {
-            return makeResult(shouldSpeak: false, skipReason: "уже произнесено")
+            return makeResult(shouldSpeak: false, skipReason: "already spoken")
         }
         state = .stable
         return StabilizerResult(

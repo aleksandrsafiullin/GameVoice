@@ -48,6 +48,10 @@ private let garbagePatterns: [NSRegularExpression] = [
     try! NSRegularExpression(pattern: "^\\s*$"),
 ]
 
+private let timestampPattern = try! NSRegularExpression(pattern: #"\b\d{1,2}:\d{2}(:\d{2})?\b"#)
+// A "real word" is a letter-only sequence of length ≥ 2
+private let realWordPattern = try! NSRegularExpression(pattern: "[\\p{L}]{2,}")
+
 public func isGarbage(_ text: String, requireCyrillic: Bool = true) -> Bool {
     guard !text.isEmpty else { return true }
     let stripped = text.trimmingCharacters(in: .whitespaces)
@@ -59,11 +63,27 @@ public func isGarbage(_ text: String, requireCyrillic: Bool = true) -> Bool {
     for pat in garbagePatterns {
         if pat.firstMatch(in: stripped, range: range) != nil { return true }
     }
-    let alphaCount = stripped.unicodeScalars.filter { scalar in
-        CharacterSet.letters.contains(scalar)
-    }.count
+
+    let alphaCount = stripped.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
     if stripped.count > 3 && Double(alphaCount) / Double(stripped.count) < 0.35 {
         return true
     }
+
+    // ── Additional filters for non-Cyrillic (Latin/Arabic/Chinese) text ──────
+    // These catch OCR noise like "29^APPLE", "5 Pro 2:04:38 GT Ja", "• 29^".
+    if !requireCyrillic {
+        // Require ≥ 2 real words (letter-only sequences of length ≥ 2)
+        let wordMatches = realWordPattern.matches(in: stripped, range: range)
+        if wordMatches.count < 2 { return true }
+
+        // Reject text containing a timestamp-like pattern (e.g. "2:04:38")
+        if timestampPattern.firstMatch(in: stripped, range: range) != nil { return true }
+
+        // Stricter letter ratio for Latin-script text
+        if stripped.count > 3 && Double(alphaCount) / Double(stripped.count) < 0.50 {
+            return true
+        }
+    }
+
     return false
 }

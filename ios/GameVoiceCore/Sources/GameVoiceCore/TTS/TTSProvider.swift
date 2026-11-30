@@ -37,10 +37,10 @@ public enum TTSError: Error, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .notConfigured(let msg): return "Провайдер не настроен: \(msg)"
-        case .synthesisError(let msg): return "Ошибка синтеза: \(msg)"
-        case .unsupportedLanguage: return "Язык ru-RU не поддерживается"
-        case .networkError(let e): return "Сетевая ошибка: \(e.localizedDescription)"
+        case .notConfigured(let msg): return "Provider not configured: \(msg)"
+        case .synthesisError(let msg): return "Synthesis error: \(msg)"
+        case .unsupportedLanguage: return "Language ru-RU is not supported"
+        case .networkError(let e): return "Network error: \(e.localizedDescription)"
         case .httpError(let code, let body): return "HTTP \(code): \(body)"
         }
     }

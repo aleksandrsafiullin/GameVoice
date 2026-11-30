@@ -63,7 +63,7 @@ public final class GoogleCloudTTSProvider: TTSProvider, @unchecked Sendable {
 
     public func synthesize(text: String) async throws -> Data {
         guard let key = apiKey, !key.isEmpty else {
-            throw TTSError.notConfigured("Требуется Google API key")
+            throw TTSError.notConfigured("Google API key required")
         }
         let body = try buildRequestBody(text: text)
         var url = Self.endpoint
@@ -114,7 +114,7 @@ public final class GoogleCloudTTSProvider: TTSProvider, @unchecked Sendable {
               let audioData = Data(base64Encoded: audioContent)
         else {
             let preview = String(data: data.prefix(200), encoding: .utf8) ?? "<binary>"
-            throw TTSError.synthesisError("Неожиданный формат ответа Google: \(preview)")
+            throw TTSError.synthesisError("Unexpected Google response format: \(preview)")
         }
         return audioData
     }

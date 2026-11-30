@@ -1,6 +1,7 @@
 import XCTest
 import Vision
 import UIKit
+import CoreVideo
 import GameVoiceCore
 @testable import GameVoiceApp
 
@@ -168,3 +169,109 @@ final class PipelineIntegrationTests: XCTestCase {
         }
     }
 }
+
+    // MARK: - Landscape CVPixelBuffer test (simulates real camera output)
+    //
+    // The back camera outputs 1920x1080 landscape. We generate a portrait image with
+    // subtitle at bottom 25%, rotate 90 CW to get landscape (what camera outputs),
+    // then verify Vision + correct ROI conversion finds the subtitle.
+
+    func testMandyLandscapeBuffer() async throws {
+        guard isEnglishAvailable() else {
+            throw XCTSkip("en-US not available on this runner's Vision OCR")
+        }
+
+        // 1. Portrait image with subtitle at bottom 25%
+        let portraitCG = generatedMandyImage()
+
+        // 2. Rotate 90 CW -> landscape 1920x1080 (what camera captures)
+        let landscapeSize = CGSize(width: portraitCG.height, height: portraitCG.width)
+        let renderer = UIGraphicsImageRenderer(size: landscapeSize)
+        let landscapeUI = renderer.image { ctx in
+            ctx.cgContext.translateBy(x: landscapeSize.width, y: 0)
+            ctx.cgContext.rotate(by: .pi / 2)
+            ctx.cgContext.draw(portraitCG, in: CGRect(x: 0, y: 0,
+                                                       width: portraitCG.width,
+                                                       height: portraitCG.height))
+        }
+        guard let landscapeCG = landscapeUI.cgImage else {
+            XCTFail("Failed to create landscape CGImage"); return
+        }
+
+        // 3. Create CVPixelBuffer from landscape CGImage
+        guard let pixelBuffer = makeBGRAPixelBuffer(from: landscapeCG) else {
+            XCTFail("Failed to create CVPixelBuffer"); return
+        }
+
+        // 4. Compute Vision ROI for bottom 25% of portrait.
+        // In sensor/landscape space (output of metadataOutputRectConverted):
+        //   portrait bottom 25% -> landscape left 25%: sensorRect=(0,0,0.25,1)
+        let sensorRect = CGRect(x: 0.0, y: 0.0, width: 0.25, height: 1.0)
+        let visionROI = OCRService.visionROI(fromSensorRect: sensorRect, orientation: .right)
+        // Expected: visionROI = (0, 0, 1, 0.25)
+        XCTAssertEqual(visionROI, CGRect(x: 0, y: 0, width: 1, height: 0.25),
+                       "visionROI for bottom 25% must map to Vision bottom-25%")
+
+        // 5. Run OCR on the landscape buffer with .right orientation
+        let ocrService = OCRService()
+        let stabilizer = SubtitleStabilizer(settleMs: 0, stabilityCount: 3, cooldownMs: 0,
+                                             textExpirySec: 10, requireCyrillic: false)
+        var lastText = ""
+        var spokenSomething = false
+        var spokenSpeaker: String? = nil
+
+        for _ in 0..<5 {
+            let result = try await withCheckedThrowingContinuation { cont in
+                ocrService.recognize(
+                    pixelBuffer: pixelBuffer,
+                    visionROI: visionROI,
+                    orientation: .right,
+                    language: "en-US"
+                ) { r in cont.resume(returning: r) }
+            }
+            guard let result, !result.text.isEmpty else { continue }
+            lastText = result.text
+            let parsed = parseSubtitle(result.text)
+            let stabResult = stabilizer.update(rawText: parsed.text)
+            if stabResult.shouldSpeak {
+                stabilizer.markSpoken(stabResult.normalized)
+                spokenSomething = true
+                spokenSpeaker = parsed.speaker
+                break
+            }
+        }
+
+        XCTAssertFalse(lastText.isEmpty,
+                       "OCR must return text from landscape buffer; visionROI=\(visionROI)")
+        XCTAssertTrue(spokenSomething,
+                      "Pipeline must enqueue the subtitle from landscape buffer. OCR: '\(lastText)'")
+        print("[LandscapeTest] text='\(lastText)' speaker=\(spokenSpeaker ?? "nil")")
+
+        if let speaker = spokenSpeaker {
+            XCTAssertGreaterThan(characterNameSimilarity(speaker, "Mandy"), 0.70,
+                                 "Speaker should be Mandy, got '\(speaker)'")
+        }
+    }
+
+    private func makeBGRAPixelBuffer(from image: CGImage) -> CVPixelBuffer? {
+        let w = image.width, h = image.height
+        var buf: CVPixelBuffer?
+        let attrs: [CFString: Any] = [
+            kCVPixelBufferCGImageCompatibilityKey: true,
+            kCVPixelBufferCGBitmapContextCompatibilityKey: true,
+        ]
+        guard CVPixelBufferCreate(kCFAllocatorDefault, w, h,
+                                   kCVPixelFormatType_32BGRA, attrs as CFDictionary, &buf) == kCVReturnSuccess,
+              let buffer = buf else { return nil }
+        CVPixelBufferLockBaseAddress(buffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        guard let ctx = CGContext(
+            data: CVPixelBufferGetBaseAddress(buffer),
+            width: w, height: h, bitsPerComponent: 8,
+            bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        ) else { return nil }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return buffer
+    }

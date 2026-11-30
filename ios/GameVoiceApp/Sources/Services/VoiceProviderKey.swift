@@ -41,7 +41,10 @@ extension AppViewModel {
         switch provider {
         case let p as AppleTTSProvider:
             let clone = AppleTTSProvider()
-            // Apply gender hint: "female_ru" / "male_ru"
+            // 1. Set language from subtitle language (not hardcoded Russian)
+            let bcp47 = settings.subtitleLanguage.avSpeechLanguage
+            clone.selectedVoice = clone.bestVoice(language: String(bcp47.prefix(2)))
+            // 2. Optionally refine with gender hint (for character voice overrides)
             clone.applyGenderHint(voiceID)
             return clone
         case let p as GoogleCloudTTSProvider:

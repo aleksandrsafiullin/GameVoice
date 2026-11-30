@@ -254,13 +254,15 @@ final class AppViewModel: ObservableObject {
         guard let camera = cameraService else { return }
 
         // ── COORDINATE CONVERSION ───────────────────────────────────────────────
-        // The pixel buffer from the back camera is LANDSCAPE (e.g. 1920×1080).
-        // The preview layer renders it in PORTRAIT on screen (rotated 90°).
-        // `metadataOutputRectConverted(fromLayerRect:)` maps a rect in the preview
-        // layer's screen-coordinate space → the buffer's normalized coordinate space,
-        // accounting for all rotation and aspect-fill compensation.
-        // The resulting rect is in Vision's coordinate space (bottom-left origin, 0–1).
+        // Step 1: layer rect (portrait, top-left) → sensor rect (landscape, top-left)
+        //         via previewLayer.metadataOutputRectConverted
+        // Step 2: sensor rect → Vision ROI (oriented portrait, bottom-left)
+        //         via OCRService.visionROI(fromSensorRect:orientation:)
+        //
+        // The two steps must NOT be collapsed. metadataOutputRectConverted gives sensor
+        // space; Vision expects oriented-image space. They differ by an axis-swap.
         let visionROI: CGRect
+        let orientation: CGImagePropertyOrientation = .right  // back camera, portrait
         if let previewLayer = cameraPreviewLayer, previewLayer.bounds.width > 0 {
             let layerBounds = previewLayer.bounds
             let region = settings.subtitleRegion
@@ -270,9 +272,12 @@ final class AppViewModel: ObservableObject {
                 width: region.width * layerBounds.width,
                 height: region.height * layerBounds.height
             )
-            visionROI = previewLayer.metadataOutputRectConverted(fromLayerRect: layerRect)
+            // Step 1: portrait layer → sensor (landscape, top-left, normalised)
+            let sensorRect = previewLayer.metadataOutputRectConverted(fromLayerRect: layerRect)
+            // Step 2: sensor → Vision ROI (oriented portrait, bottom-left, normalised)
+            visionROI = OCRService.visionROI(fromSensorRect: sensorRect, orientation: orientation)
         } else {
-            // Fallback if preview layer isn't ready: flip Y only
+            // Fallback when preview layer not yet ready: apply only the Y-flip
             let r = settings.subtitleRegion
             visionROI = CGRect(x: r.x, y: 1.0 - r.y - r.height, width: r.width, height: r.height)
         }
@@ -286,12 +291,14 @@ final class AppViewModel: ObservableObject {
             self.debugInfo.framesReceived += 1
             let token = LatencyToken()
             Task {
-                // Back camera in portrait: pixel buffer is landscape, orientation = .right
                 await self.ocrService.recognize(
                     pixelBuffer: pixelBuffer,
                     visionROI: visionROI,
-                    orientation: .right,
-                    language: language
+                    orientation: orientation,
+                    language: language,
+                    debugCropHandler: { [weak self] crop in
+                        Task { @MainActor in self?.debugInfo.lastROICrop = crop }
+                    }
                 ) { [weak self] result in
                     guard let self else { return }
                     var t = token

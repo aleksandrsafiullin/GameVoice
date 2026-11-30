@@ -30,6 +30,9 @@ final class DebugInfo: ObservableObject {
     @Published var queueDepth: Int = 0
     @Published var lastEnqueuedText: String = ""
 
+    // ROI crop thumbnail (the exact image slice Vision processes)
+    @Published var lastROICrop: UIImage? = nil
+
     // Errors
     @Published var lastError: String = ""
     @Published var lastEventTimestamp: Date = Date()
@@ -40,6 +43,6 @@ final class DebugInfo: ObservableObject {
         stabilizerState = .empty; stabilizerSkipReason = ""
         lastParsedSpeaker = nil; lastParsedText = ""
         queueDepth = 0; lastEnqueuedText = ""
-        lastError = ""
+        lastError = ""; lastROICrop = nil
     }
 }
