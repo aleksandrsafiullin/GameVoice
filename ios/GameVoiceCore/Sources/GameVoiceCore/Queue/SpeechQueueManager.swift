@@ -8,11 +8,12 @@ public struct SpeechItem: Equatable {
     public let normalized: String
     public let enqueuedAt: Double
 
-    public init(text: String, normalized: String = "") {
+    /// `enqueuedAt` defaults to now; pass a value for deterministic testing.
+    public init(text: String, normalized: String = "", enqueuedAt: Double? = nil) {
         self.id = UUID()
         self.text = text
         self.normalized = normalized.isEmpty ? normalizeForCompare(text) : normalized
-        self.enqueuedAt = ProcessInfo.processInfo.systemUptime
+        self.enqueuedAt = enqueuedAt ?? ProcessInfo.processInfo.systemUptime
     }
 }
 

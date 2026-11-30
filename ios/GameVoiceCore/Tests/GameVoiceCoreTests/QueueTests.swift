@@ -100,8 +100,13 @@ final class QueueTests: XCTestCase {
 
     // MARK: - Stale item drop
 
-    func testStaleItemsDropped() async {
-        var spokenTexts: [String] = []
+    func testStaleItemsDropped() async throws {
+        // Create a pre-aged item (10 seconds old) to avoid wall-clock timing races.
+        // With maxAgeSec=0.05, this item is immediately stale.
+        let staleItem = SpeechItem(
+            text: "Эта строка устареет",
+            enqueuedAt: ProcessInfo.processInfo.systemUptime - 10.0
+        )
         var droppedTexts: [String] = []
         var callbacks = SpeechQueueCallbacks()
         callbacks.onDropped = { item, _ in droppedTexts.append(item.text) }
@@ -109,22 +114,20 @@ final class QueueTests: XCTestCase {
         let mgr = SpeechQueueManager(
             dropPolicy: .natural,
             maxQueueSize: 10,
-            maxAgeSec: 0.05,   // 50ms max age
-            synthesize: { item in
-                // Delay long enough for items to become stale
-                try await Task.sleep(nanoseconds: 100_000_000) // 100ms
-                return Data()
-            },
-            play: { item, _ in spokenTexts.append(item.text) },
+            maxAgeSec: 0.05,
+            synthesize: { _ in return Data() },
+            play: { _, _ in },
             callbacks: callbacks
         )
         mgr.start()
         defer { mgr.stop() }
 
-        mgr.enqueue(SpeechItem(text: "Эта строка устареет"))
-        // Wait for item to age
-        try? await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertTrue(spokenTexts.isEmpty || droppedTexts.contains("Эта строка устареет"))
+        mgr.enqueue(staleItem)
+        // Brief wait for worker to process
+        try await Task.sleep(nanoseconds: 50_000_000)
+
+        // droppedCount is incremented both by dropStale() and the per-item age check
+        XCTAssertGreaterThan(mgr.droppedCount, 0, "Pre-aged item must be counted as dropped")
     }
 
     // MARK: - Queue depth
