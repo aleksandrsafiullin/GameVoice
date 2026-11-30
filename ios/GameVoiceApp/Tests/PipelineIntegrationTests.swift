@@ -246,7 +246,8 @@ final class PipelineIntegrationTests: XCTestCase {
                        "OCR must return text from landscape buffer (visionROI=\(visionROI))")
         XCTAssertTrue(spokenSomething,
                       "Pipeline must enqueue subtitle from landscape buffer. OCR: '\(lastText)'")
-        print("[LandscapeTest] text='\(lastText)' speaker=\(spokenSpeaker ?? \"nil\")")
+        let spkStr = spokenSpeaker ?? "nil"
+        print("[LandscapeTest] text='\(lastText)' speaker=\(spkStr)")
         if let speaker = spokenSpeaker {
             XCTAssertGreaterThan(characterNameSimilarity(speaker, "Mandy"), 0.70,
                                  "Speaker should be Mandy, got '\(speaker)'")
