@@ -233,20 +233,19 @@ final class AppViewModel: ObservableObject {
                     return data
                 } catch {
                     // Cloud failure → Apple fallback so we never go mute.
-                    let isApple = prov.info.id == "apple"
-                    guard !isApple, let apple = appleFallback else { throw error }
+                    guard prov.info.id != "apple" else { throw error }
                     let detail = error.localizedDescription
                     stats.record(PipelineEvent(kind: .error, text: item.text,
                                                detail: "TTS fallback to Apple: \(detail)"))
                     Task { @MainActor in
                         self?.statusMessage = String(format: NSLocalizedString("TTS Error: %@", bundle: .main, comment: ""), detail)
-                        self?.debugInfo.lastTTSVoiceID = apple.selectedVoiceIdentifier ?? "apple-fallback"
+                        self?.debugInfo.lastTTSVoiceID = appleFallback.selectedVoiceIdentifier ?? "apple-fallback"
                     }
                     let lang = String((item.voiceAssignment?.languageCode.isEmpty == false
                                        ? item.voiceAssignment!.languageCode
                                        : "en").prefix(2))
-                    apple.selectedVoice = apple.bestVoice(language: lang)
-                    let data = try await apple.synthesize(text: item.text)
+                    appleFallback.selectedVoice = appleFallback.bestVoice(language: lang)
+                    let data = try await appleFallback.synthesize(text: item.text)
                     cache.set(provider: "apple", voice: "fallback:\(voiceID)", text: item.text, data: data)
                     return data
                 }
