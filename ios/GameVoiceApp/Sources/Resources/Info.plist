@@ -24,14 +24,18 @@
         <string>UIInterfaceOrientationLandscapeLeft</string>
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
+    <!-- Camera: base value is English; translations in InfoPlist.xcstrings -->
     <key>NSCameraUsageDescription</key>
-    <string>GameVoice считывает субтитры с экрана через камеру.</string>
-    <key>NSMicrophoneUsageDescription</key>
-    <string>Микрофон не используется; камера требует этот ключ на некоторых устройствах.</string>
-    <key>NSBluetoothAlwaysUsageDescription</key>
-    <string>Для вывода речи на Bluetooth-колонку.</string>
+    <string>GameVoice reads subtitles from the screen via the camera.</string>
+    <!-- ATT: base value is English; translations in InfoPlist.xcstrings -->
     <key>NSUserTrackingUsageDescription</key>
-    <string>Данные об использовании применяются для показа релевантной рекламы и улучшения приложения.</string>
+    <string>Usage data is used to show relevant ads and improve the app.</string>
+    <!-- NSMicrophoneUsageDescription: REMOVED — app never captures audio.
+         AVCaptureSession uses video-only input (see CameraService.swift).
+         Keeping an unused key is an App Review risk. -->
+    <!-- NSBluetoothAlwaysUsageDescription: REMOVED — CoreBluetooth is not
+         imported anywhere in Sources/. AVRoutePickerView / A2DP output do
+         not require Bluetooth permission. -->
     <key>UIRequiredDeviceCapabilities</key>
     <array>
         <string>arm64</string>
@@ -41,65 +45,24 @@
     <!-- AdMob App ID — set via Ads.xcconfig as $(GAD_APPLICATION_ID) -->
     <key>GADApplicationIdentifier</key>
     <string>$(GAD_APPLICATION_ID)</string>
-    <!-- SKAdNetwork IDs for Google AdMob (from https://developers.google.com/admob/ios/3p-skadnetworks) -->
+    <!-- SKAdNetwork IDs for Google AdMob
+         Source: https://developers.google.com/admob/ios/3p-skadnetworks -->
     <key>SKAdNetworkItems</key>
     <array>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>cstr6suwn9.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>4fzdc2evr5.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>4pfyvq9l8r.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>2fnua5tdw4.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>ydx93a7ass.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>5a6flpkh64.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>p78axxw29g.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>v72qych5uu.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>ludvb6z4gh.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>cp8zw746q7.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>3sh42y64l3.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>c6k4g5qg8m.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>s39g8k73mm.skadnetwork</string>
-        </dict>
-        <dict>
-            <key>SKAdNetworkIdentifier</key>
-            <string>3qy4746246.skadnetwork</string>
-        </dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>cstr6suwn9.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>4fzdc2evr5.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>4pfyvq9l8r.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>2fnua5tdw4.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>ydx93a7ass.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>5a6flpkh64.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>p78axxw29g.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>v72qych5uu.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>ludvb6z4gh.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>cp8zw746q7.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>3sh42y64l3.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>c6k4g5qg8m.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>s39g8k73mm.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>3qy4746246.skadnetwork</string></dict>
     </array>
 </dict>
 </plist>

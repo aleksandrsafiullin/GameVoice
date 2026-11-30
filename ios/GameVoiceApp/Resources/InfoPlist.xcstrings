@@ -20,16 +20,6 @@
         "ru" : {"stringUnit" : {"state" : "translated", "value" : "Данные об использовании применяются для показа релевантной рекламы и улучшения приложения."}},
         "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "使用数据用于显示相关广告并改善应用程序。"}}
       }
-    },
-    "NSBluetoothAlwaysUsageDescription" : {
-      "localizations" : {
-        "ar" : {"stringUnit" : {"state" : "translated", "value" : "لإخراج الكلام إلى مكبر صوت بلوتوث."}},
-        "en" : {"stringUnit" : {"state" : "translated", "value" : "For speech output to a Bluetooth speaker."}},
-        "es" : {"stringUnit" : {"state" : "translated", "value" : "Para la salida de voz a un altavoz Bluetooth."}},
-        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Pour la sortie vocale vers un haut-parleur Bluetooth."}},
-        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Для вывода речи на Bluetooth-колонку."}},
-        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "用于将语音输出到蓝牙音箱。"}}
-      }
     }
   },
   "version" : "1.0"
