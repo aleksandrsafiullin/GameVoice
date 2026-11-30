@@ -54,7 +54,7 @@ public final class GoogleCloudTTSProvider: TTSProvider, @unchecked Sendable {
         set {
             voiceName = newValue.rawValue
             if languageCode.isEmpty || languageCode == "ru-RU" {
-                languageCode = localePrefix(from: newValue.rawValue) ?? "ru-RU"
+                languageCode = Self.localePrefix(from: newValue.rawValue) ?? "ru-RU"
             }
         }
     }
