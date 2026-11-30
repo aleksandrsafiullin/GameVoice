@@ -30,19 +30,54 @@ extension AppViewModel {
             return result
         }()
 
+        let lang = settings.subtitleLanguage
         for assignment in allAssignments {
             guard let providerID = TTSProviderID(rawValue: assignment.providerID),
                   let baseProvider = registry.provider(for: providerID) else { continue }
             let key = VoiceProviderKey(providerID: assignment.providerID, voiceID: assignment.voiceID)
-            newProviders[key] = configuredProvider(baseProvider, voiceID: assignment.voiceID)
+            newProviders[key] = configuredProvider(
+                baseProvider,
+                voiceID: assignment.voiceID,
+                languageCode: assignment.languageCode.isEmpty
+                    ? languageCode(for: providerID, lang: lang)
+                    : assignment.languageCode
+            )
         }
+
+        // Always ensure a global default provider for the active Settings voice is available.
+        if let base = registry.provider(for: settings.selectedProviderID) {
+            let (vid, lcode) = globalDefaultVoice(for: settings.selectedProviderID)
+            let key = VoiceProviderKey(providerID: settings.selectedProviderID.rawValue, voiceID: vid)
+            if newProviders[key] == nil {
+                newProviders[key] = configuredProvider(base, voiceID: vid, languageCode: lcode)
+            }
+        }
+
         voiceProviders = newProviders
+    }
+
+    func globalDefaultVoice(for providerID: TTSProviderID) -> (voiceID: String, languageCode: String) {
+        switch providerID {
+        case .apple:
+            return ("default", settings.subtitleLanguage.avSpeechLanguage)
+        case .googleCloud:
+            return (settings.googleVoiceID, settings.subtitleLanguage.googleLanguageCode)
+        case .azureNeural:
+            return (settings.azureVoiceID, settings.subtitleLanguage.azureLanguageCode)
+        }
+    }
+
+    func languageCode(for providerID: TTSProviderID, lang: SubtitleLanguage) -> String {
+        switch providerID {
+        case .apple: return lang.avSpeechLanguage
+        case .googleCloud: return lang.googleLanguageCode
+        case .azureNeural: return lang.azureLanguageCode
+        }
     }
 
     /// Convert legacy `female_ru` / `male_ru` Apple assignments into concrete
     /// AVSpeechSynthesisVoice identifiers via deterministic round-robin so
     /// different characters get different installed voices.
-    /// Aliases that share the same soft assignment receive the same concrete ID.
     func resolveSoftAppleVoiceAssignments() {
         let langPrefix = String(settings.subtitleLanguage.avSpeechLanguage.prefix(2))
         let installed = AppleTTSProvider.installedVoices(languagePrefix: langPrefix)
@@ -50,7 +85,6 @@ extension AppViewModel {
         guard !infos.isEmpty else { return }
 
         let snap = voiceMapping.snapshot()
-        // Group alias names by their shared soft VoiceAssignment
         var groups: [VoiceAssignment: [String]] = [:]
         for (name, assignment) in snap.table {
             guard assignment.providerID == "apple",
@@ -69,12 +103,16 @@ extension AppViewModel {
         for (assignment, names) in groups {
             let rep = names.sorted().first!
             softNames.append(rep)
-            hints[rep] = AppleVoiceAssigner.genderHint(from: assignment.voiceID)
+            hints[rep] = assignment.gender != .unspecified
+                ? assignment.gender
+                : AppleVoiceAssigner.genderHint(from: assignment.voiceID)
             repToGroup[rep] = assignment
         }
         if narratorSoft {
             softNames.append(narratorKey)
-            hints[narratorKey] = AppleVoiceAssigner.genderHint(from: voiceMapping.narrator.voiceID)
+            hints[narratorKey] = voiceMapping.narrator.gender != .unspecified
+                ? voiceMapping.narrator.gender
+                : AppleVoiceAssigner.genderHint(from: voiceMapping.narrator.voiceID)
         }
 
         guard !softNames.isEmpty else { return }
@@ -86,10 +124,24 @@ extension AppViewModel {
 
         for (rep, identifier) in assigned {
             guard let info = infoByID[identifier] else { continue }
-            let display = "\(info.name) (\(qualityLabel(info.qualityRank)), \(genderLabel(info.gender)))"
-            let newAssignment = VoiceAssignment(
-                providerID: "apple", voiceID: identifier, displayName: display
+            let catalog = CatalogVoice(
+                providerID: "apple",
+                identifier: info.identifier,
+                name: info.name,
+                languageCode: info.language,
+                qualityRank: VoiceTier.appleQualityRank(info.qualityRank),
+                gender: info.gender
             )
+            let label: String
+            if rep == narratorKey {
+                label = "Narrator"
+            } else if let old = repToGroup[rep],
+                      let short = old.displayName.split(separator: "(").first {
+                label = short.trimmingCharacters(in: .whitespaces)
+            } else {
+                label = rep.capitalized
+            }
+            let newAssignment = VoiceAssignment(from: catalog, label: label)
             if rep == narratorKey {
                 voiceMapping.narrator = newAssignment
             } else if let old = repToGroup[rep], let aliases = groups[old] {
@@ -98,82 +150,182 @@ extension AppViewModel {
                 }
             }
         }
-        if let data = try? JSONEncoder().encode(voiceMapping.snapshot()) {
-            UserDefaults.standard.set(data, forKey: "VoiceMapping_v1")
-        }
+        persistVoiceMappingOnly()
     }
 
-    private func qualityLabel(_ rank: Int) -> String {
-        switch rank {
-        case 3: return "Premium"
-        case 2: return "Enhanced"
-        default: return "Default"
-        }
-    }
-
-    private func genderLabel(_ g: AppleVoiceGenderHint) -> String {
-        switch g {
-        case .female: return "Female"
-        case .male: return "Male"
-        case .unspecified: return "Any"
-        }
-    }
-
-    private func configuredProvider(_ provider: any TTSProvider, voiceID: String) -> any TTSProvider {
+    private func configuredProvider(
+        _ provider: any TTSProvider,
+        voiceID: String,
+        languageCode: String
+    ) -> any TTSProvider {
         switch provider {
         case is AppleTTSProvider:
             let clone = AppleTTSProvider()
-            let langPrefix = String(settings.subtitleLanguage.avSpeechLanguage.prefix(2))
+            let langPrefix = String(languageCode.prefix(2))
             if AppleVoiceAssigner.isConcreteIdentifier(voiceID),
                clone.selectVoice(identifier: voiceID) {
-                // Concrete identifier installed — use it.
+                // ok
             } else if AppleVoiceAssigner.isConcreteIdentifier(voiceID) {
-                // Identifier was persisted but is no longer installed → language fallback
+                clone.selectedVoice = clone.bestVoice(language: langPrefix)
+            } else if voiceID == "default" {
                 clone.selectedVoice = clone.bestVoice(language: langPrefix)
             } else {
-                // Legacy gender hint
                 clone.selectedVoice = clone.bestVoice(language: langPrefix)
                 clone.applyGenderHint(voiceID, languagePrefix: langPrefix)
             }
             return clone
         case let p as GoogleCloudTTSProvider:
-            let clone = GoogleCloudTTSProvider(http: URLSessionHTTPClient())
+            let clone = GoogleCloudTTSProvider(
+                http: URLSessionHTTPClient(),
+                voiceName: voiceID,
+                languageCode: languageCode.isEmpty
+                    ? (GoogleCloudTTSProvider.localePrefix(from: voiceID) ?? settings.subtitleLanguage.googleLanguageCode)
+                    : languageCode,
+                speakingRate: p.speakingRate,
+                pitch: p.pitch
+            )
             clone.apiKey = p.apiKey
-            clone.speakingRate = p.speakingRate
-            clone.pitch = p.pitch
-            if let voice = GoogleCloudTTSProvider.Voice(rawValue: voiceID) {
-                clone.selectedVoice = voice
-            }
             return clone
         case let p as AzureNeuralTTSProvider:
-            let clone = AzureNeuralTTSProvider(http: URLSessionHTTPClient(), region: p.region)
+            let clone = AzureNeuralTTSProvider(
+                http: URLSessionHTTPClient(),
+                region: p.region,
+                voiceName: voiceID,
+                languageCode: languageCode.isEmpty
+                    ? (AzureNeuralTTSProvider.localePrefix(from: voiceID) ?? settings.subtitleLanguage.azureLanguageCode)
+                    : languageCode,
+                speakingRate: p.speakingRate,
+                pitch: p.pitch
+            )
             clone.subscriptionKey = p.subscriptionKey
-            clone.region = p.region
-            clone.speakingRate = p.speakingRate
-            clone.pitch = p.pitch
-            if let voice = AzureNeuralTTSProvider.Voice(rawValue: voiceID) {
-                clone.selectedVoice = voice
-            }
             return clone
         default:
             return provider
         }
     }
 
-    func saveVoiceMapping() {
+    func persistVoiceMappingOnly() {
         if let data = try? JSONEncoder().encode(voiceMapping.snapshot()) {
             UserDefaults.standard.set(data, forKey: "VoiceMapping_v1")
         }
+    }
+
+    func saveVoiceMapping() {
+        persistVoiceMappingOnly()
         rebuildVoiceProviders()
     }
 
     /// Installed Apple voices for the current subtitle language (for UI picker).
-    /// Sorted premium → enhanced → default, then by name.
     func appleVoicesForSubtitleLanguage() -> [AppleVoiceInfo] {
         let lang = String(settings.subtitleLanguage.avSpeechLanguage.prefix(2))
         let infos = AppleTTSProvider.installedVoices(languagePrefix: lang)
             .map { AppleTTSProvider.voiceInfo(from: $0) }
         return AppleVoiceAssigner.sortedForPicker(infos)
+    }
+
+    // MARK: - Catalogs
+
+    func makeAppleCatalog() -> AppleVoiceCatalog {
+        AppleVoiceCatalog()
+    }
+
+    func makeGoogleCatalog() -> GoogleVoiceCatalog {
+        let cat = GoogleVoiceCatalog(http: URLSessionHTTPClient())
+        cat.apiKey = try? keychain.get(.googleAPIKey)
+        return cat
+    }
+
+    func makeAzureCatalog() -> AzureVoiceCatalog {
+        let cat = AzureVoiceCatalog(http: URLSessionHTTPClient(), region: settings.azureRegion)
+        cat.subscriptionKey = try? keychain.get(.azureAPIKey)
+        return cat
+    }
+
+    func catalog(for providerID: TTSProviderID) -> any VoiceCatalog {
+        switch providerID {
+        case .apple: return makeAppleCatalog()
+        case .googleCloud: return makeGoogleCatalog()
+        case .azureNeural: return makeAzureCatalog()
+        }
+    }
+
+    func configuredProviderIDs() -> [TTSProviderID] {
+        var ids: [TTSProviderID] = [.apple]
+        if let key = try? keychain.get(.googleAPIKey), !key.isEmpty {
+            ids.append(.googleCloud)
+        }
+        if let key = try? keychain.get(.azureAPIKey), !key.isEmpty, !settings.azureRegion.isEmpty {
+            ids.append(.azureNeural)
+        }
+        return ids
+    }
+
+    /// Re-filter assignments when subtitle language changes; auto-replace mismatched voices.
+    func reassignVoicesForCurrentLanguage() async {
+        let lang = settings.subtitleLanguage
+        var byProvider: [String: [CatalogVoice]] = [:]
+        for id in configuredProviderIDs() {
+            let code: String
+            switch id {
+            case .apple: code = lang.avSpeechLanguage
+            case .googleCloud: code = lang.googleLanguageCode
+            case .azureNeural: code = lang.azureLanguageCode
+            }
+            if let voices = try? await catalog(for: id).voices(languageCode: code) {
+                byProvider[id.rawValue] = voices
+            }
+        }
+        // Also load active provider even if not in "configured" (Apple always is).
+        let active = settings.selectedProviderID
+        if byProvider[active.rawValue] == nil {
+            let code = languageCode(for: active, lang: lang)
+            byProvider[active.rawValue] = (try? await catalog(for: active).voices(languageCode: code)) ?? []
+        }
+
+        let unknowns = voiceMapping.unknownSpeakers
+        let result = VoiceLanguageReassigner.reassign(
+            mapping: voiceMapping,
+            voicesByProvider: byProvider,
+            wantedLanguage: languageCode(for: active, lang: lang)
+        )
+        if result.replacedCount > 0 {
+            voiceMapping = VoiceMapping(
+                narrator: result.narrator,
+                initialTable: result.table,
+                unknownSpeakers: unknowns
+            )
+            let langLabel = result.note ?? lang.displayName
+            settings.voiceLanguageNote = String(
+                format: NSLocalizedString("Updated %d voice(s) for %@", bundle: .main, comment: ""),
+                result.replacedCount, langLabel
+            )
+            settingsStore.save(settings)
+            saveVoiceMapping()
+        } else {
+            settings.voiceLanguageNote = nil
+            settingsStore.save(settings)
+        }
+
+        // Keep global Settings default voice in the current language when possible.
+        if let googleVoices = byProvider["google_cloud"],
+           !VoiceCatalogSort.matchesLanguage(
+               GoogleCloudTTSProvider.localePrefix(from: settings.googleVoiceID) ?? "",
+               lang.googleLanguageCode
+           ),
+           let best = VoiceCatalogSort.best(in: googleVoices, preferring: .male) {
+            settings.googleVoiceID = best.identifier
+        }
+        if let azureVoices = byProvider["azure_neural"],
+           !VoiceCatalogSort.matchesLanguage(
+               AzureNeuralTTSProvider.localePrefix(from: settings.azureVoiceID) ?? "",
+               lang.azureLanguageCode
+           ),
+           let best = VoiceCatalogSort.best(in: azureVoices, preferring: .male) {
+            settings.azureVoiceID = best.identifier
+        }
+        settingsStore.save(settings)
+        applyAPIKeys()
+        rebuildVoiceProviders()
     }
 }
 

@@ -2,55 +2,91 @@ import Foundation
 
 // MARK: - Voice assignment
 
-/// A specific voice within a provider, e.g. ("google_cloud", "ru-RU-Neural2-A").
-/// For Apple TTS, `voiceID` SHOULD be a concrete `AVSpeechSynthesisVoice.identifier`
-/// (e.g. `com.apple.voice.compact.ru-RU.Milena`). Legacy gender hints
-/// (`female_ru` / `male_ru`) are still accepted and auto-resolved to distinct
-/// installed identifiers at runtime.
+/// A specific voice within a provider.
+/// `voiceID` is provider-specific (AVSpeech identifier, Google voice name, Azure ShortName).
 public struct VoiceAssignment: Codable, Equatable, Hashable {
-    public let providerID: String    // TTSProviderID.rawValue
-    public let voiceID: String       // provider-specific voice identifier
-    public let displayName: String   // human-readable, e.g. "Svetlana (Azure)"
+    public let providerID: String
+    public let voiceID: String
+    public let displayName: String
+    public let gender: VoiceGender
+    public let qualityRank: Int
+    public let languageCode: String
 
-    public init(providerID: String, voiceID: String, displayName: String) {
+    public init(
+        providerID: String,
+        voiceID: String,
+        displayName: String,
+        gender: VoiceGender = .unspecified,
+        qualityRank: Int = 1,
+        languageCode: String = ""
+    ) {
         self.providerID = providerID
         self.voiceID = voiceID
         self.displayName = displayName
+        self.gender = gender
+        self.qualityRank = qualityRank
+        self.languageCode = languageCode
+    }
+
+    public init(from catalog: CatalogVoice, label: String? = nil) {
+        let name = label.map { "\($0) (\(catalog.name))" } ?? catalog.name
+        self.init(
+            providerID: catalog.providerID,
+            voiceID: catalog.identifier,
+            displayName: name,
+            gender: catalog.gender,
+            qualityRank: catalog.qualityRank,
+            languageCode: catalog.languageCode
+        )
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case providerID, voiceID, displayName, gender, qualityRank, languageCode
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        providerID = try c.decode(String.self, forKey: .providerID)
+        voiceID = try c.decode(String.self, forKey: .voiceID)
+        displayName = try c.decode(String.self, forKey: .displayName)
+        gender = try c.decodeIfPresent(VoiceGender.self, forKey: .gender) ?? .unspecified
+        qualityRank = try c.decodeIfPresent(Int.self, forKey: .qualityRank) ?? 1
+        languageCode = try c.decodeIfPresent(String.self, forKey: .languageCode) ?? ""
     }
 }
 
-// MARK: - Well-known GTA VI character voice presets
+// MARK: - Well-known GTA VI character names
 
 public enum GTAVIPreset {
-    // Character names (both Russian and Latin transliterations recognized)
-    public static let luciaNames  = ["Лусия", "Lucia", "Луcия"]  // common OCR variants
+    public static let luciaNames  = ["Лусия", "Lucia", "Луcия"]
     public static let jasonNames  = ["Джейсон", "Jason", "Джeйсон"]
 
-    // Apple TTS: voiceID encodes gender; AppleTTSProvider resolves at runtime
+    // Legacy soft Apple IDs (resolved to concrete AVSpeech identifiers at runtime)
     public static let appleAssignments: [(names: [String], assignment: VoiceAssignment)] = [
-        (luciaNames,  VoiceAssignment(providerID: "apple", voiceID: "female_ru", displayName: "Lucia (Apple, Female)")),
-        (jasonNames,  VoiceAssignment(providerID: "apple", voiceID: "male_ru",   displayName: "Jason (Apple, Male)")),
+        (luciaNames,  VoiceAssignment(providerID: "apple", voiceID: "female_ru", displayName: "Lucia (Apple, Female)", gender: .female)),
+        (jasonNames,  VoiceAssignment(providerID: "apple", voiceID: "male_ru",   displayName: "Jason (Apple, Male)", gender: .male)),
     ]
-    public static let appleNarrator = VoiceAssignment(providerID: "apple", voiceID: "female_ru", displayName: "Narrator (Apple, Female)")
+    public static let appleNarrator = VoiceAssignment(
+        providerID: "apple", voiceID: "female_ru", displayName: "Narrator (Apple, Female)", gender: .female
+    )
 
-    // Google Cloud TTS — Chirp 3 HD voices for Russian
-    // ru-RU has NO Neural2 voices. Chirp 3 HD and Wavenet are the only options.
-    // Source: https://cloud.google.com/text-to-speech/docs/list-voices-and-types
-    // Source: https://cloud.google.com/text-to-speech/docs/chirp3-hd
     public static let googleAssignments: [(names: [String], assignment: VoiceAssignment)] = [
-        (luciaNames,  VoiceAssignment(providerID: "google_cloud", voiceID: "ru-RU-Chirp3-HD-Aoede",  displayName: "Lucia (Google Chirp3-HD Aoede, Female)")),
-        (jasonNames,  VoiceAssignment(providerID: "google_cloud", voiceID: "ru-RU-Chirp3-HD-Charon", displayName: "Jason (Google Chirp3-HD Charon, Male)")),
+        (luciaNames,  VoiceAssignment(providerID: "google_cloud", voiceID: "ru-RU-Chirp3-HD-Aoede",  displayName: "Lucia (Google Chirp3-HD Aoede)", gender: .female, qualityRank: 4, languageCode: "ru-RU")),
+        (jasonNames,  VoiceAssignment(providerID: "google_cloud", voiceID: "ru-RU-Chirp3-HD-Charon", displayName: "Jason (Google Chirp3-HD Charon)", gender: .male, qualityRank: 4, languageCode: "ru-RU")),
     ]
-    public static let googleNarrator = VoiceAssignment(providerID: "google_cloud", voiceID: "ru-RU-Chirp3-HD-Kore", displayName: "Narrator (Google Chirp3-HD Kore, Female)")
+    public static let googleNarrator = VoiceAssignment(
+        providerID: "google_cloud", voiceID: "ru-RU-Chirp3-HD-Kore",
+        displayName: "Narrator (Google Chirp3-HD Kore)", gender: .female, qualityRank: 4, languageCode: "ru-RU"
+    )
 
-    // Azure Neural TTS — real ru-RU Neural voices
-    // Source: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support
-    // SvetlanaNeural: Female, DariyaNeural: Female, DmitryNeural: Male
     public static let azureAssignments: [(names: [String], assignment: VoiceAssignment)] = [
-        (luciaNames,  VoiceAssignment(providerID: "azure_neural", voiceID: "ru-RU-SvetlanaNeural", displayName: "Lucia (Azure Svetlana, Female)")),
-        (jasonNames,  VoiceAssignment(providerID: "azure_neural", voiceID: "ru-RU-DmitryNeural",   displayName: "Jason (Azure Dmitry, Male)")),
+        (luciaNames,  VoiceAssignment(providerID: "azure_neural", voiceID: "ru-RU-SvetlanaNeural", displayName: "Lucia (Azure Svetlana)", gender: .female, qualityRank: 3, languageCode: "ru-RU")),
+        (jasonNames,  VoiceAssignment(providerID: "azure_neural", voiceID: "ru-RU-DmitryNeural",   displayName: "Jason (Azure Dmitry)", gender: .male, qualityRank: 3, languageCode: "ru-RU")),
     ]
-    public static let azureNarrator = VoiceAssignment(providerID: "azure_neural", voiceID: "ru-RU-DariyaNeural", displayName: "Narrator (Azure Dariya, Female)")
+    public static let azureNarrator = VoiceAssignment(
+        providerID: "azure_neural", voiceID: "ru-RU-DariyaNeural",
+        displayName: "Narrator (Azure Dariya)", gender: .female, qualityRank: 3, languageCode: "ru-RU"
+    )
 }
 
 // MARK: - Voice mapping table
@@ -59,32 +95,27 @@ public enum GTAVIPreset {
 /// Thread-safe via NSLock for read/write.
 public final class VoiceMapping: @unchecked Sendable {
     public var narrator: VoiceAssignment
-    private var table: [String: VoiceAssignment]  // normalized name → assignment
+    private var table: [String: VoiceAssignment]
     private let lock = NSLock()
-
-    // Speakers seen but not yet mapped (session auto-learn)
     private var _unknownSpeakers: [String] = []
 
-    public init(narrator: VoiceAssignment, initialTable: [String: VoiceAssignment] = [:]) {
+    public init(narrator: VoiceAssignment, initialTable: [String: VoiceAssignment] = [:],
+                unknownSpeakers: [String] = []) {
         self.narrator = narrator
         self.table = initialTable
+        self._unknownSpeakers = unknownSpeakers
     }
 
     // MARK: - Lookup
 
-    /// Return the voice assignment for a speaker name.
-    /// Uses fuzzy matching (threshold 0.80) so OCR jitter in names still matches.
-    /// Falls back to `narrator` for nil speaker or unknown names.
     public func assignment(for speaker: String?) -> VoiceAssignment {
         guard let name = speaker, !name.isEmpty else { return narrator }
         lock.lock(); defer { lock.unlock() }
 
         let normalized = normalizeCharacterName(name)
 
-        // Exact normalized match
         if let hit = table[normalized] { return hit }
 
-        // Fuzzy match
         var best: (VoiceAssignment, Double)?
         for (key, assignment) in table {
             let sim = characterNameSimilarity(normalized, key)
@@ -94,7 +125,6 @@ public final class VoiceMapping: @unchecked Sendable {
         }
         if let (assignment, _) = best { return assignment }
 
-        // Unknown — record for auto-learn
         if !_unknownSpeakers.contains(where: { normalizeCharacterName($0) == normalized }) {
             _unknownSpeakers.append(name)
         }
@@ -106,11 +136,8 @@ public final class VoiceMapping: @unchecked Sendable {
     public func setAssignment(_ assignment: VoiceAssignment, for speakerName: String) {
         lock.lock(); defer { lock.unlock() }
         let key = normalizeCharacterName(speakerName)
-        // No-op if the same assignment is already stored (prevents duplicate entries
-        // when LoadPreset is tapped more than once).
         if table[key] == assignment { return }
         table[key] = assignment
-        // Remove from unknown if now mapped
         _unknownSpeakers.removeAll { normalizeCharacterName($0) == key }
     }
 
@@ -119,12 +146,15 @@ public final class VoiceMapping: @unchecked Sendable {
         table.removeValue(forKey: normalizeCharacterName(speakerName))
     }
 
-    /// Returns one entry per unique VoiceAssignment, using the alphabetically first
-    /// normalized name as the canonical display name.  This ensures aliases (e.g.
-    /// "лусия" and "lucia") don't create duplicate rows in the UI.
+    /// Delete an unknown speaker without assigning a voice.
+    public func removeUnknown(_ speakerName: String) {
+        lock.lock(); defer { lock.unlock() }
+        let key = normalizeCharacterName(speakerName)
+        _unknownSpeakers.removeAll { normalizeCharacterName($0) == key }
+    }
+
     public var allMappedNames: [(normalizedName: String, assignment: VoiceAssignment)] {
         lock.lock(); defer { lock.unlock() }
-        // Group by assignment, pick the first (alphabetically) key per group.
         var byAssignment: [VoiceAssignment: String] = [:]
         for (name, assignment) in table.sorted(by: { $0.key < $1.key }) {
             if byAssignment[assignment] == nil { byAssignment[assignment] = name }
@@ -144,14 +174,20 @@ public final class VoiceMapping: @unchecked Sendable {
         _unknownSpeakers.removeAll()
     }
 
+    /// Seed unknowns (e.g. restore from snapshot). Deduplicates by normalized name.
+    public func recordUnknown(_ name: String) {
+        lock.lock(); defer { lock.unlock() }
+        let normalized = normalizeCharacterName(name)
+        guard !normalized.isEmpty else { return }
+        if table[normalized] != nil { return }
+        if !_unknownSpeakers.contains(where: { normalizeCharacterName($0) == normalized }) {
+            _unknownSpeakers.append(name)
+        }
+    }
+
     // MARK: - Preset factory
 
     public static func gtaVIPreset(providerID: TTSProviderID) -> VoiceMapping {
-        // All alias names are stored so cross-script lookups work (e.g. the table contains
-        // both "лусия" and "lucia" so both Cyrillic and Latin spellings hit exact matches,
-        // since "лусия" ≁ "lucia" across scripts via fuzzy similarity alone).
-        // Duplicates in allMappedNames are suppressed by deduplication on VoiceAssignment
-        // identity (see allMappedNames implementation).
         switch providerID {
         case .apple:
             var tbl: [String: VoiceAssignment] = [:]
@@ -174,19 +210,153 @@ public final class VoiceMapping: @unchecked Sendable {
         }
     }
 
+    /// Build a GTA VI preset from a live catalog (language-aware, active provider).
+    public static func gtaVIPreset(from voices: [CatalogVoice], providerID: String) -> VoiceMapping {
+        let preset = VoiceCatalogSort.gtaPreset(voices: voices)
+        var tbl: [String: VoiceAssignment] = [:]
+        if let lucia = preset.lucia {
+            let a = VoiceAssignment(from: lucia, label: "Lucia")
+            for name in GTAVIPreset.luciaNames { tbl[normalizeCharacterName(name)] = a }
+        }
+        if let jason = preset.jason {
+            let a = VoiceAssignment(from: jason, label: "Jason")
+            for name in GTAVIPreset.jasonNames { tbl[normalizeCharacterName(name)] = a }
+        }
+        let narrator: VoiceAssignment
+        if let n = preset.narrator {
+            narrator = VoiceAssignment(from: n, label: "Narrator")
+        } else {
+            narrator = VoiceAssignment(
+                providerID: providerID, voiceID: "default",
+                displayName: "Narrator", gender: .unspecified
+            )
+        }
+        return VoiceMapping(narrator: narrator, initialTable: tbl)
+    }
+
     // MARK: - Persistence
 
     public struct Snapshot: Codable {
         public var narrator: VoiceAssignment
         public var table: [String: VoiceAssignment]
+        public var unknownSpeakers: [String]
+
+        public init(narrator: VoiceAssignment, table: [String: VoiceAssignment],
+                    unknownSpeakers: [String] = []) {
+            self.narrator = narrator
+            self.table = table
+            self.unknownSpeakers = unknownSpeakers
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case narrator, table, unknownSpeakers
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            narrator = try c.decode(VoiceAssignment.self, forKey: .narrator)
+            table = try c.decode([String: VoiceAssignment].self, forKey: .table)
+            // Legacy snapshots omit unknowns — restore empty rather than drop mapping.
+            unknownSpeakers = try c.decodeIfPresent([String].self, forKey: .unknownSpeakers) ?? []
+        }
     }
 
     public func snapshot() -> Snapshot {
         lock.lock(); defer { lock.unlock() }
-        return Snapshot(narrator: narrator, table: table)
+        return Snapshot(narrator: narrator, table: table, unknownSpeakers: _unknownSpeakers)
     }
 
     public convenience init(snapshot: Snapshot) {
-        self.init(narrator: snapshot.narrator, initialTable: snapshot.table)
+        self.init(
+            narrator: snapshot.narrator,
+            initialTable: snapshot.table,
+            unknownSpeakers: snapshot.unknownSpeakers
+        )
+    }
+}
+
+// MARK: - Language reassignment
+
+public enum VoiceLanguageReassigner {
+    public struct Result: Equatable {
+        public var narrator: VoiceAssignment
+        public var table: [String: VoiceAssignment]
+        public var replacedCount: Int
+        public var note: String?
+
+        public init(narrator: VoiceAssignment, table: [String: VoiceAssignment],
+                    replacedCount: Int, note: String?) {
+            self.narrator = narrator
+            self.table = table
+            self.replacedCount = replacedCount
+            self.note = note
+        }
+    }
+
+    /// Replace assignments whose language no longer matches `wantedLanguage`.
+    /// Prefers same provider + same gender; deterministic via VoiceCatalogSort.best.
+    public static func reassign(
+        mapping: VoiceMapping,
+        voicesByProvider: [String: [CatalogVoice]],
+        wantedLanguage: String
+    ) -> Result {
+        let snap = mapping.snapshot()
+        var replaced = 0
+
+        func effectiveLang(_ a: VoiceAssignment) -> String {
+            if !a.languageCode.isEmpty { return a.languageCode }
+            if a.providerID == "apple" { return localeFromAppleID(a.voiceID) ?? "" }
+            // Google/Azure: "en-US-Neural2-A" / "ru-RU-DmitryNeural"
+            let parts = a.voiceID.split(separator: "-")
+            if parts.count >= 2 { return "\(parts[0])-\(parts[1])" }
+            return ""
+        }
+
+        func fix(_ a: VoiceAssignment) -> VoiceAssignment {
+            // Soft Apple gender hints are resolved later by resolveSoftAppleVoiceAssignments.
+            if a.providerID == "apple", !AppleVoiceAssigner.isConcreteIdentifier(a.voiceID) {
+                return a
+            }
+            let lang = effectiveLang(a)
+            if !lang.isEmpty, VoiceCatalogSort.matchesLanguage(lang, wantedLanguage) {
+                return a
+            }
+            let pool = voicesByProvider[a.providerID] ?? []
+            guard let best = VoiceCatalogSort.best(in: pool, preferring: a.gender) else {
+                return a
+            }
+            replaced += 1
+            return VoiceAssignment(from: best, label: shortLabel(from: a.displayName))
+        }
+
+        let newNarrator = fix(snap.narrator)
+        var newTable: [String: VoiceAssignment] = [:]
+        for (k, v) in snap.table {
+            newTable[k] = fix(v)
+        }
+        return Result(
+            narrator: newNarrator,
+            table: newTable,
+            replacedCount: replaced,
+            note: replaced > 0 ? wantedLanguage : nil
+        )
+    }
+
+    private static func shortLabel(from displayName: String) -> String? {
+        // "Lucia (Chirp3-HD Aoede)" → "Lucia"
+        if let idx = displayName.firstIndex(of: "(") {
+            let prefix = displayName[..<idx].trimmingCharacters(in: .whitespaces)
+            return prefix.isEmpty ? nil : String(prefix)
+        }
+        return nil
+    }
+
+    private static func localeFromAppleID(_ id: String) -> String? {
+        // com.apple.voice.compact.ru-RU.Milena
+        let parts = id.split(separator: ".")
+        for p in parts where p.contains("-") && p.count >= 4 {
+            return String(p)
+        }
+        return nil
     }
 }

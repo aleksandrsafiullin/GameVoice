@@ -122,6 +122,7 @@ final class AppViewModel: ObservableObject {
         updateRouteDescription()
 
         // Build per-voice provider pool
+        lastSavedLanguage = settings.subtitleLanguage
         rebuildVoiceProviders()
 
         // Demo frame source (non-camera path for Simulator/CI)
@@ -150,14 +151,16 @@ final class AppViewModel: ObservableObject {
         // Google
         if let google = registry.provider(for: .googleCloud) as? GoogleCloudTTSProvider {
             google.apiKey = try? keychain.get(.googleAPIKey)
-            google.selectedVoice = settings.googleVoice
+            google.voiceName = settings.googleVoiceID
+            google.languageCode = settings.subtitleLanguage.googleLanguageCode
             google.speakingRate = settings.googleSpeakingRate
         }
         // Azure
         if let azure = registry.provider(for: .azureNeural) as? AzureNeuralTTSProvider {
             azure.subscriptionKey = try? keychain.get(.azureAPIKey)
             azure.region = settings.azureRegion
-            azure.selectedVoice = settings.azureVoice
+            azure.voiceName = settings.azureVoiceID
+            azure.languageCode = settings.subtitleLanguage.azureLanguageCode
             azure.speakingRate = settings.azureSpeakingRate
         }
     }
@@ -191,6 +194,12 @@ final class AppViewModel: ObservableObject {
         }
 
         let voiceProviderSnapshot = voiceProviders
+        let appleFallback: AppleTTSProvider = {
+            if let existing = ttsRegistry?.provider(for: .apple) as? AppleTTSProvider {
+                return existing
+            }
+            return AppleTTSProvider()
+        }()
         speechQueue = SpeechQueueManager(
             dropPolicy: settings.dropPolicy,
             maxQueueSize: settings.maxQueueSize,
@@ -218,9 +227,29 @@ final class AppViewModel: ObservableObject {
                 if let cached = cache.get(provider: prov.info.id, voice: voiceID, text: item.text) {
                     return cached
                 }
-                let data = try await prov.synthesize(text: item.text)
-                cache.set(provider: prov.info.id, voice: voiceID, text: item.text, data: data)
-                return data
+                do {
+                    let data = try await prov.synthesize(text: item.text)
+                    cache.set(provider: prov.info.id, voice: voiceID, text: item.text, data: data)
+                    return data
+                } catch {
+                    // Cloud failure → Apple fallback so we never go mute.
+                    let isApple = prov.info.id == "apple"
+                    guard !isApple, let apple = appleFallback else { throw error }
+                    let detail = error.localizedDescription
+                    stats.record(PipelineEvent(kind: .error, text: item.text,
+                                               detail: "TTS fallback to Apple: \(detail)"))
+                    Task { @MainActor in
+                        self?.statusMessage = String(format: NSLocalizedString("TTS Error: %@", bundle: .main, comment: ""), detail)
+                        self?.debugInfo.lastTTSVoiceID = apple.selectedVoiceIdentifier ?? "apple-fallback"
+                    }
+                    let lang = String((item.voiceAssignment?.languageCode.isEmpty == false
+                                       ? item.voiceAssignment!.languageCode
+                                       : "en").prefix(2))
+                    apple.selectedVoice = apple.bestVoice(language: lang)
+                    let data = try await apple.synthesize(text: item.text)
+                    cache.set(provider: "apple", voice: "fallback:\(voiceID)", text: item.text, data: data)
+                    return data
+                }
             },
             play: { _, data in
                 try await AudioSessionManager.shared.play(data: data)
@@ -409,13 +438,19 @@ final class AppViewModel: ObservableObject {
             ))
         }
         if !voiceMapping.unknownSpeakers.isEmpty {
+            // Persist discovered speakers across launches (Unknown Characters).
+            persistVoiceMappingOnly()
             objectWillChange.send()
         }
     }
 
     // MARK: - Settings updates
 
+    private var lastSavedLanguage: SubtitleLanguage?
+
     func saveSettings() {
+        let languageChanged = lastSavedLanguage != nil && lastSavedLanguage != settings.subtitleLanguage
+        lastSavedLanguage = settings.subtitleLanguage
         settingsStore.save(settings)
         stabilizer.settleMs = settings.settleMs
         stabilizer.cooldownMs = settings.cooldownMs
@@ -425,6 +460,9 @@ final class AppViewModel: ObservableObject {
         activeTTSProvider = ttsRegistry?.provider(for: settings.selectedProviderID)
         applyAPIKeys()
         rebuildVoiceProviders()
+        if languageChanged {
+            Task { await reassignVoicesForCurrentLanguage() }
+        }
     }
 
     func saveAPIKey(_ value: String, for key: KeychainKey) {

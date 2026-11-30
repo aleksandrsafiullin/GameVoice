@@ -4,15 +4,24 @@ import GameVoiceCore
 
 struct CharacterVoicesView: View {
     @EnvironmentObject var vm: AppViewModel
-    @State private var testResult: [String: String] = [:]
-    @State private var testingKey: String? = nil
+    @State private var previewResult: [String: String] = [:]
+    @State private var previewingKey: String? = nil
 
     private var appleVoices: [AppleVoiceInfo] { vm.appleVoicesForSubtitleLanguage() }
-    private var showVoiceDownloadHint: Bool { appleVoices.count < 2 }
+    private var showVoiceDownloadHint: Bool {
+        vm.settings.selectedProviderID == .apple && appleVoices.count < 2
+    }
 
     var body: some View {
         List {
-            if showVoiceDownloadHint && vm.settings.selectedProviderID == .apple {
+            if let note = vm.settings.voiceLanguageNote {
+                Section {
+                    Text(note)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
+            if showVoiceDownloadHint {
                 voiceDownloadHintSection
             }
             narratorSection
@@ -24,8 +33,6 @@ struct CharacterVoicesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { vm.rebuildVoiceProviders() }
     }
-
-    // MARK: - Download hint
 
     private var voiceDownloadHintSection: some View {
         Section {
@@ -39,32 +46,15 @@ struct CharacterVoicesView: View {
 
     private var narratorSection: some View {
         Section(String(localized: "Narrator (nil speaker)")) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(vm.voiceMapping.narrator.displayName)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Text(String(localized: "Narrator description"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if vm.voiceMapping.narrator.providerID == "apple" {
-                    NavigationLink {
-                        AppleVoicePickerView(
-                            selectedID: vm.voiceMapping.narrator.voiceID,
-                            onSelect: { info in
-                                vm.voiceMapping.narrator = makeAssignment(from: info, label: "Narrator")
-                                vm.saveVoiceMapping()
-                            }
-                        )
-                    } label: {
-                        voiceLinkLabel(currentID: vm.voiceMapping.narrator.voiceID)
-                    }
+            characterContent(
+                title: String(localized: "Narrator"),
+                assignment: vm.voiceMapping.narrator,
+                key: "narrator",
+                onSelect: { voice in
+                    vm.voiceMapping.narrator = VoiceAssignment(from: voice, label: "Narrator")
+                    vm.saveVoiceMapping()
                 }
-                testPhraseButton(
-                    key: "narrator",
-                    assignment: vm.voiceMapping.narrator,
-                    phrase: NSLocalizedString("Narrator test phrase", bundle: .main, comment: "")
-                )
-            }
+            )
         }
     }
 
@@ -79,7 +69,20 @@ struct CharacterVoicesView: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(all, id: \.normalizedName) { entry in
-                    characterRow(normalizedName: entry.normalizedName, assignment: entry.assignment)
+                    characterContent(
+                        title: entry.normalizedName.capitalized,
+                        assignment: entry.assignment,
+                        key: entry.normalizedName,
+                        onSelect: { voice in
+                            let a = VoiceAssignment(from: voice, label: entry.normalizedName.capitalized)
+                            let snap = vm.voiceMapping.snapshot()
+                            for (name, existing) in snap.table where existing == entry.assignment {
+                                vm.voiceMapping.setAssignment(a, for: name)
+                            }
+                            vm.voiceMapping.setAssignment(a, for: entry.normalizedName)
+                            vm.saveVoiceMapping()
+                        }
+                    )
                 }
                 .onDelete { idx in
                     let names = all.map { $0.normalizedName }
@@ -92,81 +95,92 @@ struct CharacterVoicesView: View {
         }
     }
 
-    private func characterRow(normalizedName: String, assignment: VoiceAssignment) -> some View {
+    private func characterContent(
+        title: String,
+        assignment: VoiceAssignment,
+        key: String,
+        onSelect: @escaping (CatalogVoice) -> Void
+    ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(normalizedName.capitalized)
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
                     .fontWeight(.medium)
                 Spacer()
-                Text(assignment.displayName)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                assignmentSummary(assignment)
             }
-            if assignment.providerID == "apple" {
-                NavigationLink {
-                    AppleVoicePickerView(
-                        selectedID: assignment.voiceID,
-                        onSelect: { info in
-                            let a = makeAssignment(from: info, label: normalizedName.capitalized)
-                            let snap = vm.voiceMapping.snapshot()
-                            for (name, existing) in snap.table where existing == assignment {
-                                vm.voiceMapping.setAssignment(a, for: name)
-                            }
-                            vm.voiceMapping.setAssignment(a, for: normalizedName)
-                            vm.saveVoiceMapping()
-                        }
-                    )
-                } label: {
-                    voiceLinkLabel(currentID: assignment.voiceID)
+            NavigationLink {
+                VoicePickerView(
+                    selectedID: assignment.voiceID,
+                    initialProviderID: assignment.providerID.isEmpty
+                        ? vm.settings.selectedProviderID.rawValue
+                        : assignment.providerID,
+                    onSelect: onSelect
+                )
+            } label: {
+                HStack {
+                    Text(String(localized: "Select Voice"))
+                    Spacer()
+                    Text(shortVoiceName(assignment))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
-            testPhraseButton(
-                key: normalizedName,
-                assignment: assignment,
-                phrase: String(format: NSLocalizedString("Character test phrase: %@",
-                                                          bundle: .main, comment: ""),
-                               normalizedName.capitalized)
-            )
+            previewButton(key: key, assignment: assignment, phrase: previewPhrase(for: title))
         }
         .padding(.vertical, 2)
     }
 
-    private func voiceLinkLabel(currentID: String) -> some View {
-        let name = appleVoices.first(where: { $0.identifier == currentID })?.name
-            ?? (AppleVoiceAssigner.isConcreteIdentifier(currentID)
-                ? String(localized: "Voice not installed")
-                : String(localized: "Select Apple Voice"))
-        return HStack {
-            Text(String(localized: "Select Apple Voice"))
-            Spacer()
-            Text(name)
+    private func assignmentSummary(_ a: VoiceAssignment) -> some View {
+        HStack(spacing: 6) {
+            Text(qualityBadge(a.qualityRank))
+                .font(.caption2)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .background(Color.secondary.opacity(0.15))
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+            Image(systemName: genderIcon(a.gender))
+                .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
         }
     }
 
-    private func makeAssignment(from info: AppleVoiceInfo, label: String) -> VoiceAssignment {
-        let q: String
-        switch info.qualityRank {
-        case 3: q = "Premium"
-        case 2: q = "Enhanced"
-        default: q = "Default"
+    private func shortVoiceName(_ a: VoiceAssignment) -> String {
+        // Prefer human voice name from displayName "Lucia (Aoede)" → Aoede, else voiceID tail.
+        if let open = a.displayName.firstIndex(of: "("),
+           let close = a.displayName.firstIndex(of: ")") {
+            let inner = a.displayName[a.displayName.index(after: open)..<close]
+            let trimmed = inner.trimmingCharacters(in: .whitespaces)
+            if !trimmed.isEmpty { return trimmed }
         }
-        let g: String
-        switch info.gender {
-        case .female: g = "Female"
-        case .male: g = "Male"
-        case .unspecified: g = "Any"
-        }
-        return VoiceAssignment(
-            providerID: "apple",
-            voiceID: info.identifier,
-            displayName: "\(label) (\(info.name), \(q), \(g))"
-        )
+        return a.voiceID.split(separator: ".").last.map(String.init) ?? a.voiceID
     }
 
-    // MARK: - Unknown speakers (auto-learn)
+    private func qualityBadge(_ rank: Int) -> String {
+        switch rank {
+        case 4: return String(localized: "Premium")
+        case 3: return String(localized: "Enhanced")
+        case 2: return String(localized: "WaveNet")
+        default: return String(localized: "Standard")
+        }
+    }
+
+    private func genderIcon(_ g: VoiceGender) -> String {
+        switch g {
+        case .female: return "figure.stand.dress"
+        case .male: return "figure.stand"
+        case .unspecified: return "person"
+        }
+    }
+
+    private func previewPhrase(for title: String) -> String {
+        if title == String(localized: "Narrator") {
+            return NSLocalizedString("Narrator test phrase", bundle: .main, comment: "")
+        }
+        return String(format: NSLocalizedString("Character test phrase: %@",
+                                                bundle: .main, comment: ""), title)
+    }
+
+    // MARK: - Unknown speakers
 
     private var unknownSpeakersSection: some View {
         let unknown = vm.voiceMapping.unknownSpeakers
@@ -175,6 +189,13 @@ struct CharacterVoicesView: View {
                 Section(String(localized: "Unknown Characters")) {
                     ForEach(unknown, id: \.self) { name in
                         unknownRow(name: name)
+                    }
+                    .onDelete { idx in
+                        let names = unknown
+                        for i in idx {
+                            vm.voiceMapping.removeUnknown(names[i])
+                        }
+                        vm.saveVoiceMapping()
                     }
                 }
             }
@@ -191,51 +212,22 @@ struct CharacterVoicesView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button(String(localized: "Assign")) {
-                assignUnknown(name: name)
+            NavigationLink {
+                VoicePickerView(
+                    selectedID: "",
+                    initialProviderID: vm.settings.selectedProviderID.rawValue,
+                    onSelect: { voice in
+                        let a = VoiceAssignment(from: voice, label: name)
+                        vm.voiceMapping.setAssignment(a, for: name)
+                        vm.saveVoiceMapping()
+                    }
+                )
+            } label: {
+                Text(String(localized: "Assign"))
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
         }
-    }
-
-    private func assignUnknown(name: String) {
-        let existingVoices = vm.voiceMapping.allMappedNames.map { $0.assignment.voiceID }
-        let femaleCount = existingVoices.filter {
-            $0.lowercased().contains("female") || $0.contains("Neural2-A") ||
-            $0.contains("Svetlana") || $0.contains("Dariya") ||
-            $0.contains("Aoede") || $0.contains("Kore") || $0.contains("Milena")
-        }.count
-        let maleCount = existingVoices.filter {
-            ($0.lowercased().contains("male") && !$0.lowercased().contains("female")) ||
-            $0.contains("Charon") || $0.contains("Dmitry") || $0.contains("Neural2-D") ||
-            $0.contains("Yuri")
-        }.count
-        let preferFemale = femaleCount <= maleCount
-        let provID = vm.settings.selectedProviderID
-        let assignment: VoiceAssignment
-        switch provID {
-        case .apple:
-            assignment = VoiceAssignment(
-                providerID: "apple",
-                voiceID: preferFemale ? "female_ru" : "male_ru",
-                displayName: "\(name) (Apple)"
-            )
-        case .googleCloud:
-            assignment = VoiceAssignment(
-                providerID: "google_cloud",
-                voiceID: preferFemale ? "ru-RU-Chirp3-HD-Aoede" : "ru-RU-Chirp3-HD-Charon",
-                displayName: "\(name) (Google)"
-            )
-        case .azureNeural:
-            assignment = VoiceAssignment(
-                providerID: "azure_neural",
-                voiceID: preferFemale ? "ru-RU-DariyaNeural" : "ru-RU-DmitryNeural",
-                displayName: "\(name) (Azure)"
-            )
-        }
-        vm.voiceMapping.setAssignment(assignment, for: name)
-        vm.saveVoiceMapping()
     }
 
     // MARK: - Preset
@@ -243,7 +235,7 @@ struct CharacterVoicesView: View {
     private var presetSection: some View {
         Section(String(localized: "Presets")) {
             Button(String(localized: "Load GTA VI Preset")) {
-                loadGtaVIPreset()
+                Task { await loadGtaVIPreset() }
             }
             Button(String(localized: "Reset All Voices"), role: .destructive) {
                 for entry in vm.voiceMapping.allMappedNames {
@@ -254,87 +246,96 @@ struct CharacterVoicesView: View {
                     vm.voiceMapping.removeAssignment(for: name)
                 }
                 vm.voiceMapping.clearUnknown()
+                vm.settings.voiceLanguageNote = nil
                 vm.saveVoiceMapping()
             }
         }
     }
 
-    /// Apple: assign concrete best male/female/narrator identifiers for the
-    /// current subtitle language. Other providers keep the catalog presets.
-    private func loadGtaVIPreset() {
+    private func loadGtaVIPreset() async {
         let provID = vm.settings.selectedProviderID
-        if provID == .apple {
-            let voices = vm.appleVoicesForSubtitleLanguage()
-            let preset = AppleVoiceAssigner.gtaVIApplePreset(voices: voices)
-            if let lucia = preset.lucia {
-                let a = makeAssignment(from: lucia, label: "Lucia")
-                for name in GTAVIPreset.luciaNames {
-                    vm.voiceMapping.setAssignment(a, for: name)
-                }
-            }
-            if let jason = preset.jason {
-                let a = makeAssignment(from: jason, label: "Jason")
-                for name in GTAVIPreset.jasonNames {
-                    vm.voiceMapping.setAssignment(a, for: name)
-                }
-            }
-            if let narrator = preset.narrator {
-                vm.voiceMapping.narrator = makeAssignment(from: narrator, label: "Narrator")
-            } else {
-                // Soft fallback if no voices installed yet
-                let soft = VoiceMapping.gtaVIPreset(providerID: .apple)
-                vm.voiceMapping.narrator = soft.narrator
-            }
+        let lang = vm.languageCode(for: provID, lang: vm.settings.subtitleLanguage)
+        let voices = (try? await vm.catalog(for: provID).voices(languageCode: lang)) ?? []
+        if !voices.isEmpty {
+            let unknowns = vm.voiceMapping.unknownSpeakers
+            let preset = VoiceMapping.gtaVIPreset(from: voices, providerID: provID.rawValue)
+            vm.voiceMapping = VoiceMapping(
+                narrator: preset.narrator,
+                initialTable: preset.snapshot().table,
+                unknownSpeakers: unknowns
+            )
+            // Soft Apple IDs → concrete on rebuild
             vm.saveVoiceMapping()
             return
         }
-
+        // Offline table fallback
         let preset = VoiceMapping.gtaVIPreset(providerID: provID)
-        let snap = preset.snapshot()
-        for (name, a) in snap.table {
-            vm.voiceMapping.setAssignment(a, for: name)
-        }
-        vm.voiceMapping.narrator = preset.narrator
+        let unknowns = vm.voiceMapping.unknownSpeakers
+        vm.voiceMapping = VoiceMapping(
+            narrator: preset.narrator,
+            initialTable: preset.snapshot().table,
+            unknownSpeakers: unknowns
+        )
         vm.saveVoiceMapping()
     }
 
-    // MARK: - Test phrase button
+    // MARK: - Single Preview action
 
-    private func testPhraseButton(key: String, assignment: VoiceAssignment, phrase: String) -> some View {
+    private func previewButton(key: String, assignment: VoiceAssignment, phrase: String) -> some View {
         HStack {
-            if let result = testResult[key] {
+            if let result = previewResult[key] {
                 Text(result)
                     .font(.caption)
                     .foregroundStyle(result.hasPrefix("✓") ? .green : .red)
             }
             Spacer()
             Button {
-                testVoice(key: key, assignment: assignment, phrase: phrase)
+                previewVoice(key: key, assignment: assignment, phrase: phrase)
             } label: {
                 HStack(spacing: 4) {
-                    if testingKey == key { ProgressView().scaleEffect(0.7) }
-                    Text(String(localized: "Test"))
+                    if previewingKey == key { ProgressView().scaleEffect(0.7) }
+                    Text(String(localized: "Preview"))
                 }
             }
-            .disabled(testingKey == key)
+            .disabled(previewingKey == key)
             .buttonStyle(.bordered)
             .controlSize(.small)
         }
     }
 
-    private func testVoice(key: String, assignment: VoiceAssignment, phrase: String) {
-        testingKey = key
-        testResult.removeValue(forKey: key)
+    private func previewVoice(key: String, assignment: VoiceAssignment, phrase: String) {
+        previewingKey = key
+        previewResult.removeValue(forKey: key)
         Task {
             do {
                 let pKey = VoiceProviderKey(providerID: assignment.providerID, voiceID: assignment.voiceID)
-                guard let prov = vm.voiceProviders[pKey] else {
-                    testResult[key] = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
+                var prov = vm.voiceProviders[pKey]
+                if prov == nil {
+                    vm.rebuildVoiceProviders()
+                    prov = vm.voiceProviders[pKey]
+                }
+                guard let prov else {
+                    previewResult[key] = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
                                              NSLocalizedString("Provider not found", bundle: .main, comment: ""))
-                    testingKey = nil
+                    previewingKey = nil
                     return
                 }
-                let data = try await prov.synthesize(text: phrase)
+                let data: Data
+                do {
+                    data = try await prov.synthesize(text: phrase)
+                } catch {
+                    // Fallback to Apple for preview too
+                    let apple = AppleTTSProvider()
+                    let lang = String((assignment.languageCode.isEmpty
+                                       ? vm.settings.subtitleLanguage.avSpeechLanguage
+                                       : assignment.languageCode).prefix(2))
+                    apple.selectedVoice = apple.bestVoice(language: lang)
+                    vm.statsTracker.record(PipelineEvent(
+                        kind: .error, text: phrase,
+                        detail: "TTS fallback to Apple: \(error.localizedDescription)"
+                    ))
+                    data = try await apple.synthesize(text: phrase)
+                }
                 try await AudioSessionManager.shared.play(data: data)
                 let voiceNote: String
                 if let apple = prov as? AppleTTSProvider, let id = apple.selectedVoiceIdentifier {
@@ -343,13 +344,13 @@ struct CharacterVoicesView: View {
                 } else {
                     voiceNote = assignment.voiceID
                 }
-                testResult[key] = String(format: NSLocalizedString("Test OK: %d KB", bundle: .main, comment: ""),
+                previewResult[key] = String(format: NSLocalizedString("Test OK: %d KB", bundle: .main, comment: ""),
                                          data.count / 1024) + " [\(voiceNote)]"
             } catch {
-                testResult[key] = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
+                previewResult[key] = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
                                          error.localizedDescription)
             }
-            testingKey = nil
+            previewingKey = nil
         }
     }
 }

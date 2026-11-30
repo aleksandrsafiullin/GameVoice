@@ -24,6 +24,8 @@ struct SettingsView: View {
     @State private var showAzureKey = false
     @State private var testResult: String = ""
     @State private var isTesting = false
+    @State private var catalogVoices: [CatalogVoice] = []
+    @State private var catalogLoading = false
 
     var body: some View {
         NavigationStack {
@@ -49,7 +51,19 @@ struct SettingsView: View {
                     }
                 }
             }
-            .onAppear(perform: loadKeys)
+            .onAppear {
+                loadKeys()
+                Task { await reloadCatalogVoices() }
+            }
+            .onChange(of: vm.settings.selectedProviderID) { _, _ in
+                Task { await reloadCatalogVoices() }
+            }
+            .onChange(of: vm.settings.subtitleLanguage) { _, _ in
+                Task {
+                    await vm.reassignVoicesForCurrentLanguage()
+                    await reloadCatalogVoices()
+                }
+            }
         }
     }
 
@@ -65,11 +79,10 @@ struct SettingsView: View {
 
             if vm.settings.selectedProviderID == .googleCloud {
                 googleKeyField
-                Picker(String(localized: "Voice"), selection: $vm.settings.googleVoice) {
-                    ForEach(GoogleCloudTTSProvider.Voice.allCases, id: \.self) { v in
-                        Text(v.displayName).tag(v)
-                    }
-                }
+                globalVoicePicker(
+                    selection: $vm.settings.googleVoiceID,
+                    voices: catalogVoices
+                )
                 HStack {
                     Text(String(localized: "Speaking Rate"))
                     Slider(value: $vm.settings.googleSpeakingRate, in: 0.5...2.0, step: 0.05)
@@ -84,14 +97,51 @@ struct SettingsView: View {
                 TextField(String(localized: "Region placeholder"), text: $vm.settings.azureRegion)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                Picker(String(localized: "Voice"), selection: $vm.settings.azureVoice) {
-                    ForEach(AzureNeuralTTSProvider.Voice.allCases, id: \.self) { v in
-                        Text(v.displayName).tag(v)
-                    }
-                }
+                globalVoicePicker(
+                    selection: $vm.settings.azureVoiceID,
+                    voices: catalogVoices
+                )
             }
 
             testButton
+        }
+    }
+
+    private func globalVoicePicker(selection: Binding<String>, voices: [CatalogVoice]) -> some View {
+        Group {
+            if catalogLoading {
+                HStack {
+                    ProgressView()
+                    Text(String(localized: "Loading voices…"))
+                        .foregroundStyle(.secondary)
+                }
+            } else if voices.isEmpty {
+                Text(String(localized: "Voice not installed"))
+                    .foregroundStyle(.secondary)
+            } else {
+                Picker(String(localized: "Voice"), selection: selection) {
+                    ForEach(voices, id: \.identifier) { v in
+                        Text(v.name).tag(v.identifier)
+                    }
+                }
+                .onChange(of: selection.wrappedValue) { _, _ in
+                    vm.applyAPIKeys()
+                    vm.rebuildVoiceProviders()
+                }
+            }
+            NavigationLink {
+                VoicePickerView(
+                    selectedID: selection.wrappedValue,
+                    initialProviderID: vm.settings.selectedProviderID.rawValue,
+                    onSelect: { voice in
+                        selection.wrappedValue = voice.identifier
+                        vm.applyAPIKeys()
+                        vm.rebuildVoiceProviders()
+                    }
+                )
+            } label: {
+                Text(String(localized: "Select Voice"))
+            }
         }
     }
 
@@ -347,6 +397,7 @@ struct SettingsView: View {
         testResult = ""
         Task {
             do {
+                vm.applyAPIKeys()
                 guard let provider = vm.activeTTSProvider else {
                     testResult = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
                                        NSLocalizedString("Provider not configured", bundle: .main, comment: ""))
@@ -354,7 +405,24 @@ struct SettingsView: View {
                     return
                 }
                 let phrase = NSLocalizedString("Test audio phrase", bundle: .main, comment: "")
-                let data = try await provider.synthesize(text: phrase)
+                let data: Data
+                do {
+                    data = try await provider.synthesize(text: phrase)
+                } catch {
+                    let apple = AppleTTSProvider()
+                    let lang = String(vm.settings.subtitleLanguage.avSpeechLanguage.prefix(2))
+                    apple.selectedVoice = apple.bestVoice(language: lang)
+                    vm.statsTracker.record(PipelineEvent(
+                        kind: .error, text: phrase,
+                        detail: "TTS fallback to Apple: \(error.localizedDescription)"
+                    ))
+                    data = try await apple.synthesize(text: phrase)
+                    testResult = String(format: NSLocalizedString("Test OK: %d KB", bundle: .main, comment: ""),
+                                        data.count / 1024) + " [Apple fallback]"
+                    try await AudioSessionManager.shared.play(data: data)
+                    isTesting = false
+                    return
+                }
                 try await AudioSessionManager.shared.play(data: data)
                 testResult = String(format: NSLocalizedString("Test OK: %d KB", bundle: .main, comment: ""),
                                     data.count / 1024)
@@ -364,6 +432,30 @@ struct SettingsView: View {
             }
             isTesting = false
         }
+    }
+
+    private func reloadCatalogVoices() async {
+        catalogLoading = true
+        let pid = vm.settings.selectedProviderID
+        guard pid != .apple else {
+            catalogVoices = []
+            catalogLoading = false
+            return
+        }
+        let code = vm.languageCode(for: pid, lang: vm.settings.subtitleLanguage)
+        catalogVoices = (try? await vm.catalog(for: pid).voices(languageCode: code)) ?? []
+        // Ensure current selection is in the list; otherwise pick best male.
+        let current = pid == .googleCloud ? vm.settings.googleVoiceID : vm.settings.azureVoiceID
+        if !catalogVoices.contains(where: { $0.identifier == current }),
+           let best = VoiceCatalogSort.best(in: catalogVoices, preferring: .male) {
+            if pid == .googleCloud {
+                vm.settings.googleVoiceID = best.identifier
+            } else {
+                vm.settings.azureVoiceID = best.identifier
+            }
+            vm.applyAPIKeys()
+        }
+        catalogLoading = false
     }
 }
 

@@ -36,11 +36,24 @@ public struct AppSettings: Codable, Equatable {
 
     // TTS
     public var selectedProviderID: TTSProviderID = .apple
-    public var googleVoice: GoogleCloudTTSProvider.Voice = .neural2D
+    /// Global default Google voice name (catalog identifier).
+    public var googleVoiceID: String = GoogleCloudTTSProvider.Voice.neural2D.rawValue
     public var googleSpeakingRate: Double = 1.0
     public var azureRegion: String = "eastus"
-    public var azureVoice: AzureNeuralTTSProvider.Voice = .dmitryNeural
+    /// Global default Azure voice ShortName.
+    public var azureVoiceID: String = AzureNeuralTTSProvider.Voice.dmitryNeural.rawValue
     public var azureSpeakingRate: String = "+0%"
+
+    /// Compatibility bridge for older call sites.
+    public var googleVoice: GoogleCloudTTSProvider.Voice {
+        get { GoogleCloudTTSProvider.Voice(rawValue: googleVoiceID) ?? .neural2D }
+        set { googleVoiceID = newValue.rawValue }
+    }
+
+    public var azureVoice: AzureNeuralTTSProvider.Voice {
+        get { AzureNeuralTTSProvider.Voice(rawValue: azureVoiceID) ?? .dmitryNeural }
+        set { azureVoiceID = newValue.rawValue }
+    }
 
     // Audio
     public var outputVolume: Float = 1.0
@@ -61,7 +74,87 @@ public struct AppSettings: Codable, Equatable {
     // Demo
     public var demoModeEnabled: Bool = false
 
+    /// Last language-reassignment note shown in Character Voices UI.
+    public var voiceLanguageNote: String? = nil
+
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case ocrFPS, subtitleRegion, settleMs, cooldownMs, textExpirySec, stabilityCount
+        case dropPolicy, maxQueueSize, maxQueueAgeSec
+        case selectedProviderID, googleVoiceID, googleSpeakingRate
+        case azureRegion, azureVoiceID, azureSpeakingRate
+        case outputVolume, cacheMaxMB, subtitleLanguage
+        case showDebugOverlay, demoModeEnabled, voiceLanguageNote
+        // Legacy keys
+        case googleVoice, azureVoice
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ocrFPS = try c.decodeIfPresent(Double.self, forKey: .ocrFPS) ?? 4.0
+        subtitleRegion = try c.decodeIfPresent(SubtitleRegion.self, forKey: .subtitleRegion) ?? .defaultRegion
+        settleMs = try c.decodeIfPresent(Double.self, forKey: .settleMs) ?? 250
+        cooldownMs = try c.decodeIfPresent(Double.self, forKey: .cooldownMs) ?? 200
+        textExpirySec = try c.decodeIfPresent(Double.self, forKey: .textExpirySec) ?? 4.0
+        stabilityCount = try c.decodeIfPresent(Int.self, forKey: .stabilityCount) ?? 2
+        dropPolicy = try c.decodeIfPresent(DropPolicy.self, forKey: .dropPolicy) ?? .natural
+        maxQueueSize = try c.decodeIfPresent(Int.self, forKey: .maxQueueSize) ?? 2
+        maxQueueAgeSec = try c.decodeIfPresent(Double.self, forKey: .maxQueueAgeSec) ?? 3.0
+        selectedProviderID = try c.decodeIfPresent(TTSProviderID.self, forKey: .selectedProviderID) ?? .apple
+        if let id = try c.decodeIfPresent(String.self, forKey: .googleVoiceID) {
+            googleVoiceID = id
+        } else if let legacy = try c.decodeIfPresent(GoogleCloudTTSProvider.Voice.self, forKey: .googleVoice) {
+            googleVoiceID = legacy.rawValue
+        } else {
+            googleVoiceID = GoogleCloudTTSProvider.Voice.neural2D.rawValue
+        }
+        googleSpeakingRate = try c.decodeIfPresent(Double.self, forKey: .googleSpeakingRate) ?? 1.0
+        azureRegion = try c.decodeIfPresent(String.self, forKey: .azureRegion) ?? "eastus"
+        if let id = try c.decodeIfPresent(String.self, forKey: .azureVoiceID) {
+            azureVoiceID = id
+        } else if let legacy = try c.decodeIfPresent(AzureNeuralTTSProvider.Voice.self, forKey: .azureVoice) {
+            azureVoiceID = legacy.rawValue
+        } else {
+            azureVoiceID = AzureNeuralTTSProvider.Voice.dmitryNeural.rawValue
+        }
+        azureSpeakingRate = try c.decodeIfPresent(String.self, forKey: .azureSpeakingRate) ?? "+0%"
+        outputVolume = try c.decodeIfPresent(Float.self, forKey: .outputVolume) ?? 1.0
+        cacheMaxMB = try c.decodeIfPresent(Int.self, forKey: .cacheMaxMB) ?? 100
+        subtitleLanguage = try c.decodeIfPresent(SubtitleLanguage.self, forKey: .subtitleLanguage) ?? .russian
+        #if DEBUG
+        showDebugOverlay = try c.decodeIfPresent(Bool.self, forKey: .showDebugOverlay) ?? true
+        #else
+        showDebugOverlay = try c.decodeIfPresent(Bool.self, forKey: .showDebugOverlay) ?? false
+        #endif
+        demoModeEnabled = try c.decodeIfPresent(Bool.self, forKey: .demoModeEnabled) ?? false
+        voiceLanguageNote = try c.decodeIfPresent(String.self, forKey: .voiceLanguageNote)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(ocrFPS, forKey: .ocrFPS)
+        try c.encode(subtitleRegion, forKey: .subtitleRegion)
+        try c.encode(settleMs, forKey: .settleMs)
+        try c.encode(cooldownMs, forKey: .cooldownMs)
+        try c.encode(textExpirySec, forKey: .textExpirySec)
+        try c.encode(stabilityCount, forKey: .stabilityCount)
+        try c.encode(dropPolicy, forKey: .dropPolicy)
+        try c.encode(maxQueueSize, forKey: .maxQueueSize)
+        try c.encode(maxQueueAgeSec, forKey: .maxQueueAgeSec)
+        try c.encode(selectedProviderID, forKey: .selectedProviderID)
+        try c.encode(googleVoiceID, forKey: .googleVoiceID)
+        try c.encode(googleSpeakingRate, forKey: .googleSpeakingRate)
+        try c.encode(azureRegion, forKey: .azureRegion)
+        try c.encode(azureVoiceID, forKey: .azureVoiceID)
+        try c.encode(azureSpeakingRate, forKey: .azureSpeakingRate)
+        try c.encode(outputVolume, forKey: .outputVolume)
+        try c.encode(cacheMaxMB, forKey: .cacheMaxMB)
+        try c.encode(subtitleLanguage, forKey: .subtitleLanguage)
+        try c.encode(showDebugOverlay, forKey: .showDebugOverlay)
+        try c.encode(demoModeEnabled, forKey: .demoModeEnabled)
+        try c.encodeIfPresent(voiceLanguageNote, forKey: .voiceLanguageNote)
+    }
 }
 
 // MARK: - UserDefaults persistence

@@ -12,6 +12,7 @@ public final class AzureNeuralTTSProvider: TTSProvider, @unchecked Sendable {
         supportsStreaming: false
     )
 
+    /// Legacy enum for AppSettings Codable. Prefer `voiceName`.
     public enum Voice: String, CaseIterable, Codable {
         case dmitryNeural  = "ru-RU-DmitryNeural"
         case svetlanaNeural = "ru-RU-SvetlanaNeural"
@@ -34,9 +35,20 @@ public final class AzureNeuralTTSProvider: TTSProvider, @unchecked Sendable {
 
     public var subscriptionKey: String?
     public var region: String
-    public var selectedVoice: Voice
-    public var speakingRate: String    // e.g. "+0%", "-10%"
-    public var pitch: String           // e.g. "+0Hz"
+    public var voiceName: String
+    public var languageCode: String
+    public var speakingRate: String
+    public var pitch: String
+
+    public var selectedVoice: Voice {
+        get { Voice(rawValue: voiceName) ?? .dmitryNeural }
+        set {
+            voiceName = newValue.rawValue
+            if languageCode.isEmpty || languageCode == "ru-RU" {
+                languageCode = Self.localePrefix(from: newValue.rawValue) ?? "ru-RU"
+            }
+        }
+    }
 
     private let http: any HTTPClient
 
@@ -45,11 +57,29 @@ public final class AzureNeuralTTSProvider: TTSProvider, @unchecked Sendable {
         region: String = "eastus",
         voice: Voice = .dmitryNeural,
         speakingRate: String = "+0%",
+        pitch: String = "+0Hz",
+        languageCode: String? = nil
+    ) {
+        self.http = http
+        self.region = region
+        self.voiceName = voice.rawValue
+        self.languageCode = languageCode ?? (Self.localePrefix(from: voice.rawValue) ?? "ru-RU")
+        self.speakingRate = speakingRate
+        self.pitch = pitch
+    }
+
+    public init(
+        http: any HTTPClient,
+        region: String,
+        voiceName: String,
+        languageCode: String,
+        speakingRate: String = "+0%",
         pitch: String = "+0Hz"
     ) {
         self.http = http
         self.region = region
-        self.selectedVoice = voice
+        self.voiceName = voiceName
+        self.languageCode = languageCode
         self.speakingRate = speakingRate
         self.pitch = pitch
     }
@@ -98,13 +128,19 @@ public final class AzureNeuralTTSProvider: TTSProvider, @unchecked Sendable {
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
         return """
-        <speak version='1.0' xml:lang='ru-RU'>
-          <voice name='\(selectedVoice.rawValue)'>
+        <speak version='1.0' xml:lang='\(languageCode)'>
+          <voice name='\(voiceName)'>
             <prosody rate='\(speakingRate)' pitch='\(pitch)'>
               \(escaped)
             </prosody>
           </voice>
         </speak>
         """
+    }
+
+    public static func localePrefix(from voiceName: String) -> String? {
+        let parts = voiceName.split(separator: "-")
+        guard parts.count >= 2 else { return nil }
+        return "\(parts[0])-\(parts[1])"
     }
 }

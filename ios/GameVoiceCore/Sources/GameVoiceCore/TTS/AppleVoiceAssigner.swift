@@ -3,11 +3,8 @@ import Foundation
 // MARK: - Deterministic Apple voice assignment (identifier-based)
 // Pure logic — no AVFoundation. App layer maps AVSpeechSynthesisVoice → AppleVoiceInfo.
 
-public enum AppleVoiceGenderHint: String, Equatable, Codable {
-    case female
-    case male
-    case unspecified
-}
+/// Alias kept for existing Apple-specific call sites; same cases as `VoiceGender`.
+public typealias AppleVoiceGenderHint = VoiceGender
 
 public struct AppleVoiceInfo: Equatable, Hashable {
     public let identifier: String
