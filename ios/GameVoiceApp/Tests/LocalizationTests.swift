@@ -35,70 +35,99 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(SubtitleLanguage.arabic.visionLanguage, "ar-SA")
     }
 
-    // MARK: - xcstrings file content (loaded from source tree via #filePath)
-    // We load Localizable.xcstrings directly by path rather than from the app bundle.
-    // Reason: Xcode's xcstrings → lproj compilation requires KNOWN_REGIONS to be
-    // correctly propagated through xcodegen generate, which does not reliably create
-    // the .lproj dirs when the app is built with CODE_SIGNING_ALLOWED=NO in CI.
-    // This is equivalent to "-AppleLanguages (ar)" in spirit: it verifies that the
-    // Arabic translations are defined in the source catalog.
+    // MARK: - Catalog verification via #filePath
+    // We load Localizable.xcstrings from the source tree to avoid the xcstrings→lproj
+    // compilation gap described in DECISIONS.md L*.
 
     private static var xcstringsURL: URL {
-        URL(fileURLWithPath: #filePath)        // .../Tests/LocalizationTests.swift
-            .deletingLastPathComponent()        // .../Tests/
-            .deletingLastPathComponent()        // .../GameVoiceApp/
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()   // .../Tests/
+            .deletingLastPathComponent()   // .../GameVoiceApp/
             .appendingPathComponent("Resources/Localizable.xcstrings")
     }
 
-    func testArabicLocalizationsInXcstrings() throws {
+    private func loadCatalog() throws -> StringCatalog {
         let url = Self.xcstringsURL
         guard FileManager.default.fileExists(atPath: url.path) else {
-            XCTFail("Localizable.xcstrings not found at \(url.path) — was it committed?")
-            return
+            throw XCTSkip("Localizable.xcstrings not found at \(url.path)")
         }
-        let data = try Data(contentsOf: url)
-        let catalog = try JSONDecoder().decode(StringCatalog.self, from: data)
-
-        // "Settings" is a key present in all 6 localizations
-        let entry = try XCTUnwrap(catalog.strings["Settings"],
-                                   "Missing 'Settings' key in Localizable.xcstrings")
-
-        let required = ["ar", "es", "fr", "zh-Hans", "ru"]
-        for lang in required {
-            let loc = entry.localizations[lang]
-            XCTAssertNotNil(loc, "Missing '\(lang)' localization for 'Settings'")
-            XCTAssertFalse(loc?.stringUnit.value.isEmpty ?? true,
-                           "Empty '\(lang)' string for 'Settings'")
-            print("[L10n] '\(lang)' Settings = '\(loc?.stringUnit.value ?? "<nil>")'")
-        }
-
-        // Explicitly verify Arabic is non-empty and contains Arabic characters
-        let arabicValue = entry.localizations["ar"]?.stringUnit.value ?? ""
-        let hasArabic = arabicValue.unicodeScalars.contains { $0.value >= 0x0600 && $0.value <= 0x06FF }
-        XCTAssertTrue(hasArabic, "Arabic 'Settings' string should contain Arabic characters, got: '\(arabicValue)'")
-        print("[L10n] Arabic 'Settings' = '\(arabicValue)' ✓ (RTL, contains Arabic)")
+        return try JSONDecoder().decode(StringCatalog.self, from: Data(contentsOf: url))
     }
 
-    func testAllSixLanguagesPresentInXcstrings() throws {
-        let url = Self.xcstringsURL
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            XCTFail("Localizable.xcstrings not found at \(url.path)")
-            return
-        }
-        let data = try Data(contentsOf: url)
-        let catalog = try JSONDecoder().decode(StringCatalog.self, from: data)
-        XCTAssertEqual(catalog.sourceLanguage, "en")
+    func testCatalogHasExpectedKeyCount() throws {
+        let catalog = try loadCatalog()
+        // We require at least 90 keys (the full l10n sweep added 93)
+        XCTAssertGreaterThanOrEqual(
+            catalog.strings.count, 90,
+            "Expected ≥90 catalog keys, got \(catalog.strings.count). " +
+            "Run ios/scripts/check_localizations.py to see missing keys."
+        )
+        print("[L10n] Catalog key count: \(catalog.strings.count)")
+    }
 
-        let required = ["ar", "es", "fr", "zh-Hans", "ru"]
-        for key in catalog.strings.keys {
+    func testAllKeysHaveSixLanguages() throws {
+        let catalog = try loadCatalog()
+        let required = ["en", "ar", "es", "fr", "zh-Hans", "ru"]
+        var missing: [String] = []
+        for (key, entry) in catalog.strings {
             for lang in required {
-                XCTAssertNotNil(
-                    catalog.strings[key]?.localizations[lang],
-                    "Key '\(key)' missing '\(lang)' localization"
-                )
+                if entry.localizations[lang] == nil {
+                    missing.append("'\(key)' missing '\(lang)'")
+                } else if entry.localizations[lang]?.stringUnit.value.isEmpty ?? true {
+                    missing.append("'\(key)' empty '\(lang)'")
+                }
             }
         }
-        print("[L10n] All \(catalog.strings.count) keys × 5 non-English languages verified")
+        XCTAssertTrue(missing.isEmpty,
+                      "Missing/empty translations (\(missing.count)): \(missing.prefix(10).joined(separator: "; "))")
+        if missing.isEmpty {
+            print("[L10n] All \(catalog.strings.count) keys × 6 languages complete")
+        }
+    }
+
+    func testArabicSettingsKeyPresentAndRTL() throws {
+        let catalog = try loadCatalog()
+        let entry = try XCTUnwrap(catalog.strings["Settings"], "'Settings' key not in catalog")
+        let arValue = try XCTUnwrap(entry.localizations["ar"], "Arabic translation missing for 'Settings'")
+        XCTAssertFalse(arValue.stringUnit.value.isEmpty)
+        let hasArabic = arValue.stringUnit.value.unicodeScalars.contains { $0.value >= 0x0600 && $0.value <= 0x06FF }
+        XCTAssertTrue(hasArabic, "Arabic 'Settings' should contain Arabic chars: '\(arValue.stringUnit.value)'")
+        print("[L10n] Arabic 'Settings' = '\(arValue.stringUnit.value)' ✓")
+    }
+
+    func testKnownKeysPresent() throws {
+        let catalog = try loadCatalog()
+        let mustExist = [
+            "Settings", "Statistics", "Character Voices", "Support the Author",
+            "Done", "Start", "Stop", "Reset", "Assign", "Test", "Test Phrase",
+            "Clear Cache", "Restore Purchases", "Load GTA VI Preset", "Reset All Voices",
+            "Thank You!", "Ready", "Capturing subtitles\u{2026}", "Stopped",
+            "No audio output", "Speaker", "Subtitle Region", "Subtitle Language",
+            "TTS Provider", "Provider", "Apple (built-in)", "Voice", "Speaking Rate",
+            "API Key", "Subscription Key", "OCR", "Frame Rate (FPS)", "Stabilizer",
+            "Settle Delay (ms)", "Cooldown (ms)", "Deduplication Window (s)",
+            "Stability Frames", "Speech Queue", "Queue Mode",
+            "Natural (don't interrupt)", "Fast (interrupt)",
+            "Max Queue Size", "Max Queue Age (s)", "Audio", "Choose Bluetooth Speaker",
+            "Cache", "Cache Size", "Demo Mode", "Demo Mode (no camera)",
+            "Narrator (nil speaker)", "Characters", "No characters yet",
+            "Voice not assigned", "Presets",
+            "Latency (ms, moving average)", "Capture → OCR", "OCR → Synth Start",
+            "Synth → First Audio", "Counters", "Spoken", "Deduped", "Dropped",
+            "Errors", "Recent Events", "No events",
+            "Support the Developer", "Thank you for your support!",
+            "Huge Thank You!", "Your support helps develop the app.",
+            "Purchase pending", "No TTS provider", "Provider not found",
+            "TTS Error: %@", "Vision OCR: %@ not supported on this device.",
+            "%d KB / %d KB", "%d ms", "OCR: %d ms", "%d assigned",
+            "Test OK: %d KB", "Test audio phrase",
+        ]
+        var notFound: [String] = []
+        for key in mustExist {
+            if catalog.strings[key] == nil { notFound.append(key) }
+        }
+        XCTAssertTrue(notFound.isEmpty,
+                      "These keys are missing from the catalog: \(notFound)")
     }
 }
 

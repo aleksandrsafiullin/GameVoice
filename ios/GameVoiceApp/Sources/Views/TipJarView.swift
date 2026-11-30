@@ -12,22 +12,21 @@ struct TipJarView: View {
                     HStack {
                         Text(badge).font(.largeTitle)
                         VStack(alignment: .leading) {
-                            Text(String(localized: "Спасибо за поддержку!"))
+                            Text(String(localized: "Thank you for your support!"))
                                 .fontWeight(.semibold)
-                            Text(String(localized: "Вы получили значок \(badge)"))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Text(String(format: NSLocalizedString("You got the %@ badge", bundle: .main, comment: ""), badge))
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 4)
                 }
             }
 
-            Section(String(localized: "Поддержать разработчика")) {
+            Section(String(localized: "Support the Developer")) {
                 if store.isLoading {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if store.products.isEmpty {
-                    Text(store.errorMessage ?? String(localized: "Загрузка продуктов..."))
+                    Text(store.errorMessage ?? String(localized: "Loading products\u{2026}"))
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(store.products, id: \.id) { product in
@@ -37,7 +36,7 @@ struct TipJarView: View {
             }
 
             Section {
-                Button(String(localized: "Восстановить покупки")) {
+                Button(String(localized: "Restore Purchases")) {
                     Task { await store.restore() }
                 }
                 .foregroundStyle(.blue)
@@ -49,7 +48,7 @@ struct TipJarView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "Поддержать автора"))
+        .navigationTitle(String(localized: "Support the Author"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await store.loadProducts() }
         .sheet(isPresented: $showThankYou) {
@@ -62,8 +61,7 @@ struct TipJarView: View {
 
     private func tipRow(_ product: Product) -> some View {
         HStack {
-            Text(TipProductID(rawValue: product.id)?.badgeEmoji ?? "💙")
-                .font(.title2)
+            Text(TipProductID(rawValue: product.id)?.badgeEmoji ?? "💙").font(.title2)
             VStack(alignment: .leading, spacing: 2) {
                 Text(product.displayName).fontWeight(.medium)
                 Text(product.description).font(.caption).foregroundStyle(.secondary)
@@ -87,20 +85,15 @@ struct ThankYouView: View {
     var body: some View {
         VStack(spacing: 24) {
             Text(badge ?? "💙").font(.system(size: 72))
-            Text(String(localized: "Огромное спасибо!")).font(.largeTitle.bold())
-            if let p = product {
-                Text(p.displayName).foregroundStyle(.secondary)
-            }
-            Text(String(localized: "Ваша поддержка помогает развивать приложение."))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-            Button(String(localized: "Готово"), action: dismiss.callAsFunction)
+            Text(String(localized: "Huge Thank You!")).font(.largeTitle.bold())
+            if let p = product { Text(p.displayName).foregroundStyle(.secondary) }
+            Text(String(localized: "Your support helps develop the app."))
+                .multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Button(String(localized: "Done"), action: dismiss.callAsFunction)
                 .buttonStyle(.borderedProminent)
         }
         .padding(32)
     }
 }
 
-#Preview {
-    NavigationStack { TipJarView() }
-}
+#Preview { NavigationStack { TipJarView() } }

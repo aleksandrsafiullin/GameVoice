@@ -12,15 +12,15 @@ struct StatsView: View {
                 countersSection
                 eventsSection
             }
-            .navigationTitle("Статистика")
+            .navigationTitle(String(localized: "Statistics"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Сбросить") { vm.statsTracker.reset() }
+                    Button(String(localized: "Reset")) { vm.statsTracker.reset() }
                         .foregroundStyle(.red)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Готово") { dismiss() }
+                    Button(String(localized: "Done")) { dismiss() }
                 }
             }
         }
@@ -29,12 +29,12 @@ struct StatsView: View {
     // MARK: - Latency section
 
     private var latencySection: some View {
-        Section("Задержки (мс, скользящее среднее)") {
-            latencyRow(label: "Захват → OCR",
+        Section(String(localized: "Latency (ms, moving average)")) {
+            latencyRow(label: String(localized: "Capture → OCR"),
                        value: vm.statsTracker.avgCaptureToOCRMs)
-            latencyRow(label: "OCR → Начало синтеза",
+            latencyRow(label: String(localized: "OCR → Synth Start"),
                        value: vm.statsTracker.avgOCRToSynthMs)
-            latencyRow(label: "Синтез → Первый звук",
+            latencyRow(label: String(localized: "Synth → First Audio"),
                        value: vm.statsTracker.avgSynthToAudioMs)
         }
     }
@@ -44,12 +44,11 @@ struct StatsView: View {
             Text(label)
             Spacer()
             if let v = value {
-                Text(String(format: "%.0f мс", v))
+                Text(String(format: NSLocalizedString("%d ms", bundle: .main, comment: ""), Int(v)))
                     .foregroundStyle(latencyColor(v))
                     .monospacedDigit()
             } else {
-                Text("—")
-                    .foregroundStyle(.secondary)
+                Text("—").foregroundStyle(.secondary)
             }
         }
     }
@@ -63,11 +62,11 @@ struct StatsView: View {
     // MARK: - Counters section
 
     private var countersSection: some View {
-        Section("Счётчики") {
-            counterRow(label: "Произнесено", value: vm.statsTracker.spokenCount, color: .green)
-            counterRow(label: "Дедуплицировано", value: vm.statsTracker.dedupedCount, color: .blue)
-            counterRow(label: "Удалено (dropped)", value: vm.statsTracker.droppedCount, color: .orange)
-            counterRow(label: "Ошибок", value: vm.statsTracker.errorCount, color: .red)
+        Section(String(localized: "Counters")) {
+            counterRow(label: String(localized: "Spoken"),   value: vm.statsTracker.spokenCount,  color: .green)
+            counterRow(label: String(localized: "Deduped"),  value: vm.statsTracker.dedupedCount, color: .blue)
+            counterRow(label: String(localized: "Dropped"),  value: vm.statsTracker.droppedCount, color: .orange)
+            counterRow(label: String(localized: "Errors"),   value: vm.statsTracker.errorCount,   color: .red)
         }
     }
 
@@ -75,20 +74,16 @@ struct StatsView: View {
         HStack {
             Text(label)
             Spacer()
-            Text("\(value)")
-                .foregroundStyle(color)
-                .monospacedDigit()
-                .fontWeight(.semibold)
+            Text("\(value)").foregroundStyle(color).monospacedDigit().fontWeight(.semibold)
         }
     }
 
     // MARK: - Event log section
 
     private var eventsSection: some View {
-        Section("Последние события (до 20)") {
+        Section(String(localized: "Recent Events")) {
             if vm.statsTracker.events.isEmpty {
-                Text("Нет событий")
-                    .foregroundStyle(.secondary)
+                Text(String(localized: "No events")).foregroundStyle(.secondary)
             } else {
                 ForEach(vm.statsTracker.events.reversed()) { event in
                     eventRow(event)
@@ -103,28 +98,19 @@ struct StatsView: View {
                 eventBadge(event.kind)
                 VStack(alignment: .leading, spacing: 1) {
                     if let speaker = event.speaker {
-                        Text(speaker)
-                            .font(.caption2.bold())
-                            .foregroundStyle(.orange)
+                        Text(speaker).font(.caption2.bold()).foregroundStyle(.orange)
                     }
-                    Text(event.text.prefix(60))
-                        .font(.caption)
-                        .lineLimit(1)
+                    Text(event.text.prefix(60)).font(.caption).lineLimit(1)
                 }
                 Spacer()
-                Text(timeString(event.timestamp))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                Text(timeString(event.timestamp)).font(.caption2).foregroundStyle(.secondary)
             }
             if let ms = event.captureToOCRMs {
-                Text(String(format: "OCR: %.0fмс", ms))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                Text(String(format: NSLocalizedString("OCR: %d ms", bundle: .main, comment: ""), Int(ms)))
+                    .font(.caption2).foregroundStyle(.secondary)
             }
             if !event.detail.isEmpty {
-                Text(event.detail)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                Text(event.detail).font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 2)
@@ -141,20 +127,14 @@ struct StatsView: View {
             case .ocrJitter: return ("~", .gray)
             }
         }()
-        return Text(label)
-            .font(.caption2.bold())
-            .foregroundStyle(color)
-            .frame(width: 16)
+        return Text(label).font(.caption2.bold()).foregroundStyle(color).frame(width: 16)
     }
 
     private func timeString(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.dateFormat = "HH:mm:ss"
-        return f.string(from: date)
+        let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; return f.string(from: date)
     }
 }
 
 #Preview {
-    StatsView()
-        .environmentObject(AppViewModel())
+    StatsView().environmentObject(AppViewModel())
 }

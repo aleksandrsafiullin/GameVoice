@@ -2,6 +2,18 @@ import SwiftUI
 import AVFoundation
 import GameVoiceCore
 
+// MARK: - Format helpers (avoid Cyrillic literals in view code)
+
+private func fmtMs(_ v: Double) -> String {
+    String(format: NSLocalizedString("%d ms", bundle: .main, comment: ""), Int(v))
+}
+private func fmtSec(_ v: Double) -> String {
+    String(format: NSLocalizedString("%.0f s", bundle: .main, comment: ""), v)
+}
+private func fmtKB(_ bytes: Int, _ maxKB: Int) -> String {
+    String(format: NSLocalizedString("%d KB / %d KB", bundle: .main, comment: ""), bytes / 1024, maxKB)
+}
+
 struct SettingsView: View {
     @EnvironmentObject var vm: AppViewModel
     @Environment(\.dismiss) var dismiss
@@ -16,22 +28,22 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-            providerSection
-            languageSection
-            characterVoicesNavigationSection
-            ocrSection
-            stabilizerSection
-            queueSection
-            audioSection
-            cacheSection
-            demoSection
-            tipJarSection
+                providerSection
+                languageSection
+                characterVoicesNavigationSection
+                ocrSection
+                stabilizerSection
+                queueSection
+                audioSection
+                cacheSection
+                demoSection
+                tipJarSection
             }
-            .navigationTitle("Настройки")
+            .navigationTitle(String(localized: "Settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Готово") {
+                    Button(String(localized: "Done")) {
                         vm.saveSettings()
                         dismiss()
                     }
@@ -44,34 +56,35 @@ struct SettingsView: View {
     // MARK: - Provider section
 
     private var providerSection: some View {
-        Section("Провайдер TTS") {
-            Picker("Провайдер", selection: $vm.settings.selectedProviderID) {
-                Text("Apple (встроенный)").tag(TTSProviderID.apple)
+        Section(String(localized: "TTS Provider")) {
+            Picker(String(localized: "Provider"), selection: $vm.settings.selectedProviderID) {
+                Text("Apple (built-in)").tag(TTSProviderID.apple)
                 Text("Google Cloud TTS").tag(TTSProviderID.googleCloud)
                 Text("Azure Neural TTS").tag(TTSProviderID.azureNeural)
             }
 
             if vm.settings.selectedProviderID == .googleCloud {
                 googleKeyField
-                Picker("Голос", selection: $vm.settings.googleVoice) {
+                Picker(String(localized: "Voice"), selection: $vm.settings.googleVoice) {
                     ForEach(GoogleCloudTTSProvider.Voice.allCases, id: \.self) { v in
                         Text(v.displayName).tag(v)
                     }
                 }
                 HStack {
-                    Text("Скорость речи")
+                    Text(String(localized: "Speaking Rate"))
                     Slider(value: $vm.settings.googleSpeakingRate, in: 0.5...2.0, step: 0.05)
-                    Text(String(format: "%.2fx", vm.settings.googleSpeakingRate))
+                    Text(String(format: NSLocalizedString("%.2fx", bundle: .main, comment: ""),
+                                vm.settings.googleSpeakingRate))
                         .monospacedDigit()
                 }
             }
 
             if vm.settings.selectedProviderID == .azureNeural {
                 azureKeyField
-                TextField("Регион (напр. eastus)", text: $vm.settings.azureRegion)
+                TextField(String(localized: "Region placeholder"), text: $vm.settings.azureRegion)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                Picker("Голос", selection: $vm.settings.azureVoice) {
+                Picker(String(localized: "Voice"), selection: $vm.settings.azureVoice) {
                     ForEach(AzureNeuralTTSProvider.Voice.allCases, id: \.self) { v in
                         Text(v.displayName).tag(v)
                     }
@@ -87,14 +100,14 @@ struct SettingsView: View {
             Text("API Key")
             Spacer()
             if showGoogleKey {
-                TextField("Введите ключ", text: $googleKeyInput)
+                TextField(String(localized: "Enter key"), text: $googleKeyInput)
                     .multilineTextAlignment(.trailing)
                     .textContentType(.password)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .onSubmit { saveGoogleKey() }
             } else {
-                SecureField("Введите ключ", text: $googleKeyInput)
+                SecureField(String(localized: "Enter key"), text: $googleKeyInput)
                     .multilineTextAlignment(.trailing)
                     .onSubmit { saveGoogleKey() }
             }
@@ -108,17 +121,17 @@ struct SettingsView: View {
 
     private var azureKeyField: some View {
         HStack {
-            Text("Subscription Key")
+            Text(String(localized: "Subscription Key"))
             Spacer()
             if showAzureKey {
-                TextField("Введите ключ", text: $azureKeyInput)
+                TextField(String(localized: "Enter key"), text: $azureKeyInput)
                     .multilineTextAlignment(.trailing)
                     .textContentType(.password)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .onSubmit { saveAzureKey() }
             } else {
-                SecureField("Введите ключ", text: $azureKeyInput)
+                SecureField(String(localized: "Enter key"), text: $azureKeyInput)
                     .multilineTextAlignment(.trailing)
                     .onSubmit { saveAzureKey() }
             }
@@ -137,7 +150,7 @@ struct SettingsView: View {
             } label: {
                 HStack {
                     if isTesting { ProgressView().scaleEffect(0.8) }
-                    Text("Тестовая фраза")
+                    Text(String(localized: "Test Phrase"))
                 }
             }
             .disabled(isTesting)
@@ -172,11 +185,11 @@ struct SettingsView: View {
                     .environmentObject(vm)
             } label: {
                 HStack {
-                    Label("Голоса персонажей", systemImage: "person.2")
+                    Label(String(localized: "Character Voices"), systemImage: "person.2")
                     Spacer()
                     let count = vm.voiceMapping.allMappedNames.count
                     if count > 0 {
-                        Text("\(count) назначено")
+                        Text(String(format: NSLocalizedString("%d assigned", bundle: .main, comment: ""), count))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -192,9 +205,9 @@ struct SettingsView: View {
     // MARK: - OCR
 
     private var ocrSection: some View {
-        Section("OCR") {
+        Section(String(localized: "OCR")) {
             HStack {
-                Text("Частота кадров (FPS)")
+                Text(String(localized: "Frame Rate (FPS)"))
                 Spacer()
                 Stepper("\(String(format: "%.0f", vm.settings.ocrFPS)) FPS",
                         value: $vm.settings.ocrFPS, in: 1...15, step: 1)
@@ -205,20 +218,20 @@ struct SettingsView: View {
     // MARK: - Stabilizer
 
     private var stabilizerSection: some View {
-        Section("Стабилизатор") {
-            LabeledContent("Задержка стабилизации (мс)") {
-                Stepper("\(Int(vm.settings.settleMs)) мс",
+        Section(String(localized: "Stabilizer")) {
+            LabeledContent(String(localized: "Settle Delay (ms)")) {
+                Stepper(fmtMs(vm.settings.settleMs),
                         value: $vm.settings.settleMs, in: 0...2000, step: 50)
             }
-            LabeledContent("Кулдаун (мс)") {
-                Stepper("\(Int(vm.settings.cooldownMs)) мс",
+            LabeledContent(String(localized: "Cooldown (ms)")) {
+                Stepper(fmtMs(vm.settings.cooldownMs),
                         value: $vm.settings.cooldownMs, in: 0...2000, step: 50)
             }
-            LabeledContent("Окно дедупликации (сек)") {
-                Stepper("\(String(format: "%.0f", vm.settings.textExpirySec)) с",
+            LabeledContent(String(localized: "Deduplication Window (s)")) {
+                Stepper(fmtSec(vm.settings.textExpirySec),
                         value: $vm.settings.textExpirySec, in: 1...30, step: 1)
             }
-            LabeledContent("Стабильных кадров") {
+            LabeledContent(String(localized: "Stability Frames")) {
                 Stepper("\(vm.settings.stabilityCount)",
                         value: $vm.settings.stabilityCount, in: 1...5)
             }
@@ -228,17 +241,17 @@ struct SettingsView: View {
     // MARK: - Queue
 
     private var queueSection: some View {
-        Section("Очередь речи") {
-            Picker("Режим", selection: $vm.settings.dropPolicy) {
-                Text("Естественный (не прерывать)").tag(DropPolicy.natural)
-                Text("Быстрый (прерывать)").tag(DropPolicy.fast)
+        Section(String(localized: "Speech Queue")) {
+            Picker(String(localized: "Queue Mode"), selection: $vm.settings.dropPolicy) {
+                Text("Natural (don't interrupt)").tag(DropPolicy.natural)
+                Text("Fast (interrupt)").tag(DropPolicy.fast)
             }
-            LabeledContent("Макс. в очереди") {
+            LabeledContent(String(localized: "Max Queue Size")) {
                 Stepper("\(vm.settings.maxQueueSize)",
                         value: $vm.settings.maxQueueSize, in: 1...5)
             }
-            LabeledContent("Макс. возраст (сек)") {
-                Stepper("\(String(format: "%.0f", vm.settings.maxQueueAgeSec)) с",
+            LabeledContent(String(localized: "Max Queue Age (s)")) {
+                Stepper(fmtSec(vm.settings.maxQueueAgeSec),
                         value: $vm.settings.maxQueueAgeSec, in: 1...10, step: 1)
             }
         }
@@ -247,9 +260,9 @@ struct SettingsView: View {
     // MARK: - Audio
 
     private var audioSection: some View {
-        Section("Аудио") {
+        Section(String(localized: "Audio")) {
             HStack {
-                Text("Выбор Bluetooth-колонки")
+                Text(String(localized: "Choose Bluetooth Speaker"))
                 Spacer()
                 AudioRoutePickerButton()
                     .frame(width: 44, height: 32)
@@ -260,12 +273,12 @@ struct SettingsView: View {
     // MARK: - Cache
 
     private var cacheSection: some View {
-        Section("Кэш синтеза") {
-            LabeledContent("Размер кэша") {
-                Text("\(vm.cache.sizeBytes / 1024) КБ / \(vm.settings.cacheMaxMB * 1024) КБ")
+        Section(String(localized: "Cache")) {
+            LabeledContent(String(localized: "Cache Size")) {
+                Text(fmtKB(vm.cache.sizeBytes, vm.settings.cacheMaxMB * 1024))
                     .foregroundStyle(.secondary)
             }
-            Button("Очистить кэш", role: .destructive) {
+            Button(String(localized: "Clear Cache"), role: .destructive) {
                 vm.cache.clear()
             }
         }
@@ -274,10 +287,10 @@ struct SettingsView: View {
     // MARK: - Demo
 
     private var demoSection: some View {
-        Section("Демо-режим") {
-            Toggle("Демо-режим (без камеры)", isOn: $vm.settings.demoModeEnabled)
+        Section(String(localized: "Demo Mode")) {
+            Toggle(String(localized: "Demo Mode (no camera)"), isOn: $vm.settings.demoModeEnabled)
             if vm.settings.demoModeEnabled {
-                Text("Тестовые изображения субтитров будут поданы в OCR-пайплайн вместо камеры.")
+                Text(String(localized: "Demo mode description"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -325,15 +338,19 @@ struct SettingsView: View {
         Task {
             do {
                 guard let provider = vm.activeTTSProvider else {
-                    testResult = "✗ Провайдер не выбран"
+                    testResult = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
+                                       NSLocalizedString("Provider not configured", bundle: .main, comment: ""))
                     isTesting = false
                     return
                 }
-                let data = try await provider.synthesize(text: "Это тест GameVoice. Аудио работает.")
+                let phrase = NSLocalizedString("Test audio phrase", bundle: .main, comment: "")
+                let data = try await provider.synthesize(text: phrase)
                 try await AudioSessionManager.shared.play(data: data)
-                testResult = "✓ Успешно (\(data.count / 1024) КБ)"
+                testResult = String(format: NSLocalizedString("Test OK: %d KB", bundle: .main, comment: ""),
+                                    data.count / 1024)
             } catch {
-                testResult = "✗ \(error.localizedDescription)"
+                testResult = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
+                                    error.localizedDescription)
             }
             isTesting = false
         }

@@ -73,7 +73,7 @@ public final class TipStore: ObservableObject {
             case .success(let verification):
                 await handle(transactionResult: verification)
             case .pending:
-                errorMessage = String(localized: "Покупка ожидает подтверждения")
+                errorMessage = String(localized: "Purchase pending")
             case .userCancelled:
                 break
             @unknown default: break

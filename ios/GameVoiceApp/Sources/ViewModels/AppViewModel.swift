@@ -9,8 +9,8 @@ final class AppViewModel: ObservableObject {
     // MARK: - Published state
     @Published var isRunning: Bool = false
     @Published var lastSubtitle: String = ""
-    @Published var statusMessage: String = "Готово"
-    @Published var routeDescription: String = "Динамик"
+    @Published var statusMessage: String = String(localized: "Ready")
+    @Published var routeDescription: String = String(localized: "Speaker")
     @Published var languageError: String? = nil
 
     // MARK: - Settings
@@ -76,7 +76,7 @@ final class AppViewModel: ObservableObject {
         // Check selected language Vision support
         let langCode = settings.subtitleLanguage.visionLanguage
         if !ocrService.checkLanguageSupport(langCode) {
-            languageError = "Vision OCR: \(langCode) не поддерживается на этом устройстве. Выберите другой язык или убедитесь, что он добавлен в настройках iOS."
+            languageError = String(format: NSLocalizedString("Vision OCR: %@ not supported on this device.", bundle: .main, comment: ""), langCode)
         }
         // Request ATT permission (non-blocking)
         Task { await ATTManager.shared.requestIfNeeded() }
@@ -161,7 +161,9 @@ final class AppViewModel: ObservableObject {
         callbacks.onError = { [weak self] item, error in
             stabilizer.unmarkSpoken(item.normalized)
             stats.record(PipelineEvent(kind: .error, text: item.text, detail: error.localizedDescription))
-            Task { @MainActor in self?.statusMessage = "Ошибка TTS: \(error.localizedDescription)" }
+            Task { @MainActor in
+                self?.statusMessage = String(format: NSLocalizedString("TTS Error: %@", bundle: .main, comment: ""), error.localizedDescription)
+            }
         }
 
         let voiceProviderSnapshot = voiceProviders
@@ -178,7 +180,7 @@ final class AppViewModel: ObservableObject {
                 } else {
                     prov = provider
                 }
-                guard let prov else { throw TTSError.notConfigured("Нет провайдера TTS") }
+                guard let prov else { throw TTSError.notConfigured(NSLocalizedString("No TTS provider", bundle: .main, comment: "")) }
                 // Cache key includes voice ID for per-character separation
                 let voiceID = item.voiceAssignment?.voiceID ?? "default"
                 if let cached = cache.get(provider: prov.info.id, voice: voiceID, text: item.text) {
@@ -202,7 +204,7 @@ final class AppViewModel: ObservableObject {
         }
 
         isRunning = true
-        statusMessage = "Идёт захват субтитров…"
+        statusMessage = String(localized: "Capturing subtitles\u{2026}")
     }
 
     func stop() {
@@ -211,7 +213,7 @@ final class AppViewModel: ObservableObject {
         speechQueue?.stop()
         speechQueue = nil
         isRunning = false
-        statusMessage = "Остановлено"
+        statusMessage = String(localized: "Stopped")
     }
 
     // MARK: - Frame processing
@@ -263,7 +265,8 @@ final class AppViewModel: ObservableObject {
         // 2. Stabilizer deduplicates on the TEXT part (not the full raw line with speaker)
         let result = stabilizer.update(rawText: parsed.text)
         guard result.shouldSpeak else {
-            if !result.skipReason.isEmpty && result.skipReason.contains("уже") {
+            // skipReason contains "уже произнесено" (Russian) for deduplication — check by enum state
+            if result.state == .spoken || (!result.skipReason.isEmpty && result.skipReason.contains("произнесено")) {
                 statsTracker.record(PipelineEvent(kind: .deduped, text: result.text, speaker: parsed.speaker))
             }
             return
@@ -317,6 +320,6 @@ final class AppViewModel: ObservableObject {
     private func updateRouteDescription() {
         let route = AVAudioSession.sharedInstance().currentRoute
         let outputs = route.outputs.map { $0.portName }.joined(separator: ", ")
-        routeDescription = outputs.isEmpty ? "Нет вывода" : outputs
+        routeDescription = outputs.isEmpty ? String(localized: "No audio output") : outputs
     }
 }

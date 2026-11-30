@@ -30,7 +30,7 @@ struct ContentView: View {
                 // Subtitle region overlay
                 SubtitleRegionOverlay()
 
-                // Bottom HUD + ad banner (banner must not cover preview or subtitle region)
+                // Bottom HUD + ad banner
                 VStack {
                     Spacer()
                     bottomHUD
@@ -52,12 +52,10 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showSettings) {
-                SettingsView()
-                    .environmentObject(vm)
+                SettingsView().environmentObject(vm)
             }
             .sheet(isPresented: $showStats) {
-                StatsView()
-                    .environmentObject(vm)
+                StatsView().environmentObject(vm)
             }
         }
     }
@@ -81,51 +79,38 @@ struct ContentView: View {
 
             // Status bar
             HStack(spacing: 12) {
-                // Audio route
                 HStack(spacing: 4) {
                     Image(systemName: "speaker.wave.2")
-                    Text(vm.routeDescription)
-                        .lineLimit(1)
+                    Text(vm.routeDescription).lineLimit(1)
                 }
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.9))
+                .font(.caption).foregroundStyle(.white.opacity(0.9))
 
                 Spacer()
 
-                // Status
                 Text(vm.statusMessage)
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.9))
-                    .lineLimit(1)
+                    .font(.caption).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
 
                 Spacer()
 
-                // Stats counters
                 HStack(spacing: 4) {
                     Image(systemName: "waveform")
                     Text("\(vm.statsTracker.spokenCount)")
                 }
-                .font(.caption)
-                .foregroundStyle(.green.opacity(0.9))
+                .font(.caption).foregroundStyle(.green.opacity(0.9))
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 16).padding(.vertical, 6)
             .background(.ultraThinMaterial)
 
             // Start/Stop + route picker
             HStack(spacing: 16) {
-                // AVAudioRoutePickerView for Bluetooth speaker selection
-                AudioRoutePickerButton()
-                    .frame(width: 44, height: 44)
-
+                AudioRoutePickerButton().frame(width: 44, height: 44)
                 Spacer()
-
                 Button {
                     if vm.isRunning { vm.stop() } else { vm.start() }
                 } label: {
                     HStack {
                         Image(systemName: vm.isRunning ? "stop.fill" : "play.fill")
-                        Text(vm.isRunning ? "Стоп" : "Старт")
+                        Text(vm.isRunning ? String(localized: "Stop") : String(localized: "Start"))
                             .fontWeight(.semibold)
                     }
                     .frame(minWidth: 120)
@@ -134,25 +119,18 @@ struct ContentView: View {
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
-
                 Spacer()
-
-                // Demo mode indicator
                 if vm.settings.demoModeEnabled {
-                    Image(systemName: "play.rectangle")
-                        .foregroundStyle(.orange)
-                        .frame(width: 44, height: 44)
+                    Image(systemName: "play.rectangle").foregroundStyle(.orange).frame(width: 44, height: 44)
                 } else {
                     Color.clear.frame(width: 44, height: 44)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
+            .padding(.horizontal, 24).padding(.bottom, 16)
         }
     }
 }
 
 #Preview {
-    ContentView()
-        .environmentObject(AppViewModel())
+    ContentView().environmentObject(AppViewModel())
 }

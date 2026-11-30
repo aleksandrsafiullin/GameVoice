@@ -44,7 +44,7 @@ struct SubtitleRegionOverlay: View {
                 cornerHandles(rect: rect, size: size)
 
                 // Label
-                Text("Регион субтитров")
+                Text(String(localized: "Subtitle Region"))
                     .font(.caption2)
                     .foregroundStyle(.yellow)
                     .padding(2)

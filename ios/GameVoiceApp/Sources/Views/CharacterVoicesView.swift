@@ -14,22 +14,26 @@ struct CharacterVoicesView: View {
             unknownSpeakersSection
             presetSection
         }
-        .navigationTitle("Голоса персонажей")
+        .navigationTitle(String(localized: "Character Voices"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
     // MARK: - Narrator
 
     private var narratorSection: some View {
-        Section("Нарратор (speaker = nil)") {
+        Section(String(localized: "Narrator (nil speaker)")) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(vm.voiceMapping.narrator.displayName)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                Text("Используется для строк без имени персонажа и неизвестных имён.")
+                Text(String(localized: "Narrator description"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                testPhraseButton(key: "narrator", assignment: vm.voiceMapping.narrator, phrase: "Нарратор говорит.")
+                testPhraseButton(
+                    key: "narrator",
+                    assignment: vm.voiceMapping.narrator,
+                    phrase: NSLocalizedString("Narrator test phrase", bundle: .main, comment: "")
+                )
             }
         }
     }
@@ -37,10 +41,10 @@ struct CharacterVoicesView: View {
     // MARK: - Mapped characters
 
     private var mappedCharactersSection: some View {
-        Section("Персонажи") {
+        Section(String(localized: "Characters")) {
             let all = vm.voiceMapping.allMappedNames
             if all.isEmpty {
-                Text("Нет персонажей. Загрузите пресет GTA VI ниже.")
+                Text(String(localized: "No characters yet"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
@@ -68,8 +72,13 @@ struct CharacterVoicesView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            testPhraseButton(key: normalizedName, assignment: assignment,
-                             phrase: "Это говорит \(normalizedName.capitalized).")
+            testPhraseButton(
+                key: normalizedName,
+                assignment: assignment,
+                phrase: String(format: NSLocalizedString("Character test phrase: %@",
+                                                          bundle: .main, comment: ""),
+                               normalizedName.capitalized)
+            )
         }
         .padding(.vertical, 2)
     }
@@ -80,7 +89,7 @@ struct CharacterVoicesView: View {
         let unknown = vm.voiceMapping.unknownSpeakers
         return Group {
             if !unknown.isEmpty {
-                Section("Неизвестные персонажи (авто-определение)") {
+                Section(String(localized: "Unknown Characters")) {
                     ForEach(unknown, id: \.self) { name in
                         unknownRow(name: name)
                     }
@@ -94,16 +103,22 @@ struct CharacterVoicesView: View {
             VStack(alignment: .leading) {
                 Text(name)
                     .fontWeight(.medium)
-                Text("Не назначен голос")
+                Text(String(localized: "Voice not assigned"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Назначить") {
-                // Auto-assign: alternate gender based on existing assignments
+            Button(String(localized: "Assign")) {
                 let existingVoices = vm.voiceMapping.allMappedNames.map { $0.assignment.voiceID }
-                let femaleCount = existingVoices.filter { $0.contains("female") || $0.contains("Neural2-A") || $0.contains("Svetlana") || $0.contains("Dariya") }.count
-                let maleCount = existingVoices.filter { $0.contains("male") || $0.contains("Neural2-D") || $0.contains("Dmitry") }.count
+                let femaleCount = existingVoices.filter {
+                    $0.contains("female") || $0.contains("Neural2-A") ||
+                    $0.contains("Svetlana") || $0.contains("Dariya") ||
+                    $0.contains("Aoede") || $0.contains("Kore")
+                }.count
+                let maleCount = existingVoices.filter {
+                    $0.contains("male") || $0.contains("Charon") ||
+                    $0.contains("Dmitry") || $0.contains("Neural2-D")
+                }.count
                 let preferFemale = femaleCount <= maleCount
                 let provID = vm.settings.selectedProviderID
                 let assignment: VoiceAssignment
@@ -114,7 +129,7 @@ struct CharacterVoicesView: View {
                                                   displayName: "\(name) (Apple)")
                 case .googleCloud:
                     assignment = VoiceAssignment(providerID: "google_cloud",
-                                                  voiceID: preferFemale ? "ru-RU-Neural2-A" : "ru-RU-Neural2-D",
+                                                  voiceID: preferFemale ? "ru-RU-Chirp3-HD-Aoede" : "ru-RU-Chirp3-HD-Charon",
                                                   displayName: "\(name) (Google)")
                 case .azureNeural:
                     assignment = VoiceAssignment(providerID: "azure_neural",
@@ -132,8 +147,8 @@ struct CharacterVoicesView: View {
     // MARK: - Preset
 
     private var presetSection: some View {
-        Section("Пресеты") {
-            Button("Загрузить пресет GTA VI") {
+        Section(String(localized: "Presets")) {
+            Button(String(localized: "Load GTA VI Preset")) {
                 let preset = VoiceMapping.gtaVIPreset(providerID: vm.settings.selectedProviderID)
                 for entry in preset.allMappedNames {
                     vm.voiceMapping.setAssignment(entry.assignment, for: entry.normalizedName)
@@ -141,12 +156,10 @@ struct CharacterVoicesView: View {
                 vm.voiceMapping.narrator = preset.narrator
                 vm.saveVoiceMapping()
             }
-            Button("Сбросить все голоса", role: .destructive) {
-                let preset = VoiceMapping.gtaVIPreset(providerID: vm.settings.selectedProviderID)
+            Button(String(localized: "Reset All Voices"), role: .destructive) {
                 for entry in vm.voiceMapping.allMappedNames {
                     vm.voiceMapping.removeAssignment(for: entry.normalizedName)
                 }
-                vm.voiceMapping.narrator = preset.narrator
                 vm.voiceMapping.clearUnknown()
                 vm.saveVoiceMapping()
             }
@@ -168,7 +181,7 @@ struct CharacterVoicesView: View {
             } label: {
                 HStack(spacing: 4) {
                     if testingKey == key { ProgressView().scaleEffect(0.7) }
-                    Text("Тест")
+                    Text(String(localized: "Test"))
                 }
             }
             .disabled(testingKey == key)
@@ -184,15 +197,18 @@ struct CharacterVoicesView: View {
             do {
                 let pKey = VoiceProviderKey(providerID: assignment.providerID, voiceID: assignment.voiceID)
                 guard let prov = vm.voiceProviders[pKey] else {
-                    testResult[key] = "✗ Провайдер не найден"
+                    testResult[key] = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
+                                             NSLocalizedString("Provider not found", bundle: .main, comment: ""))
                     testingKey = nil
                     return
                 }
                 let data = try await prov.synthesize(text: phrase)
                 try await AudioSessionManager.shared.play(data: data)
-                testResult[key] = "✓ ОК (\(data.count / 1024) КБ)"
+                testResult[key] = String(format: NSLocalizedString("Test OK: %d KB", bundle: .main, comment: ""),
+                                         data.count / 1024)
             } catch {
-                testResult[key] = "✗ \(error.localizedDescription)"
+                testResult[key] = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
+                                         error.localizedDescription)
             }
             testingKey = nil
         }

@@ -54,6 +54,9 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Check localization completeness
+        run: python3 ios/scripts/check_localizations.py
+
       - name: Generate .xcodeproj
         working-directory: ios/GameVoiceApp
         run: xcodegen generate --spec project.yml
