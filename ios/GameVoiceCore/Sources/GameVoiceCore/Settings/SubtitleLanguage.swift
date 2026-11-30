@@ -12,8 +12,6 @@ public enum SubtitleLanguage: String, Codable, CaseIterable, Identifiable {
 
     public var id: String { rawValue }
 
-    // MARK: - Display
-
     public var displayName: String {
         switch self {
         case .russian:  return "Русский"
@@ -27,9 +25,6 @@ public enum SubtitleLanguage: String, Codable, CaseIterable, Identifiable {
 
     public var isRTL: Bool { self == .arabic }
 
-    // MARK: - Vision OCR recognition language
-
-    /// BCP-47 tag passed to VNRecognizeTextRequest.recognitionLanguages.
     public var visionLanguage: String {
         switch self {
         case .russian:  return "ru-RU"
@@ -40,8 +35,6 @@ public enum SubtitleLanguage: String, Codable, CaseIterable, Identifiable {
         case .arabic:   return "ar-SA"
         }
     }
-
-    // MARK: - Apple AVSpeechSynthesizer BCP-47 tag
 
     public var avSpeechLanguage: String {
         switch self {
@@ -54,9 +47,6 @@ public enum SubtitleLanguage: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    // MARK: - Google Cloud TTS language code
-
-    /// Used in VoiceAssignment.voiceID patterns for Google.
     public var googleLanguageCode: String {
         switch self {
         case .russian:  return "ru-RU"
@@ -67,8 +57,6 @@ public enum SubtitleLanguage: String, Codable, CaseIterable, Identifiable {
         case .arabic:   return "ar-XA"
         }
     }
-
-    // MARK: - Azure Neural TTS language code
 
     public var azureLanguageCode: String {
         switch self {
@@ -82,10 +70,12 @@ public enum SubtitleLanguage: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Language-specific voice tables (verified from official docs)
-// Sources:
-// Google: https://cloud.google.com/text-to-speech/docs/voices
-// Azure:  https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support#text-to-speech
+// MARK: - Language-specific voice tables
+// All Google voice names verified from:
+//   https://cloud.google.com/text-to-speech/docs/list-voices-and-types
+//   https://cloud.google.com/text-to-speech/docs/chirp3-hd
+// All Azure voice names verified from:
+//   https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support#text-to-speech
 
 public struct LanguageVoiceTable {
     public struct Entry {
@@ -95,45 +85,59 @@ public struct LanguageVoiceTable {
         public let providerID: String
     }
 
-    // MARK: Google Cloud TTS (Neural2 / Wavenet; Chirp 3 HD English-only as of 2026)
+    // MARK: Google Cloud TTS — Chirp 3 HD primary, Neural2/Wavenet fallback
+    // Chirp 3 HD is available for ALL 6 target languages (confirmed from docs).
+    // Note: ru-RU has NO Neural2 voices; only Chirp 3 HD and Wavenet exist for Russian.
 
     public static let googleVoices: [SubtitleLanguage: [Entry]] = [
         .russian: [
-            Entry(voiceID: "ru-RU-Neural2-A", displayName: "Neural2-A (F)", isFemale: true,  providerID: "google_cloud"),
-            Entry(voiceID: "ru-RU-Neural2-C", displayName: "Neural2-C (F)", isFemale: true,  providerID: "google_cloud"),
-            Entry(voiceID: "ru-RU-Neural2-D", displayName: "Neural2-D (M)", isFemale: false, providerID: "google_cloud"),
+            // Chirp 3 HD — 8 voices confirmed for ru-RU (Aoede, Charon, Fenrir, Kore, Leda, Orus, Puck, Zephyr)
+            Entry(voiceID: "ru-RU-Chirp3-HD-Aoede",  displayName: "Chirp3-HD Aoede (F)",  isFemale: true,  providerID: "google_cloud"),
+            Entry(voiceID: "ru-RU-Chirp3-HD-Charon", displayName: "Chirp3-HD Charon (M)", isFemale: false, providerID: "google_cloud"),
+            Entry(voiceID: "ru-RU-Chirp3-HD-Kore",   displayName: "Chirp3-HD Kore (F)",   isFemale: true,  providerID: "google_cloud"),
+            // Wavenet fallback (no Neural2 exists for ru-RU)
+            Entry(voiceID: "ru-RU-Wavenet-A",         displayName: "Wavenet-A (F)",         isFemale: true,  providerID: "google_cloud"),
+            Entry(voiceID: "ru-RU-Wavenet-B",         displayName: "Wavenet-B (M)",         isFemale: false, providerID: "google_cloud"),
         ],
         .english: [
-            // Chirp 3 HD available for en-US
             Entry(voiceID: "en-US-Chirp3-HD-Aoede",  displayName: "Chirp3-HD Aoede (F)",  isFemale: true,  providerID: "google_cloud"),
             Entry(voiceID: "en-US-Chirp3-HD-Charon", displayName: "Chirp3-HD Charon (M)", isFemale: false, providerID: "google_cloud"),
-            Entry(voiceID: "en-US-Neural2-A",         displayName: "Neural2-A (F)",         isFemale: true,  providerID: "google_cloud"),
-            Entry(voiceID: "en-US-Neural2-D",         displayName: "Neural2-D (M)",         isFemale: false, providerID: "google_cloud"),
         ],
         .spanish: [
-            // Chirp 3 HD NOT confirmed for es-ES as of this writing; using Neural2
-            Entry(voiceID: "es-ES-Neural2-A", displayName: "Neural2-A (F)", isFemale: true,  providerID: "google_cloud"),
-            Entry(voiceID: "es-ES-Neural2-B", displayName: "Neural2-B (M)", isFemale: false, providerID: "google_cloud"),
+            // Chirp 3 HD confirmed for es-ES (Zephyr F, Zubenelgenubi M)
+            Entry(voiceID: "es-ES-Chirp3-HD-Zephyr",          displayName: "Chirp3-HD Zephyr (F)",       isFemale: true,  providerID: "google_cloud"),
+            Entry(voiceID: "es-ES-Chirp3-HD-Zubenelgenubi",   displayName: "Chirp3-HD Zubenelgenubi (M)",isFemale: false, providerID: "google_cloud"),
+            // Neural2 confirmed for es-ES (Neural2-A F, Neural2-F M — not A/B)
+            Entry(voiceID: "es-ES-Neural2-A",                 displayName: "Neural2-A (F)",              isFemale: true,  providerID: "google_cloud"),
+            Entry(voiceID: "es-ES-Neural2-F",                 displayName: "Neural2-F (M)",              isFemale: false, providerID: "google_cloud"),
         ],
         .french: [
-            // Chirp 3 HD NOT confirmed for fr-FR; using Neural2
-            Entry(voiceID: "fr-FR-Neural2-A", displayName: "Neural2-A (F)", isFemale: true,  providerID: "google_cloud"),
-            Entry(voiceID: "fr-FR-Neural2-B", displayName: "Neural2-B (M)", isFemale: false, providerID: "google_cloud"),
+            // Chirp 3 HD confirmed for fr-FR
+            Entry(voiceID: "fr-FR-Chirp3-HD-Aoede",  displayName: "Chirp3-HD Aoede (F)",  isFemale: true,  providerID: "google_cloud"),
+            Entry(voiceID: "fr-FR-Chirp3-HD-Charon", displayName: "Chirp3-HD Charon (M)", isFemale: false, providerID: "google_cloud"),
+            // Neural2 confirmed for fr-FR (only F and G exist — not A/B)
+            Entry(voiceID: "fr-FR-Neural2-F",         displayName: "Neural2-F (F)",         isFemale: true,  providerID: "google_cloud"),
+            Entry(voiceID: "fr-FR-Neural2-G",         displayName: "Neural2-G (M)",         isFemale: false, providerID: "google_cloud"),
         ],
         .chinese: [
-            // Chirp 3 HD NOT confirmed for cmn-CN; Wavenet available
-            Entry(voiceID: "cmn-CN-Wavenet-A", displayName: "Wavenet-A (F)", isFemale: true,  providerID: "google_cloud"),
-            Entry(voiceID: "cmn-CN-Wavenet-B", displayName: "Wavenet-B (M)", isFemale: false, providerID: "google_cloud"),
+            // Chirp 3 HD confirmed for cmn-CN
+            Entry(voiceID: "cmn-CN-Chirp3-HD-Aoede",  displayName: "Chirp3-HD Aoede (F)",  isFemale: true,  providerID: "google_cloud"),
+            Entry(voiceID: "cmn-CN-Chirp3-HD-Charon", displayName: "Chirp3-HD Charon (M)", isFemale: false, providerID: "google_cloud"),
+            // Wavenet fallback (no Neural2 for cmn-CN)
+            Entry(voiceID: "cmn-CN-Wavenet-A",         displayName: "Wavenet-A (F)",         isFemale: true,  providerID: "google_cloud"),
+            Entry(voiceID: "cmn-CN-Wavenet-B",         displayName: "Wavenet-B (M)",         isFemale: false, providerID: "google_cloud"),
         ],
         .arabic: [
-            // Chirp 3 HD NOT confirmed for ar-XA; Wavenet available
-            Entry(voiceID: "ar-XA-Wavenet-A", displayName: "Wavenet-A (F)", isFemale: true,  providerID: "google_cloud"),
-            Entry(voiceID: "ar-XA-Wavenet-B", displayName: "Wavenet-B (M)", isFemale: false, providerID: "google_cloud"),
+            // Chirp 3 HD confirmed for ar-XA
+            Entry(voiceID: "ar-XA-Chirp3-HD-Aoede",  displayName: "Chirp3-HD Aoede (F)",  isFemale: true,  providerID: "google_cloud"),
+            Entry(voiceID: "ar-XA-Chirp3-HD-Charon", displayName: "Chirp3-HD Charon (M)", isFemale: false, providerID: "google_cloud"),
+            // Wavenet fallback (no Neural2 for ar-XA)
+            Entry(voiceID: "ar-XA-Wavenet-A",         displayName: "Wavenet-A (F)",         isFemale: true,  providerID: "google_cloud"),
+            Entry(voiceID: "ar-XA-Wavenet-B",         displayName: "Wavenet-B (M)",         isFemale: false, providerID: "google_cloud"),
         ],
     ]
 
-    // MARK: Azure Neural TTS
-    // All voices verified from Microsoft docs (see DECISIONS.md for URL)
+    // MARK: Azure Neural TTS — all names verified from Microsoft docs
 
     public static let azureVoices: [SubtitleLanguage: [Entry]] = [
         .russian: [

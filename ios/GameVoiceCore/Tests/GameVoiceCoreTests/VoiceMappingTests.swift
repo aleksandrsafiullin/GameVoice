@@ -103,9 +103,10 @@ final class VoiceMappingTests: XCTestCase {
 
     func testGTAVIPresetGoogle() {
         let mapping = VoiceMapping.gtaVIPreset(providerID: .googleCloud)
-        XCTAssertEqual(mapping.assignment(for: "Лусия").voiceID, "ru-RU-Neural2-A")
-        XCTAssertEqual(mapping.assignment(for: "Джейсон").voiceID, "ru-RU-Neural2-D")
-        XCTAssertEqual(mapping.narrator.voiceID, "ru-RU-Neural2-C")
+        // ru-RU has NO Neural2 voices; Chirp 3 HD is the correct choice.
+        XCTAssertEqual(mapping.assignment(for: "Лусия").voiceID, "ru-RU-Chirp3-HD-Aoede")
+        XCTAssertEqual(mapping.assignment(for: "Джейсон").voiceID, "ru-RU-Chirp3-HD-Charon")
+        XCTAssertEqual(mapping.narrator.voiceID, "ru-RU-Chirp3-HD-Kore")
     }
 
     func testGTAVIPresetAzure() {

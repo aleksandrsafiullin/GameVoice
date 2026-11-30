@@ -3,37 +3,72 @@ import StoreKit
 import StoreKitTest
 @testable import GameVoiceApp
 
-// MARK: - StoreKit tip jar tests
-// Uses SKTestSession to simulate purchases in the iOS Simulator.
-// SKTestSession requires:
-//   - The .storekit configuration file in the test bundle
-//   - iOS 14+ Simulator (we target iOS 17+, so this is satisfied)
-//   - Xcode 12+ on the CI runner (satisfied by macos-latest with Xcode 26)
+// MARK: - Pure-logic tests (no SKTestSession, always run)
+
+final class TipProductIDTests: XCTestCase {
+
+    func testTipProductIDTiers() {
+        XCTAssertEqual(TipProductID.small.tier, 1)
+        XCTAssertEqual(TipProductID.medium.tier, 2)
+        XCTAssertEqual(TipProductID.large.tier, 3)
+        XCTAssertEqual(TipProductID.huge.tier, 4)
+    }
+
+    func testTipProductIDBadgeEmojis() {
+        XCTAssertEqual(TipProductID.small.badgeEmoji, "☕")
+        XCTAssertEqual(TipProductID.medium.badgeEmoji, "🍕")
+        XCTAssertEqual(TipProductID.large.badgeEmoji, "🎁")
+        XCTAssertEqual(TipProductID.huge.badgeEmoji, "🏆")
+    }
+
+    func testTipProductIDRawValues() {
+        XCTAssertEqual(TipProductID.small.rawValue, "com.gamevoice.tip.small")
+        XCTAssertEqual(TipProductID.huge.rawValue, "com.gamevoice.tip.huge")
+    }
+}
+
+// MARK: - SKTestSession tests (require Configuration.storekit)
+// Load via #filePath so the file is found regardless of test bundle packaging.
+// SKTestSession(contentsOf:) is used instead of configurationFileNamed: to avoid
+// the bundle lookup that fails when the .storekit file is not in Copy Bundle Resources.
 
 @MainActor
 final class TipStoreTests: XCTestCase {
 
     private var session: SKTestSession?
 
+    // Resolve Configuration.storekit relative to this source file at compile time.
+    // In CI: /Users/runner/work/GameVoice/GameVoice/ios/GameVoiceApp/Tests/TipStoreTests.swift
+    //   → parent = .../Tests/
+    //   → parent parent = .../GameVoiceApp/
+    //   → + Resources/Configuration.storekit
+    private static var storeKitURL: URL {
+        URL(fileURLWithPath: #filePath)        // .../Tests/TipStoreTests.swift
+            .deletingLastPathComponent()        // .../Tests/
+            .deletingLastPathComponent()        // .../GameVoiceApp/
+            .appendingPathComponent("Resources/Configuration.storekit")
+    }
+
     override func setUpWithError() throws {
         try super.setUpWithError()
-        // Locate the StoreKit configuration in the test bundle
-        let bundle = Bundle(for: TipStoreTests.self)
-        guard bundle.url(forResource: "Configuration", withExtension: "storekit") != nil else {
+        let url = Self.storeKitURL
+        guard FileManager.default.fileExists(atPath: url.path) else {
             throw XCTSkip(
-                "Configuration.storekit not found in test bundle. " +
-                "Ensure it is listed in project.yml GameVoiceAppTests resources. " +
-                "SKTestSession cannot run without the configuration file."
+                "Configuration.storekit not found at \(url.path). " +
+                "This should not happen in CI — check that the file is committed."
             )
         }
         do {
-            session = try SKTestSession(configurationFileNamed: "Configuration")
+            session = try SKTestSession(contentsOf: url)
             session?.resetToDefaultState()
             session?.disableDialogs = true
             session?.clearTransactions()
         } catch {
-            throw XCTSkip("SKTestSession init failed: \(error.localizedDescription). " +
-                          "StoreKit testing may require a connected App Store environment.")
+            throw XCTSkip(
+                "SKTestSession(contentsOf:) failed: \(error). " +
+                "StoreKit testing requires iOS 14+ Simulator (we target iOS 17+). " +
+                "Actual error from runner: \(error.localizedDescription)"
+            )
         }
     }
 
@@ -49,8 +84,8 @@ final class TipStoreTests: XCTestCase {
         let store = TipStore()
         await store.loadProducts()
         XCTAssertFalse(store.products.isEmpty,
-                       "Products should load from Configuration.storekit; got error: \(store.errorMessage ?? "none")")
-        let ids = store.products.map { $0.id }
+                       "Products should load from Configuration.storekit; error: \(store.errorMessage ?? "none")")
+        let ids = Set(store.products.map { $0.id })
         XCTAssertTrue(ids.contains("com.gamevoice.tip.small"))
         XCTAssertTrue(ids.contains("com.gamevoice.tip.medium"))
         XCTAssertTrue(ids.contains("com.gamevoice.tip.large"))
@@ -63,16 +98,13 @@ final class TipStoreTests: XCTestCase {
         let store = TipStore()
         await store.loadProducts()
         guard let product = store.products.first(where: { $0.id == "com.gamevoice.tip.small" }) else {
-            XCTFail("com.gamevoice.tip.small not found in products")
+            XCTFail("com.gamevoice.tip.small not found in loaded products: \(store.products.map(\.id))")
             return
         }
-
-        XCTAssertEqual(store.badgeTier, 0, "Badge starts at 0")
+        XCTAssertEqual(store.badgeTier, 0)
         await store.purchase(product)
-
-        // Give StoreKit a moment to process
         try await Task.sleep(nanoseconds: 500_000_000)
-        XCTAssertEqual(store.badgeTier, 1, "Small tip should grant tier 1 badge")
+        XCTAssertEqual(store.badgeTier, 1, "Small tip must grant tier-1 badge")
         XCTAssertEqual(store.badgeEmoji, "☕")
     }
 
@@ -80,12 +112,12 @@ final class TipStoreTests: XCTestCase {
         let store = TipStore()
         await store.loadProducts()
         guard let product = store.products.first(where: { $0.id == "com.gamevoice.tip.huge" }) else {
-            XCTFail("com.gamevoice.tip.huge not found in products")
+            XCTFail("com.gamevoice.tip.huge not found")
             return
         }
         await store.purchase(product)
         try await Task.sleep(nanoseconds: 500_000_000)
-        XCTAssertEqual(store.badgeTier, 4, "Huge tip should grant tier 4 badge")
+        XCTAssertEqual(store.badgeTier, 4)
         XCTAssertEqual(store.badgeEmoji, "🏆")
     }
 
@@ -93,31 +125,12 @@ final class TipStoreTests: XCTestCase {
         let store = TipStore()
         await store.loadProducts()
         guard let product = store.products.first(where: { $0.id == "com.gamevoice.tip.medium" }) else {
-            XCTFail("medium not found")
-            return
+            XCTFail("medium not found"); return
         }
         await store.purchase(product)
         try await Task.sleep(nanoseconds: 500_000_000)
         XCTAssertGreaterThanOrEqual(store.badgeTier, 2)
-
-        // Create a new TipStore — badge tier should be restored from UserDefaults
         let store2 = TipStore()
-        XCTAssertGreaterThanOrEqual(store2.badgeTier, 2, "Badge should persist across TipStore instances")
-    }
-
-    // MARK: - TipProductID
-
-    func testTipProductIDTiers() {
-        XCTAssertEqual(TipProductID.small.tier, 1)
-        XCTAssertEqual(TipProductID.medium.tier, 2)
-        XCTAssertEqual(TipProductID.large.tier, 3)
-        XCTAssertEqual(TipProductID.huge.tier, 4)
-    }
-
-    func testTipProductIDBadgeEmojis() {
-        XCTAssertEqual(TipProductID.small.badgeEmoji, "☕")
-        XCTAssertEqual(TipProductID.medium.badgeEmoji, "🍕")
-        XCTAssertEqual(TipProductID.large.badgeEmoji, "🎁")
-        XCTAssertEqual(TipProductID.huge.badgeEmoji, "🏆")
+        XCTAssertGreaterThanOrEqual(store2.badgeTier, 2, "Badge must persist across TipStore instances")
     }
 }

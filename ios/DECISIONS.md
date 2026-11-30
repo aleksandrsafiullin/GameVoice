@@ -140,21 +140,31 @@ Info.plist files per language.
 
 ---
 
-### D16: Google/Azure voice letter assignments — verification status
+### D16: Google voice names — corrections and verification
 
-| Language | Google voice IDs in codebase | Verification status |
-|----------|------------------------------|---------------------|
-| Russian  | Neural2-A/C/D                | ✓ Verified (CI tests) |
-| English  | Chirp3-HD-Aoede, Chirp3-HD-Charon, Neural2-A/D | Chirp3-HD requires project allowlist; Neural2 from docs |
-| Spanish  | Neural2-A/B                  | From docs pattern — verify in GCP console |
-| French   | Neural2-A/B                  | From docs pattern — verify in GCP console |
-| Chinese  | cmn-CN-Wavenet-A/B           | From docs; Chirp3-HD not confirmed for cmn-CN |
-| Arabic   | ar-XA-Wavenet-A/B            | From docs; Neural2 not confirmed for ar-XA |
+All Google TTS voice names verified from official documentation:
+- Voice list: https://cloud.google.com/text-to-speech/docs/list-voices-and-types
+- Chirp 3 HD: https://cloud.google.com/text-to-speech/docs/chirp3-hd
 
-Sources:
-- Google: https://cloud.google.com/text-to-speech/docs/voices
-- Azure: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support#text-to-speech
-- Google Chirp 3 HD: https://cloud.google.com/text-to-speech/docs/chirp3-hd
+**Key correction from earlier draft:** The codebase initially used `ru-RU-Neural2-A/C/D` and
+labelled them "CI-verified". Both claims were wrong:
+1. `ru-RU` has **NO Neural2 voices** in Google's catalogue (only Standard, Wavenet, Chirp 3 HD).
+2. CI never calls Google's API; "CI-verified" was not a real verification.
+All `ru-RU-Neural2-*` voice IDs have been removed and replaced.
+
+**Chirp 3 HD availability (confirmed from docs):** All 6 target languages are listed on the
+Chirp 3 HD page. Chirp 3 HD is now the primary choice for all.
+
+| Language | Google primary (Chirp 3 HD) | Fallback | Note |
+|----------|------------------------------|----------|------|
+| ru-RU | Chirp3-HD-Aoede (F), Chirp3-HD-Charon (M) | Wavenet-A/B | No Neural2 exists for ru-RU |
+| en-US | Chirp3-HD-Aoede (F), Chirp3-HD-Charon (M) | — | |
+| es-ES | Chirp3-HD-Zephyr (F), Chirp3-HD-Zubenelgenubi (M) | Neural2-A(F)/F(M) | Male = F not B |
+| fr-FR | Chirp3-HD-Aoede (F), Chirp3-HD-Charon (M) | Neural2-F(F)/G(M) | Letters F/G not A/B |
+| cmn-CN | Chirp3-HD-Aoede (F), Chirp3-HD-Charon (M) | Wavenet-A/B | No Neural2 for cmn-CN |
+| ar-XA | Chirp3-HD-Aoede (F), Chirp3-HD-Charon (M) | Wavenet-A/B | No Neural2 for ar-XA |
+
+Azure sources: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support#text-to-speech
 
 ---
 

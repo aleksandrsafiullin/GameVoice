@@ -30,14 +30,15 @@ public enum GTAVIPreset {
     ]
     public static let appleNarrator = VoiceAssignment(providerID: "apple", voiceID: "female_ru", displayName: "Нарратор (Apple, женский)")
 
-    // Google Cloud TTS — real Russian Neural2 voices
-    // Source: https://cloud.google.com/text-to-speech/docs/voices
-    // Neural2-A: Female, Neural2-C: Female, Neural2-B: Male, Neural2-D: Male
+    // Google Cloud TTS — Chirp 3 HD voices for Russian
+    // ru-RU has NO Neural2 voices. Chirp 3 HD and Wavenet are the only options.
+    // Source: https://cloud.google.com/text-to-speech/docs/list-voices-and-types
+    // Source: https://cloud.google.com/text-to-speech/docs/chirp3-hd
     public static let googleAssignments: [(names: [String], assignment: VoiceAssignment)] = [
-        (luciaNames,  VoiceAssignment(providerID: "google_cloud", voiceID: "ru-RU-Neural2-A", displayName: "Лусия (Google Neural2-A, женский)")),
-        (jasonNames,  VoiceAssignment(providerID: "google_cloud", voiceID: "ru-RU-Neural2-D", displayName: "Джейсон (Google Neural2-D, мужской)")),
+        (luciaNames,  VoiceAssignment(providerID: "google_cloud", voiceID: "ru-RU-Chirp3-HD-Aoede",  displayName: "Лусия (Google Chirp3-HD Aoede, женский)")),
+        (jasonNames,  VoiceAssignment(providerID: "google_cloud", voiceID: "ru-RU-Chirp3-HD-Charon", displayName: "Джейсон (Google Chirp3-HD Charon, мужской)")),
     ]
-    public static let googleNarrator = VoiceAssignment(providerID: "google_cloud", voiceID: "ru-RU-Neural2-C", displayName: "Нарратор (Google Neural2-C, женский)")
+    public static let googleNarrator = VoiceAssignment(providerID: "google_cloud", voiceID: "ru-RU-Chirp3-HD-Kore", displayName: "Нарратор (Google Chirp3-HD Kore, женский)")
 
     // Azure Neural TTS — real ru-RU Neural voices
     // Source: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support

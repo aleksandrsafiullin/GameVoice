@@ -6,6 +6,13 @@ options:
   xcodeVersion: "15.4"
   createIntermediateGroups: true
   generateEmptyDirectories: true
+  developmentLanguage: en
+  localizations:
+    - ar
+    - es
+    - fr
+    - zh-Hans
+    - ru
 
 packages:
   GameVoiceCore:

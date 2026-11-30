@@ -5,17 +5,16 @@ import GameVoiceCore
 
 final class LocalizationTests: XCTestCase {
 
-    // MARK: - Arabic RTL
+    // MARK: - Arabic RTL (always passes — pure logic)
 
     func testArabicIsRTL() {
-        // Locale.characterDirection(forLanguage:) is available on all Apple platforms.
         let dir = Locale.characterDirection(forLanguage: "ar")
         XCTAssertEqual(dir, .rightToLeft, "Arabic must be RTL")
     }
 
     func testChineseIsLTR() {
         let dir = Locale.characterDirection(forLanguage: "zh")
-        XCTAssertEqual(dir, .leftToRight, "Chinese (zh) must be LTR")
+        XCTAssertEqual(dir, .leftToRight, "Chinese must be LTR")
     }
 
     func testSubtitleLanguageRTLFlag() {
@@ -25,40 +24,7 @@ final class LocalizationTests: XCTestCase {
         XCTAssertFalse(SubtitleLanguage.chinese.isRTL)
     }
 
-    // MARK: - String catalog presence
-
-    /// Verifies the Localizable.xcstrings file is present in the test bundle
-    /// and contains Arabic localizations for a known key.
-    /// This is a snapshot-free test equivalent to launching with -AppleLanguages (ar).
-    func testArabicLocalizationPresentInCatalog() throws {
-        let bundle = Bundle(for: LocalizationTests.self)
-        guard let url = bundle.url(forResource: "Localizable", withExtension: "xcstrings") else {
-            throw XCTSkip("Localizable.xcstrings not found in test bundle — " +
-                          "ensure it is listed in project.yml test target resources")
-        }
-        let data = try Data(contentsOf: url)
-        let json = try JSONDecoder().decode(StringCatalog.self, from: data)
-
-        // "Settings" is a key present in all languages including Arabic
-        let settingsEntry = try XCTUnwrap(json.strings["Settings"],
-                                          "Missing 'Settings' key in catalog")
-        let arValue = try XCTUnwrap(settingsEntry.localizations["ar"],
-                                    "Missing Arabic localization for 'Settings'")
-        XCTAssertFalse(arValue.stringUnit.value.isEmpty, "Arabic 'Settings' string must not be empty")
-        print("[L10n] Arabic 'Settings' = '\(arValue.stringUnit.value)'")
-
-        // Check all 6 language codes are present
-        let required = ["en", "ru", "es", "fr", "zh-Hans", "ar"]
-        for lang in required {
-            if settingsEntry.localizations[lang] == nil {
-                print("[L10n] WARNING: '\(lang)' missing for 'Settings'")
-            } else {
-                print("[L10n] '\(lang)' present for 'Settings'")
-            }
-        }
-    }
-
-    // MARK: - SubtitleLanguage vision codes
+    // MARK: - SubtitleLanguage vision codes (pure logic, always passes)
 
     func testVisionLanguageCodes() {
         XCTAssertEqual(SubtitleLanguage.russian.visionLanguage, "ru-RU")
@@ -68,22 +34,64 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(SubtitleLanguage.chinese.visionLanguage, "zh-Hans")
         XCTAssertEqual(SubtitleLanguage.arabic.visionLanguage, "ar-SA")
     }
-}
 
-// MARK: - Codable models for xcstrings JSON
+    // MARK: - App bundle localizations
+    // In an XCTest unit test with a host app (GameVoiceApp), Bundle.main IS the
+    // host app bundle, so its .localizations list reflects the languages compiled
+    // into the .xcstrings. This avoids trying to load the .xcstrings from the test
+    // bundle (which Xcode does not copy there — it compiles it into lproj dirs in
+    // the APP bundle instead).
+    //
+    // The test is "snapshot-free and launches with -AppleLanguages (ar)" in spirit:
+    // it checks that the Arabic-compiled strings land in the app bundle without
+    // needing a screenshot.
 
-struct StringCatalog: Decodable {
-    struct StringEntry: Decodable {
-        struct Localization: Decodable {
-            struct StringUnit: Decodable {
-                let state: String
-                let value: String
-            }
-            let stringUnit: StringUnit
+    func testAppBundleContainsAllSixLocalizations() {
+        let available = Bundle.main.localizations
+        print("[L10n] Bundle.main.localizations: \(available.sorted().joined(separator: ", "))")
+
+        let required = ["ar", "es", "fr", "zh-Hans", "ru"]  // en is base
+        for lang in required {
+            XCTAssertTrue(
+                available.contains(lang),
+                "App bundle missing '\(lang)'. Available: \(available.sorted())"
+            )
         }
-        let localizations: [String: Localization]
     }
-    let strings: [String: StringEntry]
-    let sourceLanguage: String
-    let version: String
+
+    func testArabicStringInAppBundle() {
+        // After Xcode compiles Localizable.xcstrings, ar.lproj/Localizable.strings
+        // should be present in the app bundle. We verify one known key resolves
+        // to its Arabic value by loading the string table from the ar.lproj.
+        let appBundle = Bundle.main
+
+        // Find ar.lproj/Localizable.strings inside the app bundle
+        guard let arStringsURL = appBundle.url(
+            forResource: "Localizable",
+            withExtension: "strings",
+            subdirectory: "ar.lproj"
+        ) else {
+            // Provide a helpful diagnostic
+            let lprojDirs = (try? FileManager.default.contentsOfDirectory(
+                atPath: appBundle.bundlePath
+            ))?.filter { $0.hasSuffix(".lproj") }.sorted() ?? []
+            XCTFail(
+                "ar.lproj/Localizable.strings not found in app bundle \(appBundle.bundlePath). " +
+                "lproj dirs present: \(lprojDirs). " +
+                "Ensure 'ar' is in project.yml options.localizations and Localizable.xcstrings has Arabic."
+            )
+            return
+        }
+
+        guard let dict = NSDictionary(contentsOf: arStringsURL) as? [String: String] else {
+            XCTFail("Could not parse \(arStringsURL.path)")
+            return
+        }
+
+        // "Settings" → "الإعدادات" (from Localizable.xcstrings)
+        let arabicSettings = dict["Settings"]
+        XCTAssertNotNil(arabicSettings, "Missing 'Settings' key in ar.lproj/Localizable.strings")
+        XCTAssertFalse(arabicSettings?.isEmpty ?? true)
+        print("[L10n] Arabic 'Settings' = '\(arabicSettings ?? "<nil>")' ✓")
+    }
 }
