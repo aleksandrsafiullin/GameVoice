@@ -8,6 +8,7 @@ import GoogleMobileAds
 // MARK: - App Open ad controller
 // Loads/presents AdMob App Open ads behind AppOpenAdPolicy. Never blocks the UI:
 // if the ad is not ready within `loadTimeout`, the attempt is skipped silently.
+// Uses GAD* types to match the GoogleMobileAds version already linked for banners.
 
 @MainActor
 final class AppOpenAdController: NSObject, ObservableObject {
@@ -24,7 +25,7 @@ final class AppOpenAdController: NSObject, ObservableObject {
     private var isLoading = false
 
 #if canImport(GoogleMobileAds)
-    private var loadedAd: AppOpenAd?
+    private var loadedAd: GADAppOpenAd?
     private var loadTime: Date?
 #endif
 
@@ -118,7 +119,7 @@ final class AppOpenAdController: NSObject, ObservableObject {
         guard let root = Self.keyRootViewController() else { return }
         isShowing = true
         ad.fullScreenContentDelegate = self
-        ad.present(from: root)
+        ad.present(fromRootViewController: root)
         AppOpenAdStore.markShown()
     }
 
@@ -132,24 +133,26 @@ final class AppOpenAdController: NSObject, ObservableObject {
         guard !isLoading, !isAdAvailable() else { return }
         isLoading = true
         let unitID = Self.resolvedUnitID()
-        let request = Request()
+        let request = GADRequest()
         if !ATTManager.shared.status.allowsPersonalizedAds {
-            let extras = Extras()
+            let extras = GADExtras()
             extras.additionalParameters = ["npa": "1"]
             request.register(extras)
         }
-        Task { @MainActor in
-            do {
-                let ad = try await AppOpenAd.load(with: unitID, request: request)
+        GADAppOpenAd.load(withAdUnitID: unitID, request: request) { [weak self] ad, error in
+            Task { @MainActor in
+                guard let self else { return }
+                self.isLoading = false
+                if let error {
+                    print("[AdMob] App Open load failed (non-fatal): \(error.localizedDescription)")
+                    self.loadedAd = nil
+                    self.loadTime = nil
+                    return
+                }
                 self.loadedAd = ad
                 self.loadTime = Date()
-                ad.fullScreenContentDelegate = self
-            } catch {
-                print("[AdMob] App Open load failed (non-fatal): \(error.localizedDescription)")
-                self.loadedAd = nil
-                self.loadTime = nil
+                ad?.fullScreenContentDelegate = self
             }
-            self.isLoading = false
         }
     }
 
@@ -174,8 +177,8 @@ final class AppOpenAdController: NSObject, ObservableObject {
 }
 
 #if canImport(GoogleMobileAds)
-extension AppOpenAdController: FullScreenContentDelegate {
-    func adDidDismissFullScreenContent(_ ad: FullScreenPresentingAd) {
+extension AppOpenAdController: GADFullScreenContentDelegate {
+    func adDidDismissFullScreenContent(_ ad: any GADFullScreenPresentingAd) {
         loadedAd = nil
         loadTime = nil
         isShowing = false
@@ -183,7 +186,7 @@ extension AppOpenAdController: FullScreenContentDelegate {
     }
 
     func ad(
-        _ ad: FullScreenPresentingAd,
+        _ ad: any GADFullScreenPresentingAd,
         didFailToPresentFullScreenContentWithError error: Error
     ) {
         print("[AdMob] App Open present failed (non-fatal): \(error.localizedDescription)")
