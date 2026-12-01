@@ -5,6 +5,7 @@ import GameVoiceCore
 struct GameVoiceApp: App {
     @StateObject private var vm = AppViewModel()
     @StateObject private var languageStore = AppLanguageStore()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -19,6 +20,29 @@ struct GameVoiceApp: App {
                 .onChange(of: languageStore.selection) { _, _ in
                     vm.relocalizeUserFacingStrings()
                 }
+                .onAppear {
+                    AppOpenAdController.shared.handleColdLaunch(
+                        isAdFree: vm.adFree.isAdFree,
+                        isSessionRunning: vm.isRunning,
+                        screenshotMode: isScreenshotMode
+                    )
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    guard phase == .active else { return }
+                    AppOpenAdController.shared.handleForeground(
+                        isAdFree: vm.adFree.isAdFree,
+                        isSessionRunning: vm.isRunning,
+                        screenshotMode: isScreenshotMode
+                    )
+                }
         }
+    }
+
+    private var isScreenshotMode: Bool {
+#if DEBUG
+        vm.screenshotModeEnabled
+#else
+        false
+#endif
     }
 }

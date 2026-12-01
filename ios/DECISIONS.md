@@ -122,6 +122,12 @@ No throw, no crash. `NoOpAdProvider` is used in tests and when the SDK isn't lin
 xcconfig (`Config/Ads.xcconfig`) carries Google's official test IDs (safe to commit).
 Real IDs must be added in App Store Connect and swapped in `Ads.xcconfig` before release.
 
+**App Open (D13b):** Gating is a pure `AppOpenAdPolicy` (launch ≥ 3, not ad-free, not
+`isRunning`, not ScreenshotMode, ≥ 4 min since last show). `AppOpenAdController` awaits
+ATT, preloads, and skips silently if the ad is not ready within ~3s — never a blocking
+splash. DEBUG always uses Google's App Open test unit
+`ca-app-pub-3940256099942544/5575463023`; Release reads `GAD_APP_OPEN_AD_UNIT_ID`.
+
 ---
 
 ### D14: StoreKit 2 — consumables, badge in UserDefaults

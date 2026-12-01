@@ -10,3 +10,8 @@ GAD_APPLICATION_ID = ca-app-pub-3940256099942544~1458002511
 // Banner ad unit ID — used at runtime in AdProvider
 // Real ID format: ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
 GAD_BANNER_AD_UNIT_ID = ca-app-pub-3940256099942544/2934735716
+
+// App Open ad unit ID — cold launch / foreground (see AppOpenAdController)
+// Google official App Open *test* unit (safe to commit). Replace before release.
+// Real ID format: ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
+GAD_APP_OPEN_AD_UNIT_ID = ca-app-pub-3940256099942544/5575463023

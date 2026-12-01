@@ -51,6 +51,11 @@
     <!-- AdMob App ID — set via Ads.xcconfig as $(GAD_APPLICATION_ID) -->
     <key>GADApplicationIdentifier</key>
     <string>$(GAD_APPLICATION_ID)</string>
+    <!-- Ad unit IDs from Ads.xcconfig (read at runtime via Bundle.infoDictionary) -->
+    <key>GAD_BANNER_AD_UNIT_ID</key>
+    <string>$(GAD_BANNER_AD_UNIT_ID)</string>
+    <key>GAD_APP_OPEN_AD_UNIT_ID</key>
+    <string>$(GAD_APP_OPEN_AD_UNIT_ID)</string>
     <!-- SKAdNetwork IDs for Google AdMob
          Source: https://developers.google.com/admob/ios/3p-skadnetworks -->
     <key>SKAdNetworkItems</key>

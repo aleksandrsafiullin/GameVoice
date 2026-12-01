@@ -147,16 +147,33 @@ API-ключи хранятся **только в Keychain**, никогда в 
 
 ## Настройка рекламы (AdMob)
 
-Приложение показывает баннер AdMob во время захвата субтитров. По умолчанию используются тестовые идентификаторы Google (безопасно коммитить).
+Приложение показывает:
+- **Banner** на главном экране (скрывается после любого tip / ad-free).
+- **App Open** при холодном запуске и возврате в foreground — начиная с **3-го** запуска, не чаще раза в **4 минуты**.
+
+### Политика App Open
+
+| Условие | Показ |
+|--------|--------|
+| Запуск 1–2 | Нет |
+| Запуск ≥ 3 (cold + foreground) | Да, если остальные гейты ок |
+| Ad-free (любой tip) | Нет |
+| Идёт сессия захвата/озвучки (`isRunning`) | Нет |
+| DEBUG `-ScreenshotMode YES` | Нет |
+| Прошло < 4 мин с прошлого показа | Нет |
+| Реклама не готова за ~3 с | Пропуск без splash / без блокировки UI |
+
+Запрос App Open идёт **после** ATT (существующий consent-путь). DEBUG всегда использует Google test App Open unit; Release читает `GAD_APP_OPEN_AD_UNIT_ID` из xcconfig.
 
 ### Замена на реальные идентификаторы
 
 1. Создайте приложение в [AdMob Console](https://admob.google.com/).
-2. Скопируйте **App ID** и **Banner Ad Unit ID**.
+2. Скопируйте **App ID**, **Banner Ad Unit ID** и **App Open Ad Unit ID**.
 3. Откройте `ios/GameVoiceApp/Config/Ads.xcconfig` и замените значения:
    ```
    GAD_APPLICATION_ID = ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX
    GAD_BANNER_AD_UNIT_ID = ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
+   GAD_APP_OPEN_AD_UNIT_ID = ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX
    ```
 4. **Не коммитьте** реальные идентификаторы в публичный репозиторий.
 
