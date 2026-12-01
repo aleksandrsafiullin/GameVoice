@@ -5,6 +5,9 @@ GameVoiceApp/GameVoiceApp.xcodeproj/
 DerivedData/
 *.xcresult
 
+# App Store screenshot captures (local / CI artifact)
+build-screenshots/
+
 # Swift Package Manager
 GameVoiceCore/.build/
 GameVoiceApp/.build/

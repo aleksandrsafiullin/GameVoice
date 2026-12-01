@@ -31,6 +31,7 @@ struct CharacterVoicesView: View {
         }
         .navigationTitle(String(localized: "Character Voices"))
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("character-voices-screen")
         .onAppear { vm.rebuildVoiceProviders() }
     }
 

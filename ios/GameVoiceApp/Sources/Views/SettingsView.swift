@@ -116,6 +116,7 @@ struct SettingsView: View {
                     Text("Azure Neural TTS").tag(TTSProviderID.azureNeural)
                 }
                 .labelsHidden()
+                .accessibilityIdentifier("tts-provider-picker")
             }
 
             if vm.settings.selectedProviderID == .googleCloud {
@@ -144,6 +145,7 @@ struct SettingsView: View {
         } header: {
             Text(String(localized: "TTS Provider"))
         }
+        .accessibilityIdentifier("provider-settings-section")
     }
 
     private var googleKeyField: some View {
@@ -253,6 +255,7 @@ struct SettingsView: View {
         } header: {
             Text(String(localized: "Language"))
         }
+        .accessibilityIdentifier("language-settings-section")
     }
 
     // MARK: - Character voices navigation
@@ -278,6 +281,7 @@ struct SettingsView: View {
                     }
                 }
             }
+            .accessibilityIdentifier("character-voices-link")
         }
     }
 
@@ -464,12 +468,26 @@ struct SettingsView: View {
     // MARK: - Helpers
 
     private func loadKeys() {
+#if DEBUG
+        if vm.screenshotModeEnabled {
+            // Masked fake key for App Store provider screenshot only — never written to Keychain.
+            googleKeyInput = ScreenshotMode.fakeGoogleKeyDisplay
+            azureKeyInput = ""
+            return
+        }
+#endif
         googleKeyInput = (try? vm.keychain.get(.googleAPIKey)) ?? ""
         azureKeyInput = (try? vm.keychain.get(.azureAPIKey)) ?? ""
     }
 
     private func saveGoogleKey() {
         guard !googleKeyInput.isEmpty else { return }
+#if DEBUG
+        // Never persist the screenshot fake key.
+        if vm.screenshotModeEnabled || googleKeyInput == ScreenshotMode.fakeGoogleKeyDisplay {
+            return
+        }
+#endif
         vm.saveAPIKey(googleKeyInput, for: .googleAPIKey)
     }
 

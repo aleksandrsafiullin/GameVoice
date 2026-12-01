@@ -153,8 +153,15 @@ final class AppLanguageStore: ObservableObject {
         preferredLanguages: [String] = Locale.preferredLanguages
     ) {
         self.defaults = defaults
-        let raw = defaults.string(forKey: AppUILanguageResolver.defaultsKey) ?? AppUILanguage.system.rawValue
-        selection = AppUILanguage(rawValue: raw) ?? .system
+        var initial = defaults.string(forKey: AppUILanguageResolver.defaultsKey) ?? AppUILanguage.system.rawValue
+#if DEBUG
+        if let forced = ScreenshotMode.forcedUILanguageCode,
+           AppUILanguage(rawValue: forced) != nil {
+            initial = forced
+            defaults.set(forced, forKey: AppUILanguageResolver.defaultsKey)
+        }
+#endif
+        selection = AppUILanguage(rawValue: initial) ?? .system
         self.preferredLanguages = preferredLanguages
         applyOverride()
     }

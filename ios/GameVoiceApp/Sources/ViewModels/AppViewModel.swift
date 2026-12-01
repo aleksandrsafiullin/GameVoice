@@ -42,12 +42,26 @@ final class AppViewModel: ObservableObject {
     let debugInfo = DebugInfo()
     var ttsRegistry: TTSRegistry?
     var activeTTSProvider: (any TTSProvider)?
+#if DEBUG
+    /// True when launched with `-ScreenshotMode YES` (DEBUG only).
+    let screenshotModeEnabled: Bool
+    private var screenshotSimulation: ScreenshotSimulation?
+#endif
 
     private var cancellables = Set<AnyCancellable>()
     private var frameTimer: Timer?
 
     init() {
-        let loaded = SettingsStore().load()
+        var loaded = SettingsStore().load()
+#if DEBUG
+        let screenshot = ScreenshotMode.isEnabled
+        self.screenshotModeEnabled = screenshot
+        if screenshot {
+            ScreenshotMode.applyLaunchOverrides(to: &loaded)
+        }
+#else
+        // Release: screenshot harness is compiled out.
+#endif
         self.settings = loaded
         self.cache = AudioCache(maxBytes: loaded.cacheMaxMB * 1024 * 1024)
         self.stabilizer = SubtitleStabilizer(
@@ -58,10 +72,15 @@ final class AppViewModel: ObservableObject {
             requireCyrillic: loaded.subtitleLanguage == .russian
         )
         self.ocrService = OCRService()
-        // AdMob: use real provider only when NOT adFree
+        // AdMob: use real provider only when NOT adFree (and never in screenshot mode).
         let isAdFreeNow = AdFreeEntitlement.shared.readAny()
+#if DEBUG
+        let hideAdsForScreenshot = screenshotModeEnabled
+#else
+        let hideAdsForScreenshot = false
+#endif
 #if canImport(GoogleMobileAds)
-        if isAdFreeNow {
+        if isAdFreeNow || hideAdsForScreenshot {
             self.adProvider = NoOpAdProvider()
         } else {
             let bannerID = Bundle.main.infoDictionary?["GAD_BANNER_AD_UNIT_ID"] as? String
@@ -71,6 +90,19 @@ final class AppViewModel: ObservableObject {
 #else
         self.adProvider = NoOpAdProvider()
 #endif
+#if DEBUG
+        if screenshotModeEnabled {
+            self.voiceMapping = ScreenshotMode.voicePreset(providerID: loaded.selectedProviderID)
+        } else if let snapData = UserDefaults.standard.data(forKey: "VoiceMapping_v1"),
+                  let snap = try? JSONDecoder().decode(VoiceMapping.Snapshot.self, from: snapData) {
+            self.voiceMapping = VoiceMapping(snapshot: snap)
+            if self.voiceMapping.activeProviderID != loaded.selectedProviderID.rawValue {
+                _ = self.voiceMapping.activateProvider(loaded.selectedProviderID.rawValue)
+            }
+        } else {
+            self.voiceMapping = VoiceMapping.gtaVIPreset(providerID: loaded.selectedProviderID)
+        }
+#else
         // Load persisted voice mapping or start with GTA VI preset
         if let snapData = UserDefaults.standard.data(forKey: "VoiceMapping_v1"),
            let snap = try? JSONDecoder().decode(VoiceMapping.Snapshot.self, from: snapData) {
@@ -82,6 +114,7 @@ final class AppViewModel: ObservableObject {
         } else {
             self.voiceMapping = VoiceMapping.gtaVIPreset(providerID: loaded.selectedProviderID)
         }
+#endif
         // Initialize CameraService eagerly — after all stored properties are set,
         // so [weak self] is legal. Session not started yet; that happens in makeUIView.
         if !loaded.demoModeEnabled {
@@ -141,12 +174,35 @@ final class AppViewModel: ObservableObject {
         if settings.demoModeEnabled {
             setupDemoFrameSource()
         }
+#if DEBUG
+        if screenshotModeEnabled {
+            let sim = ScreenshotSimulation(vm: self)
+            screenshotSimulation = sim
+            // Brief delay so first frame of UI is laid out before HUD text appears.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                sim.start()
+            }
+        }
+#endif
         // CameraService is initialized synchronously in init() so the preview
         // layer is available as soon as the view appears.
     }
 
     private func setupDemoFrameSource() {
-        // Load bundled test PNGs from app bundle
+#if DEBUG
+        if screenshotModeEnabled,
+           let url = Bundle.main.url(forResource: ScreenshotMode.sceneImageName, withExtension: "png"),
+           let data = try? Data(contentsOf: url) {
+            let frame = DemoFrame(
+                imageName: ScreenshotMode.sceneImageName,
+                imageData: data,
+                expectedText: "Mira: We need to move — now."
+            )
+            demoFrameSource = DemoFrameSource(frames: [frame], repeatFrames: true)
+            return
+        }
+#endif
+        // Load bundled test PNGs from app bundle (when present).
         let entries: [(String, String)] = [
             ("subtitle_01", "Привет, я здесь."),
             ("subtitle_02", "Осторожно, стреляют!"),
@@ -156,6 +212,14 @@ final class AppViewModel: ObservableObject {
         ]
         demoFrameSource = DemoFrameSource.fromBundle(.main, fileNames: entries.map { ($0.0, $0.1) })
     }
+
+#if DEBUG
+    /// Background still used by `CameraPreviewView` in screenshot / demo visuals.
+    var screenshotBackgroundImage: UIImage? {
+        guard screenshotModeEnabled || settings.demoModeEnabled else { return nil }
+        return ScreenshotMode.loadSceneImage()
+    }
+#endif
 
     func applyAPIKeys() {
         guard let registry = ttsRegistry else { return }
@@ -284,6 +348,9 @@ final class AppViewModel: ObservableObject {
         frameTimer = nil
         speechQueue?.stop()
         speechQueue = nil
+#if DEBUG
+        screenshotSimulation?.stop()
+#endif
         isRunning = false
         statusMessage = String(localized: "Stopped")
     }

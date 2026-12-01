@@ -16,7 +16,17 @@ struct CameraPreviewView: UIViewRepresentable {
         view.onNeedsRotationRefresh = { [weak vm] in
             vm?.cameraService?.refreshOrientation()
         }
-        guard !vm.settings.demoModeEnabled, let camera = vm.cameraService else { return view }
+#if DEBUG
+        if vm.screenshotModeEnabled || vm.settings.demoModeEnabled {
+            view.setDemoImage(vm.screenshotBackgroundImage)
+            return view
+        }
+#else
+        if vm.settings.demoModeEnabled {
+            return view
+        }
+#endif
+        guard let camera = vm.cameraService else { return view }
         camera.requestPermissionAndStart { granted in
             if !granted {
                 DispatchQueue.main.async { vm.statusMessage = String(localized: "Camera access denied") }
@@ -29,6 +39,12 @@ struct CameraPreviewView: UIViewRepresentable {
         uiView.onNeedsRotationRefresh = { [weak vm] in
             vm?.cameraService?.refreshOrientation()
         }
+#if DEBUG
+        if vm.screenshotModeEnabled || vm.settings.demoModeEnabled {
+            uiView.setDemoImage(vm.screenshotBackgroundImage)
+            return
+        }
+#endif
         if let layer = vm.cameraPreviewLayer {
             // Always sync frame/rotation — even when the layer instance is unchanged
             // (orientation round-trips must resize the layer every layout pass).
@@ -43,6 +59,7 @@ struct CameraPreviewView: UIViewRepresentable {
 
 final class CameraPreviewUIView: UIView {
     private var currentPreviewLayer: AVCaptureVideoPreviewLayer?
+    private var demoImageView: UIImageView?
     private var orientationObserver: NSObjectProtocol?
     var onNeedsRotationRefresh: (() -> Void)?
 
@@ -59,6 +76,23 @@ final class CameraPreviewUIView: UIView {
             self?.syncPreviewLayout()
             self?.onNeedsRotationRefresh?()
         }
+    }
+
+    /// Show a still “camera” frame for demo / App Store screenshot mode.
+    func setDemoImage(_ image: UIImage?) {
+        currentPreviewLayer?.removeFromSuperlayer()
+        currentPreviewLayer = nil
+        if demoImageView == nil {
+            let iv = UIImageView()
+            iv.contentMode = .scaleAspectFill
+            iv.clipsToBounds = true
+            iv.accessibilityIdentifier = "screenshot-scene"
+            addSubview(iv)
+            demoImageView = iv
+        }
+        demoImageView?.image = image
+        demoImageView?.frame = bounds
+        demoImageView?.isHidden = image == nil
     }
 
     required init?(coder: NSCoder) {
@@ -85,6 +119,7 @@ final class CameraPreviewUIView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        demoImageView?.frame = bounds
         syncPreviewLayout()
         onNeedsRotationRefresh?()
     }
@@ -92,6 +127,7 @@ final class CameraPreviewUIView: UIView {
     /// Resize preview layer to current bounds without implicit CA animations.
     /// Safe to call on every orientation / SwiftUI update pass.
     func syncPreviewLayout() {
+        demoImageView?.frame = bounds
         guard let preview = currentPreviewLayer else { return }
         CameraPreviewLayout.apply(previewLayer: preview, to: bounds)
     }

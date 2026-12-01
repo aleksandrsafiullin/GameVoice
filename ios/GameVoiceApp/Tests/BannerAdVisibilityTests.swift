@@ -14,6 +14,11 @@ final class BannerAdVisibilityTests: XCTestCase {
         XCTAssertFalse(BannerAdVisibility.shouldShow(isAdFree: true))
     }
 
+    func testBannerHiddenInScreenshotMode() {
+        XCTAssertFalse(BannerAdVisibility.shouldShow(isAdFree: false, screenshotMode: true))
+        XCTAssertFalse(BannerAdVisibility.shouldShow(isAdFree: true, screenshotMode: true))
+    }
+
     func testAdProviderEnabledWhenNoEntitlement() throws {
         AdFreeEntitlement.shared._resetForTesting()
         XCTAssertFalse(AdFreeEntitlement.shared.readAny())

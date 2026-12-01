@@ -7,7 +7,11 @@ import SwiftUI
 enum BannerAdVisibility {
     /// Root policy: show whenever there is no tip entitlement.
     /// (Previously also required `isRunning`, which hid the banner on the idle main screen.)
-    static func shouldShow(isAdFree: Bool) -> Bool { !isAdFree }
+    /// Screenshot mode always hides the banner (App Store captures).
+    static func shouldShow(isAdFree: Bool, screenshotMode: Bool = false) -> Bool {
+        if screenshotMode { return false }
+        return !isAdFree
+    }
 }
 
 struct BannerAdView: View {
@@ -16,7 +20,12 @@ struct BannerAdView: View {
 
     var body: some View {
         Group {
-            if BannerAdVisibility.shouldShow(isAdFree: adFree.isAdFree) {
+#if DEBUG
+            let screenshot = vm.screenshotModeEnabled
+#else
+            let screenshot = false
+#endif
+            if BannerAdVisibility.shouldShow(isAdFree: adFree.isAdFree, screenshotMode: screenshot) {
                 adBanner
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }

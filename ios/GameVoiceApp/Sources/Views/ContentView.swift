@@ -33,6 +33,7 @@ struct ContentView: View {
 
                     // Subtitle region overlay
                     SubtitleRegionOverlay()
+                        .accessibilityIdentifier("subtitle-region-overlay")
 
                     // Debug overlay only when explicitly enabled (off by default).
                     if vm.settings.showDebugOverlay {
@@ -48,6 +49,7 @@ struct ContentView: View {
                         bottomHUD
                         BannerAdView()
                     }
+                    .accessibilityIdentifier("main-hud")
                     .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
@@ -59,11 +61,13 @@ struct ContentView: View {
                     Button { showStats = true } label: {
                         Image(systemName: "chart.bar")
                     }
+                    .accessibilityIdentifier("stats-button")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: {
                         Image(systemName: "gearshape")
                     }
+                    .accessibilityIdentifier("settings-button")
                 }
             }
             .sheet(isPresented: $showSettings) {
@@ -161,6 +165,7 @@ struct ContentView: View {
                     .background(Color.black.opacity(0.6))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .padding(.horizontal, 24)
+                    .accessibilityIdentifier("live-subtitle")
             }
 
             HStack(spacing: 12) {
@@ -203,6 +208,7 @@ struct ContentView: View {
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
+                .accessibilityIdentifier("start-stop-button")
                 Spacer()
                 if vm.settings.demoModeEnabled {
                     Image(systemName: "play.rectangle").foregroundStyle(.orange).frame(width: 44, height: 44)
