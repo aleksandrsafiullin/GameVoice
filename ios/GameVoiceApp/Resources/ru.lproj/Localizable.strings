@@ -44,6 +44,8 @@
 "Female" = "Женский";
 "Frame Rate (FPS)" = "Частота кадров (FPS)";
 "Huge Thank You!" = "Огромное спасибо!";
+"Interface language" = "Язык интерфейса";
+"Language" = "Язык";
 "Latency (ms, moving average)" = "Задержки (мс, скользящее среднее)";
 "Load GTA VI Preset" = "Загрузить пресет GTA VI";
 "Loading products…" = "Загрузка продуктов…";
@@ -141,6 +143,8 @@
 "setting.info.demo_mode.title" = "Демо-режим";
 "setting.info.fps.body" = "Сколько кадров/сек идёт в OCR. Выше = быстрее реакция, больше CPU/батарея. Меняйте на слабых устройствах или при пропусках. Рекомендуется: 4–8; по умолчанию ~5.";
 "setting.info.fps.title" = "Частота кадров (FPS)";
+"setting.info.interface_language.body" = "Задаёт язык меню, предупреждений и подсказок в GameVoice. Не зависит от языка субтитров (OCR/TTS). «System» следует языку iPhone.";
+"setting.info.interface_language.title" = "Язык интерфейса";
 "setting.info.max_queue_age.body" = "Сбрасывать реплики старше N секунд. Держит озвучку в синхроне с экраном. Рекомендуется: 3–6 с.";
 "setting.info.max_queue_age.title" = "Макс. возраст очереди";
 "setting.info.max_queue_size.body" = "Макс. ожидающих реплик. Старые вытесняются. Больше для плотного диалога; меньше чтобы быть актуальным. Рекомендуется: 2–3.";

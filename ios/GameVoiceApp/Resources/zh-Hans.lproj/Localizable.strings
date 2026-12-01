@@ -44,6 +44,8 @@
 "Female" = "女";
 "Frame Rate (FPS)" = "帧率（FPS）";
 "Huge Thank You!" = "衷心感谢！";
+"Interface language" = "界面语言";
+"Language" = "语言";
 "Latency (ms, moving average)" = "延迟（毫秒，移动平均）";
 "Load GTA VI Preset" = "加载GTA VI预设";
 "Loading products…" = "正在加载产品…";
@@ -141,6 +143,8 @@
 "setting.info.demo_mode.title" = "演示模式";
 "setting.info.fps.body" = "每秒 OCR 的相机帧数。越高字幕越快，但更耗电。弱设备或漏行时再改。推荐 4–8，默认约 5。";
 "setting.info.fps.title" = "帧率 (FPS)";
+"setting.info.interface_language.body" = "控制 GameVoice 中菜单、提示与帮助文本的语言。与字幕语言（OCR/TTS）相互独立。System 跟随 iPhone 系统语言。";
+"setting.info.interface_language.title" = "界面语言";
 "setting.info.max_queue_age.body" = "丢弃排队超过 N 秒的句子，让朗读跟画面同步。推荐 3–6 秒。";
 "setting.info.max_queue_age.title" = "最大队列年龄";
 "setting.info.max_queue_size.body" = "最多排队多少句。满了会丢掉旧的。对白密集时调高；要跟最新内容就调低。推荐 2–3。";

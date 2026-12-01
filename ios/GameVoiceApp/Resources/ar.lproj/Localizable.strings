@@ -44,6 +44,8 @@
 "Female" = "أنثى";
 "Frame Rate (FPS)" = "معدل الإطارات (إطار/ث)";
 "Huge Thank You!" = "شكراً جزيلاً!";
+"Interface language" = "لغة الواجهة";
+"Language" = "اللغة";
 "Latency (ms, moving average)" = "زمن الاستجابة (مللي ث، متوسط متحرك)";
 "Load GTA VI Preset" = "تحميل إعداد GTA VI";
 "Loading products…" = "جاري تحميل المنتجات…";
@@ -141,6 +143,8 @@
 "setting.info.demo_mode.title" = "وضع العرض";
 "setting.info.fps.body" = "عدد الإطارات في الثانية لـ OCR. الأعلى = التقاط أسرع واستهلاك أكبر. غيّره على الأجهزة الضعيفة أو عند فقدان سطور. يُفضّل: 4–8؛ الافتراضي ~5.";
 "setting.info.fps.title" = "معدل الإطارات";
+"setting.info.interface_language.body" = "يتحكم بلغة القوائم والتنبيهات ونصوص المساعدة داخل GameVoice. مستقل عن لغة الترجمة (OCR/TTS). يتبع System لغة الـ iPhone.";
+"setting.info.interface_language.title" = "لغة الواجهة";
 "setting.info.max_queue_age.body" = "أسقط الأسطر الأقدم من N ثوانٍ. يبقي الكلام متزامنًا مع الشاشة. يُفضّل: 3–6 ث.";
 "setting.info.max_queue_age.title" = "أقصى عمر للطابور";
 "setting.info.max_queue_size.body" = "أقصى عدد أسطر معلّقة. القديمة تُحذف عند الامتلاء. ارفعه للحوار الكثيف؛ اخفضه للبقاء مع الحالي. يُفضّل: 2–3.";

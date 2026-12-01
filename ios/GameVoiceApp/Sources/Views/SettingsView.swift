@@ -16,6 +16,7 @@ private func fmtKB(_ bytes: Int, _ maxKB: Int) -> String {
 
 struct SettingsView: View {
     @EnvironmentObject var vm: AppViewModel
+    @EnvironmentObject var languageStore: AppLanguageStore
     @Environment(\.dismiss) var dismiss
 
     @State private var googleKeyInput: String = ""
@@ -219,6 +220,23 @@ struct SettingsView: View {
         Section {
             HStack {
                 SettingLabelWithInfo(
+                    labelKey: "Interface language",
+                    infoTitleKey: "setting.info.interface_language.title",
+                    infoBodyKey: "setting.info.interface_language.body"
+                )
+                Spacer()
+                Picker("", selection: $languageStore.selection) {
+                    ForEach(AppUILanguage.allCases) { lang in
+                        // Endonyms are fixed — do not wrap in String(localized:).
+                        Text(lang.endonym).tag(lang)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+            }
+
+            HStack {
+                SettingLabelWithInfo(
                     labelKey: "Subtitle Language",
                     infoTitleKey: "setting.info.subtitle_language.title",
                     infoBodyKey: "setting.info.subtitle_language.body"
@@ -233,7 +251,7 @@ struct SettingsView: View {
                 .pickerStyle(.menu)
             }
         } header: {
-            Text(String(localized: "Subtitle Language"))
+            Text(String(localized: "Language"))
         }
     }
 
@@ -507,4 +525,5 @@ struct SettingsView: View {
 #Preview {
     SettingsView()
         .environmentObject(AppViewModel())
+        .environmentObject(AppLanguageStore())
 }

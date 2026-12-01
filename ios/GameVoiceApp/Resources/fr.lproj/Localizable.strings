@@ -44,6 +44,8 @@
 "Female" = "Femme";
 "Frame Rate (FPS)" = "Fréquence d'images (FPS)";
 "Huge Thank You!" = "Un immense merci !";
+"Interface language" = "Langue de l’interface";
+"Language" = "Langue";
 "Latency (ms, moving average)" = "Latence (ms, moyenne mobile)";
 "Load GTA VI Preset" = "Charger le preset GTA VI";
 "Loading products…" = "Chargement des produits…";
@@ -141,6 +143,8 @@
 "setting.info.demo_mode.title" = "Mode démo";
 "setting.info.fps.body" = "Nombre d’images/s envoyées à l’OCR. Plus haut = plus réactif, plus de CPU/batterie. Changez sur appareils faibles ou lignes manquées. Recommandé: 4–8; défaut ~5.";
 "setting.info.fps.title" = "Images/s (FPS)";
+"setting.info.interface_language.body" = "Définit la langue des menus, alertes et aides dans GameVoice. Indépendant de la langue des sous-titres (OCR/TTS). System suit la langue de l’iPhone.";
+"setting.info.interface_language.title" = "Langue de l’interface";
 "setting.info.max_queue_age.body" = "Abandonne les lignes plus vieilles que N secondes. Garde la parole alignée à l’écran. Recommandé: 3–6 s.";
 "setting.info.max_queue_age.title" = "Âge max. de file";
 "setting.info.max_queue_size.body" = "Max. répliques en attente. Les anciennes tombent si pleine. Augmentez pour dialogues denses; diminuez pour rester à jour. Recommandé: 2–3.";

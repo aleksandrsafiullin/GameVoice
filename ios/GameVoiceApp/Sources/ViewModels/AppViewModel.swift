@@ -483,4 +483,13 @@ final class AppViewModel: ObservableObject {
         let outputs = route.outputs.map { $0.portName }.joined(separator: ", ")
         routeDescription = outputs.isEmpty ? String(localized: "No audio output") : outputs
     }
+
+    /// Re-resolve strings that were baked at assignment time (status / route).
+    /// Called when the in-app UI language changes (Bundle override already applied).
+    func relocalizeUserFacingStrings() {
+        if !isRunning {
+            statusMessage = String(localized: "Ready")
+        }
+        updateRouteDescription()
+    }
 }

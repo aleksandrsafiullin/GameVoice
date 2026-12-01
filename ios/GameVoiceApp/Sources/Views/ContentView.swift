@@ -67,7 +67,8 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showSettings) {
-                SettingsView().environmentObject(vm)
+                // Inherits vm + AppLanguageStore from the root environment.
+                SettingsView()
             }
             .sheet(isPresented: $showStats) {
                 StatsView().environmentObject(vm)
@@ -215,5 +216,7 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView().environmentObject(AppViewModel())
+    ContentView()
+        .environmentObject(AppViewModel())
+        .environmentObject(AppLanguageStore())
 }
