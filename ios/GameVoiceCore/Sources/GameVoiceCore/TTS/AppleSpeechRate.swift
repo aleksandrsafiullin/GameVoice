@@ -30,7 +30,7 @@ public enum AppleSpeechRate {
     ) -> Float {
         let lo = Double(Swift.min(minimum, maximum))
         let hi = Double(Swift.max(minimum, maximum))
-        let mid = Double(Swift.min(hi, Swift.max(lo, defaultRate)))
+        let mid = Swift.min(hi, Swift.max(lo, Double(defaultRate)))
 
         let m = Swift.min(
             Swift.max(multiplier, multiplierRange.lowerBound),
