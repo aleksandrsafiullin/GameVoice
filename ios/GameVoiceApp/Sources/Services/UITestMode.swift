@@ -10,6 +10,8 @@ import GameVoiceCore
 /// so the lens strip exists on Simulator.
 enum UITestMode {
     static var isEnabled: Bool {
+        let env = ProcessInfo.processInfo.environment
+        if env["UITEST_MODE"]?.uppercased() == "YES" { return true }
         let args = ProcessInfo.processInfo.arguments
         guard let idx = args.firstIndex(of: "-UITestMode") else { return false }
         let next = args.index(after: idx)

@@ -69,11 +69,13 @@ struct SubtitleRegionOverlay: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Path(hitRect))
                     .gesture(unifiedDrag(rect: rect, size: size))
+                    .accessibilityElement()
                     .accessibilityIdentifier("roi-hit-target")
                     .accessibilityValue(
                         "\(Self.regionAccessibilityValue(region))#\(vm.subtitleRegionCommitCount)"
                     )
                     .accessibilityLabel("Subtitle Region")
+                    .accessibilityAddTraits(.allowsDirectInteraction)
             }
             .onAppear { seedIfNeeded() }
             .onChange(of: vm.settings.subtitleRegion) { _, newValue in
