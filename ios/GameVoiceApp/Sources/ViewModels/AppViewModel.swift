@@ -340,6 +340,7 @@ final class AppViewModel: ObservableObject {
         }
 
         isRunning = true
+        IdleTimerController.shared.updateSession(running: true)
         statusMessage = String(localized: "Capturing subtitles\u{2026}")
     }
 
@@ -352,6 +353,7 @@ final class AppViewModel: ObservableObject {
         screenshotSimulation?.stop()
 #endif
         isRunning = false
+        IdleTimerController.shared.updateSession(running: false)
         statusMessage = String(localized: "Stopped")
     }
 

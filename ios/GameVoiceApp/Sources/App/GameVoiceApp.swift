@@ -21,6 +21,8 @@ struct GameVoiceApp: App {
                     vm.relocalizeUserFacingStrings()
                 }
                 .onAppear {
+                    IdleTimerController.shared.updateSession(running: vm.isRunning)
+                    IdleTimerController.shared.updateScenePhase(scenePhase)
                     AppOpenAdController.shared.handleColdLaunch(
                         isAdFree: vm.adFree.isAdFree,
                         isSessionRunning: vm.isRunning,
@@ -28,6 +30,8 @@ struct GameVoiceApp: App {
                     )
                 }
                 .onChange(of: scenePhase) { _, phase in
+                    // Keep screen awake only while session runs in foreground.
+                    IdleTimerController.shared.updateScenePhase(phase)
                     guard phase == .active else { return }
                     AppOpenAdController.shared.handleForeground(
                         isAdFree: vm.adFree.isAdFree,
