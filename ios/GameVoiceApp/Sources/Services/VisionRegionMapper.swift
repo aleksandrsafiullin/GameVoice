@@ -14,7 +14,7 @@ import GameVoiceCore
 // Idealized (no aspect-fill crop). Production still prefers
 // `metadataOutputRectConverted` when a live preview layer is available, then
 // feeds that sensor rect through `OCRService.visionROI`. This pure path is the
-// unit-tested contract and the fallback when the preview layer has no bounds.
+// unit-tested contract and the no-preview-layer fallback.
 
 struct VisionRegionMapping: Equatable {
     /// Passed to `VNImageRequestHandler` (raw sensor buffer, not pre-rotated).
