@@ -69,6 +69,14 @@ struct SubtitleRegionOverlay: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Path(hitRect))
                     .gesture(unifiedDrag(rect: rect, size: size))
+                    .accessibilityHidden(true)
+
+                // A11y probe sized to the ROI (not full-bleed) so XCUITest can
+                // read frame + value and drag via element coordinates.
+                Color.white.opacity(0.001)
+                    .frame(width: max(1, rect.width), height: max(1, rect.height))
+                    .position(x: rect.midX, y: rect.midY)
+                    .allowsHitTesting(false)
                     .accessibilityElement()
                     .accessibilityIdentifier("roi-hit-target")
                     .accessibilityValue(
@@ -77,6 +85,7 @@ struct SubtitleRegionOverlay: View {
                     .accessibilityLabel("Subtitle Region")
                     .accessibilityAddTraits(.allowsDirectInteraction)
             }
+            .accessibilityElement(children: .contain)
             .onAppear { seedIfNeeded() }
             .onChange(of: vm.settings.subtitleRegion) { _, newValue in
                 guard !coordinator.isGestureActive else { return }

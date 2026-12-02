@@ -50,12 +50,13 @@ final class MainHitTestingUITests: XCTestCase {
     }
 
     func testLensButtonsChangeSelection() throws {
-        let ultra = app.buttons["lens-ultraWide"]
-        let wide = app.buttons["lens-wide"]
-        let tele = app.buttons["lens-telephoto"]
+        // Query via descendants — container a11y grouping can hide `.buttons` matches.
+        let ultra = app.descendants(matching: .any)["lens-ultraWide"]
+        let wide = app.descendants(matching: .any)["lens-wide"]
+        let tele = app.descendants(matching: .any)["lens-telephoto"]
         XCTAssertTrue(wide.waitForExistence(timeout: 5), "1× lens missing")
-        XCTAssertTrue(ultra.exists)
-        XCTAssertTrue(tele.exists)
+        XCTAssertTrue(ultra.exists, "0.5× lens missing")
+        XCTAssertTrue(tele.exists, "3× lens missing")
 
         XCTAssertEqual(wide.value as? String, "selected")
 
@@ -87,10 +88,9 @@ final class MainHitTestingUITests: XCTestCase {
         let before = roi.value as? String ?? ""
         XCTAssertFalse(before.isEmpty, "ROI accessibilityValue empty")
 
-        let window = app.windows.element(boundBy: 0)
-        XCTAssertTrue(window.waitForExistence(timeout: 3))
-        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.32))
-        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.40))
+        // Drag the ROI-sized a11y frame's top-left corner (handle) outward.
+        let start = roi.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.0))
+        let end = roi.coordinate(withNormalizedOffset: CGVector(dx: 0.18, dy: 0.22))
         start.press(forDuration: 0.2, thenDragTo: end)
 
         var after = before

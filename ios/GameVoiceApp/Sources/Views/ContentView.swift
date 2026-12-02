@@ -42,10 +42,12 @@ struct ContentView: View {
 
                     // Pure SwiftUI ROI: hit region is contentShape(ROI+handles) only.
                     // No UIKit PassthroughContainer — that hosting view ate every tap.
+                    // Do NOT put accessibilityIdentifier on this wrapper — it collapses
+                    // the inner roi-hit-target out of the XCUITest tree.
                     SubtitleRegionOverlay()
                         .environmentObject(vm)
                         .frame(width: geo.size.width, height: geo.size.height)
-                        .accessibilityIdentifier("subtitle-region-overlay")
+                        .accessibilityElement(children: .contain)
 
                     VStack(spacing: 0) {
                         if !vm.settings.showDebugOverlay {
@@ -190,10 +192,16 @@ struct ContentView: View {
                 .accessibilityIdentifier("lens-\(lens.kind.rawValue)")
                 .accessibilityValue(selected ? "selected" : "unselected")
             }
+            // Marker only — keep it off the button HStack so lens-* children stay queryable.
+            Color.clear
+                .frame(width: 1, height: 1)
+                .accessibilityIdentifier("lens-picker")
+                .accessibilityValue("\(vm.availableLenses.count)")
+                .allowsHitTesting(false)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
-        .accessibilityIdentifier("lens-picker")
+        .accessibilityElement(children: .contain)
     }
 
     // MARK: - Bottom HUD
