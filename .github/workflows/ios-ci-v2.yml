@@ -10,7 +10,7 @@ on:
 
 # One macOS lane per ref — cancel superseded tips so the queue doesn't starve.
 concurrency:
-  group: ios-ci-${{ github.workflow }}-${{ github.ref }}
+  group: ios-ci-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
