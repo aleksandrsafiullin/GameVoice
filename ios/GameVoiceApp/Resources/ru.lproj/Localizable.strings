@@ -17,6 +17,7 @@
 "Cache" = "Кэш синтеза";
 "Cache Size" = "Размер кэша";
 "Camera access denied" = "Доступ к камере запрещён";
+"Camera failed to start" = "Не удалось запустить камеру";
 "Capture → OCR" = "Захват → OCR";
 "Capturing subtitles…" = "Идёт захват субтитров…";
 "Character Voices" = "Голоса персонажей";

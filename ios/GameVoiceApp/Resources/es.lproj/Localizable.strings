@@ -17,6 +17,7 @@
 "Cache" = "Caché";
 "Cache Size" = "Tamaño del caché";
 "Camera access denied" = "Acceso a la cámara denegado";
+"Camera failed to start" = "No se pudo iniciar la cámara";
 "Capture → OCR" = "Captura → OCR";
 "Capturing subtitles…" = "Capturando subtítulos…";
 "Character Voices" = "Voces de personajes";

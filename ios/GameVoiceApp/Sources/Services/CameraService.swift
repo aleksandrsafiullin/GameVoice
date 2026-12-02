@@ -6,6 +6,31 @@ import os
 
 private let log = Logger(subsystem: "com.gamevoice", category: "camera")
 
+/// Outcome of starting the capture pipeline — keep auth failures distinct from
+/// session/configuration failures so the UI never labels a live preview as "denied".
+enum CameraStartOutcome: Equatable {
+    case started
+    case permissionDenied
+    case failed
+}
+
+/// Pure status-line mapping (unit-tested). Keys match Localizable.strings.
+enum CameraStatusMessage {
+    static func localizationKey(
+        for outcome: CameraStartOutcome,
+        accessDenied: Bool
+    ) -> String? {
+        switch outcome {
+        case .started:
+            return nil
+        case .permissionDenied:
+            return "Camera access denied"
+        case .failed:
+            return accessDenied ? "Camera access denied" : "Camera failed to start"
+        }
+    }
+}
+
 // MARK: - Camera capture service
 
 final class CameraService: NSObject {
@@ -55,7 +80,7 @@ final class CameraService: NSObject {
 
     // MARK: - Permission + start
 
-    func requestPermissionAndStart(completion: @escaping (Bool) -> Void) {
+    func requestPermissionAndStart(completion: @escaping (CameraStartOutcome) -> Void) {
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         log.info("Camera auth status: \(status.rawValue)")
         switch status {
@@ -65,20 +90,29 @@ final class CameraService: NSObject {
             AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
                 log.info("Camera permission response: \(granted)")
                 if granted { self?.startSession(completion: completion) }
-                else { completion(false) }
+                else { DispatchQueue.main.async { completion(.permissionDenied) } }
             }
         case .denied, .restricted:
             log.warning("Camera permission denied/restricted")
-            completion(false)
+            DispatchQueue.main.async { completion(.permissionDenied) }
         @unknown default:
-            completion(false)
+            DispatchQueue.main.async { completion(.failed) }
         }
     }
 
-    private func startSession(completion: @escaping (Bool) -> Void) {
-        guard !isSessionRunning else {
+    /// True only when the system has granted camera access (not a session error).
+    static func isVideoAccessDenied() -> Bool {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .denied, .restricted: return true
+        default: return false
+        }
+    }
+
+    private func startSession(completion: @escaping (CameraStartOutcome) -> Void) {
+        // Prefer reporting success if a live session / preview already exists.
+        if isSessionRunning, captureSession?.isRunning == true {
             log.debug("Session already running — skipping start")
-            completion(true)
+            DispatchQueue.main.async { completion(.started) }
             return
         }
         sessionQueue.async { [weak self] in
@@ -87,7 +121,7 @@ final class CameraService: NSObject {
         }
     }
 
-    private func buildAndStartSession(completion: @escaping (Bool) -> Void) {
+    private func buildAndStartSession(completion: @escaping (CameraStartOutcome) -> Void) {
         let session = AVCaptureSession()
         session.beginConfiguration()
         session.sessionPreset = .hd1920x1080
@@ -98,14 +132,14 @@ final class CameraService: NSObject {
         else {
             log.error("No back camera found for lens=\(self.currentLens.rawValue)")
             session.commitConfiguration()
-            DispatchQueue.main.async { completion(false) }
+            DispatchQueue.main.async { completion(.failed) }
             return
         }
         guard let input = try? AVCaptureDeviceInput(device: device),
               session.canAddInput(input) else {
             log.error("Cannot create/add camera input")
             session.commitConfiguration()
-            DispatchQueue.main.async { completion(false) }
+            DispatchQueue.main.async { completion(.failed) }
             return
         }
         session.addInput(input)
@@ -125,7 +159,7 @@ final class CameraService: NSObject {
         guard session.canAddOutput(output) else {
             log.error("Cannot add video data output")
             session.commitConfiguration()
-            DispatchQueue.main.async { completion(false) }
+            DispatchQueue.main.async { completion(.failed) }
             return
         }
         session.addOutput(output)
@@ -147,10 +181,13 @@ final class CameraService: NSObject {
         }
 
         session.startRunning()
-        isSessionRunning = true
-        log.info("Capture session startRunning called; isRunning=\(session.isRunning)")
+        let running = session.isRunning
+        isSessionRunning = running
+        log.info("Capture session startRunning called; isRunning=\(running)")
 
-        DispatchQueue.main.async { completion(session.isRunning) }
+        DispatchQueue.main.async {
+            completion(running ? .started : .failed)
+        }
     }
 
     /// Sync preview + video-data connections to the interface orientation via RotationCoordinator.

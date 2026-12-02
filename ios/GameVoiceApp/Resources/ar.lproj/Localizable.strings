@@ -17,6 +17,7 @@
 "Cache" = "ذاكرة التخزين المؤقت";
 "Cache Size" = "حجم ذاكرة التخزين";
 "Camera access denied" = "تم رفض الوصول إلى الكاميرا";
+"Camera failed to start" = "تعذّر تشغيل الكاميرا";
 "Capture → OCR" = "التقاط ← OCR";
 "Capturing subtitles…" = "جاري التقاط الترجمة…";
 "Character Voices" = "أصوات الشخصيات";

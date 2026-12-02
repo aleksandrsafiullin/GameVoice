@@ -17,6 +17,7 @@
 "Cache" = "缓存";
 "Cache Size" = "缓存大小";
 "Camera access denied" = "摄像头访问被拒绝";
+"Camera failed to start" = "无法启动相机";
 "Capture → OCR" = "捕获 → OCR";
 "Capturing subtitles…" = "正在捕获字幕…";
 "Character Voices" = "角色语音";

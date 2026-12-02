@@ -5,9 +5,9 @@ import GameVoiceCore
 // Drawing uses local draft state during the gesture. The shared model /
 // UserDefaults / OCR settings are updated once on gesture end.
 //
-// Hit-testing: move is under the handles; handles use highPriorityGesture so
-// corners/edges win over move. The overlay sits above the bottom HUD in
-// ContentView so bottom-corner handles are reachable.
+// Hit-testing: one location-based drag on the ROI+handle rect only. Decorative
+// layers use allowsHitTesting(false). ContentView keeps the HUD above this
+// overlay (Spacer is non-interactive) so Start/lens stay tappable.
 
 struct SubtitleRegionOverlay: View {
     @EnvironmentObject var vm: AppViewModel
@@ -84,7 +84,9 @@ struct SubtitleRegionOverlay: View {
                 coordinator = SubtitleRegionGestureCoordinator(committed: newValue)
             }
         }
-        // No full-rect contentShape — empty areas must pass hits through to the HUD.
+        // No full-rect contentShape on GeometryReader — only the ROI Color.clear
+        // (with its own contentShape + gesture) is interactive. Empty space
+        // passes through to the HUD above.
     }
 
     // MARK: - Unified drag (handles take priority via hit-test at gesture start)

@@ -38,7 +38,14 @@ struct ContentView: View {
                             .allowsHitTesting(false)
                     }
 
-                    // Bottom HUD + status + ad banner (under ROI handles so corners stay tappable)
+                    // ROI under the HUD. Only the ROI+handle rect is interactive;
+                    // empty areas must not swallow Start / lens taps.
+                    SubtitleRegionOverlay()
+                        .environmentObject(vm)
+                        .accessibilityIdentifier("subtitle-region-overlay")
+
+                    // HUD on top so Start / lens always receive hits. Spacer is
+                    // non-interactive so ROI handles in the open area still work.
                     VStack(spacing: 0) {
                         Spacer().allowsHitTesting(false)
                         if !vm.settings.showDebugOverlay {
@@ -53,14 +60,6 @@ struct ContentView: View {
                     }
                     .accessibilityIdentifier("main-hud")
                     .frame(width: geo.size.width, height: geo.size.height)
-
-                    // ROI overlay ABOVE the HUD so corner/edge handles receive hits.
-                    // PassthroughContainer lets Start / lens taps fall through empty areas.
-                    PassthroughContainer {
-                        SubtitleRegionOverlay()
-                            .environmentObject(vm)
-                    }
-                    .accessibilityIdentifier("subtitle-region-overlay")
                 }
             }
             .ignoresSafeArea(edges: .bottom)
