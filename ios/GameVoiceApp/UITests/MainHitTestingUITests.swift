@@ -23,6 +23,10 @@ final class MainHitTestingUITests: XCTestCase {
 
         let hud = app.descendants(matching: .any)["main-hud"]
         XCTAssertTrue(hud.waitForExistence(timeout: 10), "Main HUD missing")
+        XCTAssertEqual(
+            hud.value as? String, "uitest",
+            "main-hud accessibilityValue=\(hud.value ?? "nil") — UITestMode not active in app process"
+        )
 
         // Prove harness engaged — lens strip only appears with mock multi-lens list.
         let lenses = app.descendants(matching: .any)["lens-picker"]
