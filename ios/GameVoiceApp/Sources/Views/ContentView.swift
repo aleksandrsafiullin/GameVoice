@@ -10,7 +10,8 @@ struct ContentView: View {
         NavigationStack {
             GeometryReader { geo in
                 ZStack {
-                    CameraPreviewView()
+                    // Isolated so ROI draft/@State updates do not recreate the preview layer.
+                    CameraPreviewContainer()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .ignoresSafeArea()
                         // Force SwiftUI to rebuild layout on size-class / orientation changes.
@@ -31,7 +32,7 @@ struct ContentView: View {
                         .padding(.top, 60)
                     }
 
-                    // Subtitle region overlay
+                    // Subtitle region overlay (local draft during gestures — see coordinator)
                     SubtitleRegionOverlay()
                         .accessibilityIdentifier("subtitle-region-overlay")
 

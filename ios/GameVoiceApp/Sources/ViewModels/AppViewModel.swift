@@ -520,6 +520,19 @@ final class AppViewModel: ObservableObject {
 
     private var lastSavedLanguage: SubtitleLanguage?
 
+    /// DEBUG: how many times the subtitle ROI was committed (one per gesture end).
+    private(set) var subtitleRegionCommitCount: Int = 0
+
+    /// Commit OCR subtitle region once (gesture end). Does **not** rebuild TTS/voices.
+    func commitSubtitleRegion(_ region: SubtitleRegion) {
+        settings.subtitleRegion = region
+        settingsStore.save(settings)
+        subtitleRegionCommitCount += 1
+#if DEBUG
+        print("[ROI] AppViewModel.commitSubtitleRegion #\(subtitleRegionCommitCount)")
+#endif
+    }
+
     func saveSettings() {
         let languageChanged = lastSavedLanguage != nil && lastSavedLanguage != settings.subtitleLanguage
         lastSavedLanguage = settings.subtitleLanguage

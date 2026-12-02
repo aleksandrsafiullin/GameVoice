@@ -7,6 +7,14 @@ import UIKit
 // The preview layer is published via AppViewModel.cameraPreviewLayer and applied
 // in updateUIView, which SwiftUI calls whenever observed state changes.
 
+/// Isolates the camera representable from sibling overlay @State so ROI draft
+/// updates do not recreate the preview UIView / AVCapture layer.
+struct CameraPreviewContainer: View {
+    var body: some View {
+        CameraPreviewView()
+    }
+}
+
 struct CameraPreviewView: UIViewRepresentable {
     @EnvironmentObject var vm: AppViewModel
 
