@@ -11,6 +11,7 @@ on:
       - "ios/**"
       - ".github/workflows/ios-ci.yml"
   # Manual re-queue when path-filter / webhook delivery skips a push.
+  # (bump) ensure CI runs for P0 hit-test / camera-status tip
   workflow_dispatch: {}
 
 # Avoid stacking cancelled macos jobs when the PR head moves quickly.
