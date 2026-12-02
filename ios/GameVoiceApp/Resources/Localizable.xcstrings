@@ -4006,37 +4006,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fewer than 2 voices installed for this language. Download more in Settings > Accessibility > Spoken Content > Voices."
+            "value": "Fewer than 2 voices installed for this language. Download more in Settings > Accessibility > Read & Speak > Voices."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Установлено меньше 2 голосов для этого языка. Скачайте ещё в Настройки > Универсальный доступ > Аудиоконтент > Голоса."
+            "value": "Установлено меньше 2 голосов для этого языка. Скачайте ещё в Настройки > Универсальный доступ > Чтение и речь (Read & Speak) > Голоса."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hay menos de 2 voces instaladas para este idioma. Descarga más en Ajustes > Accesibilidad > Contenido hablado > Voces."
+            "value": "Hay menos de 2 voces instaladas para este idioma. Descarga más en Ajustes > Accesibilidad > Leer y hablar (Read & Speak) > Voces."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Moins de 2 voix installées pour cette langue. Téléchargez-en d’autres dans Réglages > Accessibilité > Contenu parlé > Voix."
+            "value": "Moins de 2 voix installées pour cette langue. Téléchargez-en d’autres dans Réglages > Accessibilité > Lecture et énonciation (Read & Speak) > Voix."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此语言安装的语音少于 2 个。请在“设置 > 辅助功能 > 朗读内容 > 声音”中下载更多。"
+            "value": "此语言安装的语音少于 2 个。请在“设置 > 辅助功能 > 阅读与朗读 (Read & Speak) > 声音”中下载更多。"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "أقل من صوتين مثبتين لهذه اللغة. نزّل المزيد من الإعدادات > تسهيلات الاستخدام > المحتوى المنطوق > الأصوات."
+            "value": "أقل من صوتين مثبتين لهذه اللغة. نزّل المزيد من الإعدادات > تسهيلات الاستخدام > القراءة والكلام (Read & Speak) > الأصوات."
           }
         }
       }
@@ -4446,37 +4446,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settings > Accessibility > Spoken Content > Voices > %@"
+            "value": "Settings > Accessibility > Read & Speak > Voices > %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Настройки > Универсальный доступ > Аудиоконтент > Голоса > %@"
+            "value": "Настройки > Универсальный доступ > Чтение и речь (Read & Speak) > Голоса > %@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajustes > Accesibilidad > Contenido hablado > Voces > %@"
+            "value": "Ajustes > Accesibilidad > Leer y hablar (Read & Speak) > Voces > %@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Réglages > Accessibilité > Contenu parlé > Voix > %@"
+            "value": "Réglages > Accessibilité > Lecture et énonciation (Read & Speak) > Voix > %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设置 > 辅助功能 > 朗读内容 > 声音 > %@"
+            "value": "设置 > 辅助功能 > 阅读与朗读 (Read & Speak) > 声音 > %@"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الإعدادات > تسهيلات الاستخدام > المحتوى المنطوق > الأصوات > %@"
+            "value": "الإعدادات > تسهيلات الاستخدام > القراءة والكلام (Read & Speak) > الأصوات > %@"
           }
         }
       }
@@ -6597,6 +6597,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Масштаб скорости Apple (AVSpeech). Только Apple, включая голоса персонажей. 1.0× — системный по умолчанию. Меняйте если голос медленный/быстрый. Диапазон: 0.5×–2.0×."
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "好"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حسنًا"
           }
         }
       }

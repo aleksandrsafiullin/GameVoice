@@ -35,7 +35,7 @@
 "Demo mode description" = "Тестовые изображения субтитров будут поданы в OCR-пайплайн вместо камеры.";
 "Done" = "Готово";
 "Download More Voices" = "Скачать ещё голоса";
-"Download more voices hint" = "Установлено меньше 2 голосов для этого языка. Скачайте ещё в Настройки > Универсальный доступ > Аудиоконтент > Голоса.";
+"Download more voices hint" = "Установлено меньше 2 голосов для этого языка. Скачайте ещё в Настройки > Универсальный доступ > Чтение и речь (Read & Speak) > Голоса.";
 "Dropped" = "Удалено";
 "Enhanced" = "Улучшенный";
 "Enter key" = "Введите ключ";
@@ -66,6 +66,7 @@
 "OCR" = "OCR";
 "OCR → Synth Start" = "OCR → Начало синтеза";
 "OCR: %d ms" = "OCR: %d мс";
+"OK" = "OK";
 "Open Settings" = "Открыть Настройки";
 "Premium" = "Премиум";
 "Presets" = "Пресеты";
@@ -118,7 +119,7 @@
 "Updated %d voice(s) for %@" = "Обновлено голосов: %d для %@";
 "Vision OCR: %@ not supported on this device." = "Vision OCR: %@ не поддерживается на этом устройстве.";
 "Voice" = "Голос";
-"Voice download path" = "Настройки > Универсальный доступ > Аудиоконтент > Голоса > %@";
+"Voice download path" = "Настройки > Универсальный доступ > Чтение и речь (Read & Speak) > Голоса > %@";
 "Voice filter" = "Фильтр голосов";
 "Voice filter: All" = "Все";
 "Voice gender: Female" = "Женский";

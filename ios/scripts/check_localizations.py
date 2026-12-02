@@ -40,7 +40,8 @@ SWIFTUI_CALL_RE = re.compile(
     r"""\b(?:Text|Label|Button|Section|Picker|Toggle|Stepper|LabeledContent|"""
     r"""navigationTitle|TextField|SecureField)\s*\(\s*"([^"\\]*(?:\\.[^"\\]*)*)"|"""
     r"""String\s*\(\s*localized\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"|"""
-    r"""NSLocalizedString\s*\(\s*"([^"\\]*(?:\\.[^"\\]*)*)"
+    r"""NSLocalizedString\s*\(\s*"([^"\\]*(?:\\.[^"\\]*)*)"|"""
+    r"""L10n\s*\.\s*t\s*\(\s*"([^"\\]*(?:\\.[^"\\]*)*)"
     """,
     re.VERBOSE,
 )
@@ -59,7 +60,7 @@ for swift_file in sorted(SOURCES.rglob("*.swift")):
         if stripped.startswith("//") or stripped.startswith("/*") or stripped.startswith("*"):
             continue
         for m in SWIFTUI_CALL_RE.finditer(line):
-            literal = m.group(1) or m.group(2) or m.group(3) or ""
+            literal = m.group(1) or m.group(2) or m.group(3) or m.group(4) or ""
             if CYRILLIC.search(literal):
                 rel = swift_file.relative_to(REPO_ROOT)
                 errors.append(
@@ -118,11 +119,12 @@ else:
     if strings:
         print(f"OK: {len(strings)} catalog keys × {len(REQUIRED_LANGS)} languages checked")
 
-# ── Check 2b: Every String(localized:)/NSLocalizedString key used in Sources ─
-# must exist in Localizable.xcstrings (catches raw keys like
+# ── Check 2b: Every L10n.t / String(localized:) / NSLocalizedString key used ─
+# in Sources must exist in Localizable.xcstrings (catches raw keys like
 # "Debug overlay description" shown on device when the catalog entry is missing).
 LOCALIZED_KEY_RE = re.compile(
-    r'(?:String\s*\(\s*localized\s*:\s*|NSLocalizedString\s*\(\s*)"([^"\\]*(?:\\.[^"\\]*)*)"'
+    r'(?:L10n\s*\.\s*t\s*\(\s*|String\s*\(\s*localized\s*:\s*|NSLocalizedString\s*\(\s*)'
+    r'"([^"\\]*(?:\\.[^"\\]*)*)"'
 )
 # Also LocalizedStringKey literals passed to SettingInfo / info sheets.
 INFO_KEY_RE = re.compile(

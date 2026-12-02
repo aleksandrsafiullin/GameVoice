@@ -12,15 +12,15 @@ struct StatsView: View {
                 countersSection
                 eventsSection
             }
-            .navigationTitle(String(localized: "Statistics"))
+            .navigationTitle(L10n.t("Statistics"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(String(localized: "Reset")) { vm.statsTracker.reset() }
+                    Button(L10n.t("Reset")) { vm.statsTracker.reset() }
                         .foregroundStyle(.red)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(String(localized: "Done")) { dismiss() }
+                    Button(L10n.t("Done")) { dismiss() }
                 }
             }
         }
@@ -29,12 +29,12 @@ struct StatsView: View {
     // MARK: - Latency section
 
     private var latencySection: some View {
-        Section(String(localized: "Latency (ms, moving average)")) {
-            latencyRow(label: String(localized: "Capture → OCR"),
+        Section(L10n.t("Latency (ms, moving average)")) {
+            latencyRow(label: L10n.t("Capture → OCR"),
                        value: vm.statsTracker.avgCaptureToOCRMs)
-            latencyRow(label: String(localized: "OCR → Synth Start"),
+            latencyRow(label: L10n.t("OCR → Synth Start"),
                        value: vm.statsTracker.avgOCRToSynthMs)
-            latencyRow(label: String(localized: "Synth → First Audio"),
+            latencyRow(label: L10n.t("Synth → First Audio"),
                        value: vm.statsTracker.avgSynthToAudioMs)
         }
     }
@@ -44,7 +44,7 @@ struct StatsView: View {
             Text(label)
             Spacer()
             if let v = value {
-                Text(String(format: NSLocalizedString("%d ms", bundle: .main, comment: ""), Int(v)))
+                Text(String(format: L10n.t("%d ms"), Int(v)))
                     .foregroundStyle(latencyColor(v))
                     .monospacedDigit()
             } else {
@@ -62,11 +62,11 @@ struct StatsView: View {
     // MARK: - Counters section
 
     private var countersSection: some View {
-        Section(String(localized: "Counters")) {
-            counterRow(label: String(localized: "Spoken"),   value: vm.statsTracker.spokenCount,  color: .green)
-            counterRow(label: String(localized: "Deduped"),  value: vm.statsTracker.dedupedCount, color: .blue)
-            counterRow(label: String(localized: "Dropped"),  value: vm.statsTracker.droppedCount, color: .orange)
-            counterRow(label: String(localized: "Errors"),   value: vm.statsTracker.errorCount,   color: .red)
+        Section(L10n.t("Counters")) {
+            counterRow(label: L10n.t("Spoken"),   value: vm.statsTracker.spokenCount,  color: .green)
+            counterRow(label: L10n.t("Deduped"),  value: vm.statsTracker.dedupedCount, color: .blue)
+            counterRow(label: L10n.t("Dropped"),  value: vm.statsTracker.droppedCount, color: .orange)
+            counterRow(label: L10n.t("Errors"),   value: vm.statsTracker.errorCount,   color: .red)
         }
     }
 
@@ -81,9 +81,9 @@ struct StatsView: View {
     // MARK: - Event log section
 
     private var eventsSection: some View {
-        Section(String(localized: "Recent Events")) {
+        Section(L10n.t("Recent Events")) {
             if vm.statsTracker.events.isEmpty {
-                Text(String(localized: "No events")).foregroundStyle(.secondary)
+                Text(L10n.t("No events")).foregroundStyle(.secondary)
             } else {
                 ForEach(vm.statsTracker.events.reversed()) { event in
                     eventRow(event)
@@ -106,7 +106,7 @@ struct StatsView: View {
                 Text(timeString(event.timestamp)).font(.caption2).foregroundStyle(.secondary)
             }
             if let ms = event.captureToOCRMs {
-                Text(String(format: NSLocalizedString("OCR: %d ms", bundle: .main, comment: ""), Int(ms)))
+                Text(String(format: L10n.t("OCR: %d ms"), Int(ms)))
                     .font(.caption2).foregroundStyle(.secondary)
             }
             if !event.detail.isEmpty {

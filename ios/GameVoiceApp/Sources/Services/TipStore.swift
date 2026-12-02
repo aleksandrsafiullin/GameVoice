@@ -85,7 +85,7 @@ public final class TipStore: ObservableObject {
                 // only applies under Xcode Run — not xcodebuild+devicectl installs.
                 loadFailed = true
                 lastLoadNote = "empty: check ASC status, Paid Apps Agreement, sandbox Apple ID, bundle id"
-                errorMessage = String(localized: "tip.products.unavailable")
+                errorMessage = L10n.t("tip.products.unavailable")
                 tipLog.warning("Product.products returned 0 for \(ids.joined(separator: ","), privacy: .public)")
             } else {
                 errorMessage = nil
@@ -114,7 +114,7 @@ public final class TipStore: ObservableObject {
             case .success(let verification):
                 await handle(transactionResult: verification)
             case .pending:
-                errorMessage = String(localized: "Purchase pending")
+                errorMessage = L10n.t("Purchase pending")
             case .userCancelled:
                 break
             @unknown default: break

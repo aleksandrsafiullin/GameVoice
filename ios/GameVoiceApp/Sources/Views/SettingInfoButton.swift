@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// Shared (i) button + sheet for Settings rows.
-/// Keys are plain `String` resolved via `String(localized:)` so they hit the
-/// bundled `Localizable.strings` table (not a LocalizedStringKey that only
-/// participates in compile-time String Catalog extraction).
+/// Keys are plain `String` resolved via `L10n.t` against the pinned `.lproj`
+/// (not `LocalizedStringKey` / catalog lookup that ignores in-app language).
 struct SettingInfoButton: View {
     let titleKey: String
     let bodyKey: String
@@ -16,24 +15,24 @@ struct SettingInfoButton: View {
         } label: {
             Image(systemName: "info.circle")
                 .foregroundStyle(.secondary)
-                .accessibilityLabel(Text(String(localized: String.LocalizationValue(titleKey))))
+                .accessibilityLabel(Text(L10n.t(titleKey)))
         }
         .buttonStyle(.plain)
         .sheet(isPresented: $show) {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(String(localized: String.LocalizationValue(bodyKey)))
+                        Text(L10n.t(bodyKey))
                             .font(.body)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding()
                 }
-                .navigationTitle(String(localized: String.LocalizationValue(titleKey)))
+                .navigationTitle(L10n.t(titleKey))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button(String(localized: "Done")) { show = false }
+                        Button(L10n.t("Done")) { show = false }
                     }
                 }
             }
@@ -50,7 +49,7 @@ struct SettingLabelWithInfo: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(String(localized: String.LocalizationValue(labelKey)))
+            Text(L10n.t(labelKey))
             SettingInfoButton(titleKey: infoTitleKey, bodyKey: infoBodyKey)
         }
     }

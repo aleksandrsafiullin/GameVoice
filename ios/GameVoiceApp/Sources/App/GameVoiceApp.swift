@@ -12,15 +12,16 @@ struct GameVoiceApp: App {
             ContentView()
                 .environmentObject(vm)
                 .environmentObject(languageStore)
-                // Live UI language: locale + RTL + Bundle.main override (see AppUILanguage).
+                // Live UI language: locale + RTL; strings resolve via L10n → pinned .lproj.
                 .environment(\.locale, languageStore.locale)
                 .environment(\.layoutDirection, languageStore.layoutDirection)
-                // Remount so String(localized:) call sites re-evaluate after Bundle override.
+                // Remount so every L10n.t call site re-evaluates after language change.
                 .id(languageStore.selection.rawValue)
                 .onChange(of: languageStore.selection) { _, _ in
                     vm.relocalizeUserFacingStrings()
                 }
                 .onAppear {
+                    vm.relocalizeUserFacingStrings()
                     IdleTimerController.shared.updateSession(running: vm.isRunning)
                     IdleTimerController.shared.updateScenePhase(scenePhase)
                     AppOpenAdController.shared.handleColdLaunch(

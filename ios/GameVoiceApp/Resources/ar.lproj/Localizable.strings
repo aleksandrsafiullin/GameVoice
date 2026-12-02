@@ -35,7 +35,7 @@
 "Demo mode description" = "تُغذَّى صور الترجمة الاختبارية في خط أنابيب OCR بدلاً من الكاميرا.";
 "Done" = "تم";
 "Download More Voices" = "تنزيل المزيد من الأصوات";
-"Download more voices hint" = "أقل من صوتين مثبتين لهذه اللغة. نزّل المزيد من الإعدادات > تسهيلات الاستخدام > المحتوى المنطوق > الأصوات.";
+"Download more voices hint" = "أقل من صوتين مثبتين لهذه اللغة. نزّل المزيد من الإعدادات > تسهيلات الاستخدام > القراءة والكلام (Read & Speak) > الأصوات.";
 "Dropped" = "محذوف";
 "Enhanced" = "محسّن";
 "Enter key" = "أدخل المفتاح";
@@ -66,6 +66,7 @@
 "OCR" = "OCR";
 "OCR → Synth Start" = "OCR ← بدء التوليف";
 "OCR: %d ms" = "OCR: %d مللي ث";
+"OK" = "حسنًا";
 "Open Settings" = "فتح الإعدادات";
 "Premium" = "مميز";
 "Presets" = "الإعدادات المسبقة";
@@ -118,7 +119,7 @@
 "Updated %d voice(s) for %@" = "تم تحديث %d صوت/أصوات لـ %@";
 "Vision OCR: %@ not supported on this device." = "Vision OCR: %@ غير مدعوم على هذا الجهاز.";
 "Voice" = "الصوت";
-"Voice download path" = "الإعدادات > تسهيلات الاستخدام > المحتوى المنطوق > الأصوات > %@";
+"Voice download path" = "الإعدادات > تسهيلات الاستخدام > القراءة والكلام (Read & Speak) > الأصوات > %@";
 "Voice filter" = "تصفية الأصوات";
 "Voice filter: All" = "الكل";
 "Voice gender: Female" = "أنثى";

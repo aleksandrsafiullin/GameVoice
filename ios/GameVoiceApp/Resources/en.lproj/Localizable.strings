@@ -35,7 +35,7 @@
 "Demo mode description" = "Test subtitle images are fed to the OCR pipeline instead of the camera.";
 "Done" = "Done";
 "Download More Voices" = "Download More Voices";
-"Download more voices hint" = "Fewer than 2 voices installed for this language. Download more in Settings > Accessibility > Spoken Content > Voices.";
+"Download more voices hint" = "Fewer than 2 voices installed for this language. Download more in Settings > Accessibility > Read & Speak > Voices.";
 "Dropped" = "Dropped";
 "Enhanced" = "Enhanced";
 "Enter key" = "Enter key";
@@ -66,6 +66,7 @@
 "OCR" = "OCR";
 "OCR → Synth Start" = "OCR → Synth Start";
 "OCR: %d ms" = "OCR: %d ms";
+"OK" = "OK";
 "Open Settings" = "Open Settings";
 "Premium" = "Premium";
 "Presets" = "Presets";
@@ -118,7 +119,7 @@
 "Updated %d voice(s) for %@" = "Updated %d voice(s) for %@";
 "Vision OCR: %@ not supported on this device." = "Vision OCR: %@ not supported on this device.";
 "Voice" = "Voice";
-"Voice download path" = "Settings > Accessibility > Spoken Content > Voices > %@";
+"Voice download path" = "Settings > Accessibility > Read & Speak > Voices > %@";
 "Voice filter" = "Voice filter";
 "Voice filter: All" = "All";
 "Voice gender: Female" = "Female";

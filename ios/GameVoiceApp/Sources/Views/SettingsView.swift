@@ -5,13 +5,13 @@ import GameVoiceCore
 // MARK: - Format helpers (avoid Cyrillic literals in view code)
 
 private func fmtMs(_ v: Double) -> String {
-    String(format: NSLocalizedString("%d ms", bundle: .main, comment: ""), Int(v))
+    String(format: L10n.t("%d ms"), Int(v))
 }
 private func fmtSec(_ v: Double) -> String {
-    String(format: NSLocalizedString("%.0f s", bundle: .main, comment: ""), v)
+    String(format: L10n.t("%.0f s"), v)
 }
 private func fmtKB(_ bytes: Int, _ maxKB: Int) -> String {
-    String(format: NSLocalizedString("%d KB / %d KB", bundle: .main, comment: ""), bytes / 1024, maxKB)
+    String(format: L10n.t("%d KB / %d KB"), bytes / 1024, maxKB)
 }
 
 struct SettingsView: View {
@@ -40,11 +40,11 @@ struct SettingsView: View {
                 cacheSection
                 demoSection
             }
-            .navigationTitle(String(localized: "Settings"))
+            .navigationTitle(L10n.t("Settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(String(localized: "Done")) {
+                    Button(L10n.t("Done")) {
                         vm.saveSettings()
                         dismiss()
                     }
@@ -79,15 +79,15 @@ struct SettingsView: View {
                         .font(.title2)
                         .foregroundStyle(.pink)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "Support the Author"))
+                        Text(L10n.t("Support the Author"))
                             .font(.headline)
-                        Text(String(localized: "Any tip removes ads forever."))
+                        Text(L10n.t("Any tip removes ads forever."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
                     if vm.adFree.isAdFree {
-                        Text(String(localized: "Ad-free"))
+                        Text(L10n.t("Ad-free"))
                             .font(.caption)
                             .foregroundStyle(.green)
                     } else if let badge = vm.tipStore.badgeEmoji {
@@ -131,7 +131,7 @@ struct SettingsView: View {
                         in: AppleSpeechRate.multiplierRange,
                         step: 0.05
                     )
-                    Text(String(format: NSLocalizedString("%.2fx", bundle: .main, comment: ""),
+                    Text(String(format: L10n.t("%.2fx"),
                                 vm.settings.appleSpeakingRate))
                         .monospacedDigit()
                 }
@@ -147,7 +147,7 @@ struct SettingsView: View {
                         infoBodyKey: "setting.info.speaking_rate.body"
                     )
                     Slider(value: $vm.settings.googleSpeakingRate, in: 0.5...2.0, step: 0.05)
-                    Text(String(format: NSLocalizedString("%.2fx", bundle: .main, comment: ""),
+                    Text(String(format: L10n.t("%.2fx"),
                                 vm.settings.googleSpeakingRate))
                         .monospacedDigit()
                 }
@@ -155,14 +155,14 @@ struct SettingsView: View {
 
             if vm.settings.selectedProviderID == .azureNeural {
                 azureKeyField
-                TextField(String(localized: "Region placeholder"), text: $vm.settings.azureRegion)
+                TextField(L10n.t("Region placeholder"), text: $vm.settings.azureRegion)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
             }
 
             testButton
         } header: {
-            Text(String(localized: "TTS Provider"))
+            Text(L10n.t("TTS Provider"))
         }
         .accessibilityIdentifier("provider-settings-section")
     }
@@ -172,14 +172,14 @@ struct SettingsView: View {
             Text("API Key")
             Spacer()
             if showGoogleKey {
-                TextField(String(localized: "Enter key"), text: $googleKeyInput)
+                TextField(L10n.t("Enter key"), text: $googleKeyInput)
                     .multilineTextAlignment(.trailing)
                     .textContentType(.password)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .onSubmit { saveGoogleKey() }
             } else {
-                SecureField(String(localized: "Enter key"), text: $googleKeyInput)
+                SecureField(L10n.t("Enter key"), text: $googleKeyInput)
                     .multilineTextAlignment(.trailing)
                     .onSubmit { saveGoogleKey() }
             }
@@ -193,17 +193,17 @@ struct SettingsView: View {
 
     private var azureKeyField: some View {
         HStack {
-            Text(String(localized: "Subscription Key"))
+            Text(L10n.t("Subscription Key"))
             Spacer()
             if showAzureKey {
-                TextField(String(localized: "Enter key"), text: $azureKeyInput)
+                TextField(L10n.t("Enter key"), text: $azureKeyInput)
                     .multilineTextAlignment(.trailing)
                     .textContentType(.password)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                     .onSubmit { saveAzureKey() }
             } else {
-                SecureField(String(localized: "Enter key"), text: $azureKeyInput)
+                SecureField(L10n.t("Enter key"), text: $azureKeyInput)
                     .multilineTextAlignment(.trailing)
                     .onSubmit { saveAzureKey() }
             }
@@ -222,7 +222,7 @@ struct SettingsView: View {
             } label: {
                 HStack {
                     if isTesting { ProgressView().scaleEffect(0.8) }
-                    Text(String(localized: "Test Phrase"))
+                    Text(L10n.t("Test Phrase"))
                 }
             }
             .disabled(isTesting)
@@ -272,7 +272,7 @@ struct SettingsView: View {
                 .pickerStyle(.menu)
             }
         } header: {
-            Text(String(localized: "Language"))
+            Text(L10n.t("Language"))
         }
         .accessibilityIdentifier("language-settings-section")
     }
@@ -286,11 +286,11 @@ struct SettingsView: View {
                     .environmentObject(vm)
             } label: {
                 HStack {
-                    Label(String(localized: "Character Voices"), systemImage: "person.2")
+                    Label(L10n.t("Character Voices"), systemImage: "person.2")
                     Spacer()
                     let count = vm.voiceMapping.allMappedNames.count
                     if count > 0 {
-                        Text(String(format: NSLocalizedString("%d assigned", bundle: .main, comment: ""), count))
+                        Text(String(format: L10n.t("%d assigned"), count))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -319,7 +319,7 @@ struct SettingsView: View {
                         value: $vm.settings.ocrFPS, in: 1...15, step: 1)
             }
         } header: {
-            Text(String(localized: "OCR"))
+            Text(L10n.t("OCR"))
         }
     }
 
@@ -368,7 +368,7 @@ struct SettingsView: View {
                 )
             }
         } header: {
-            Text(String(localized: "Stabilizer"))
+            Text(L10n.t("Stabilizer"))
         }
     }
 
@@ -410,7 +410,7 @@ struct SettingsView: View {
                 )
             }
         } header: {
-            Text(String(localized: "Speech Queue"))
+            Text(L10n.t("Speech Queue"))
         }
     }
 
@@ -419,13 +419,13 @@ struct SettingsView: View {
     private var audioSection: some View {
         Section {
             HStack {
-                Text(String(localized: "Choose Bluetooth Speaker"))
+                Text(L10n.t("Choose Bluetooth Speaker"))
                 Spacer()
                 AudioRoutePickerButton()
                     .frame(width: 44, height: 32)
             }
         } header: {
-            Text(String(localized: "Audio"))
+            Text(L10n.t("Audio"))
         }
     }
 
@@ -443,11 +443,11 @@ struct SettingsView: View {
                     infoBodyKey: "setting.info.cache.body"
                 )
             }
-            Button(String(localized: "Clear Cache"), role: .destructive) {
+            Button(L10n.t("Clear Cache"), role: .destructive) {
                 vm.cache.clear()
             }
         } header: {
-            Text(String(localized: "Cache"))
+            Text(L10n.t("Cache"))
         }
     }
 
@@ -463,7 +463,7 @@ struct SettingsView: View {
                 )
             }
             if vm.settings.demoModeEnabled {
-                Text(String(localized: "Demo mode description"))
+                Text(L10n.t("Demo mode description"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -475,12 +475,12 @@ struct SettingsView: View {
                 )
             }
             if vm.settings.showDebugOverlay {
-                Text(String(localized: "Debug overlay description"))
+                Text(L10n.t("Debug overlay description"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         } header: {
-            Text(String(localized: "Demo Mode"))
+            Text(L10n.t("Demo Mode"))
         }
     }
 
@@ -522,12 +522,12 @@ struct SettingsView: View {
             do {
                 vm.applyAPIKeys()
                 guard let provider = vm.activeTTSProvider else {
-                    testResult = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
-                                       NSLocalizedString("Provider not configured", bundle: .main, comment: ""))
+                    testResult = String(format: L10n.t("Test failed: %@"),
+                                       L10n.t("Provider not configured"))
                     isTesting = false
                     return
                 }
-                let phrase = NSLocalizedString("Test audio phrase", bundle: .main, comment: "")
+                let phrase = L10n.t("Test audio phrase")
                 let data: Data
                 do {
                     data = try await provider.synthesize(text: phrase)
@@ -541,17 +541,17 @@ struct SettingsView: View {
                         detail: "TTS fallback to Apple: \(error.localizedDescription)"
                     ))
                     data = try await apple.synthesize(text: phrase)
-                    testResult = String(format: NSLocalizedString("Test OK: %d KB", bundle: .main, comment: ""),
+                    testResult = String(format: L10n.t("Test OK: %d KB"),
                                         data.count / 1024) + " [Apple fallback]"
                     try await AudioSessionManager.shared.play(data: data)
                     isTesting = false
                     return
                 }
                 try await AudioSessionManager.shared.play(data: data)
-                testResult = String(format: NSLocalizedString("Test OK: %d KB", bundle: .main, comment: ""),
+                testResult = String(format: L10n.t("Test OK: %d KB"),
                                     data.count / 1024)
             } catch {
-                testResult = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
+                testResult = String(format: L10n.t("Test failed: %@"),
                                     error.localizedDescription)
             }
             isTesting = false

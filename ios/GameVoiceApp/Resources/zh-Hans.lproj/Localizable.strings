@@ -35,7 +35,7 @@
 "Demo mode description" = "测试字幕图像将被送入OCR流水线，而非摄像头。";
 "Done" = "完成";
 "Download More Voices" = "下载更多语音";
-"Download more voices hint" = "此语言安装的语音少于 2 个。请在“设置 > 辅助功能 > 朗读内容 > 声音”中下载更多。";
+"Download more voices hint" = "此语言安装的语音少于 2 个。请在“设置 > 辅助功能 > 阅读与朗读 (Read & Speak) > 声音”中下载更多。";
 "Dropped" = "已丢弃";
 "Enhanced" = "增强";
 "Enter key" = "输入密钥";
@@ -66,6 +66,7 @@
 "OCR" = "OCR";
 "OCR → Synth Start" = "OCR → 合成开始";
 "OCR: %d ms" = "OCR: %d毫秒";
+"OK" = "好";
 "Open Settings" = "打开设置";
 "Premium" = "高级";
 "Presets" = "预设";
@@ -118,7 +119,7 @@
 "Updated %d voice(s) for %@" = "已为 %@ 更新 %d 个语音";
 "Vision OCR: %@ not supported on this device." = "Vision OCR：%@ 在此设备上不受支持。";
 "Voice" = "声音";
-"Voice download path" = "设置 > 辅助功能 > 朗读内容 > 声音 > %@";
+"Voice download path" = "设置 > 辅助功能 > 阅读与朗读 (Read & Speak) > 声音 > %@";
 "Voice filter" = "语音筛选";
 "Voice filter: All" = "全部";
 "Voice gender: Female" = "女声";

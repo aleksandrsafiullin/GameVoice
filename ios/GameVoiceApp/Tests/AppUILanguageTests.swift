@@ -105,4 +105,31 @@ final class AppUILanguageTests: XCTestCase {
         XCTAssertFalse(AppUILanguage.russian.isRTL)
         XCTAssertFalse(AppUILanguage.system.isRTL)
     }
+
+    /// Live in-app switch must change a known UI string without relaunch.
+    /// Uses L10n.t + pinned .lproj (the device path), not String(localized:).
+    @MainActor
+    func testLiveLanguageSwitchChangesKnownString() {
+        let suite = "AppUILanguageTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let appBundle = Bundle(for: AppViewModel.self)
+
+        let store = AppLanguageStore(
+            defaults: defaults,
+            preferredLanguages: ["ru-RU"],
+            appBundle: appBundle
+        )
+
+        store.selection = .russian
+        XCTAssertEqual(L10n.t("Settings"), "Настройки")
+        XCTAssertEqual(L10n.t("Start"), "Старт")
+
+        store.selection = .english
+        XCTAssertEqual(L10n.t("Settings"), "Settings")
+        XCTAssertEqual(L10n.t("Start"), "Start")
+
+        store.selection = .french
+        XCTAssertEqual(L10n.t("Settings"), "Paramètres")
+    }
 }

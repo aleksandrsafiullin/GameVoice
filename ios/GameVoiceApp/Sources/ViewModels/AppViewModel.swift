@@ -9,8 +9,8 @@ final class AppViewModel: ObservableObject {
     // MARK: - Published state
     @Published var isRunning: Bool = false
     @Published var lastSubtitle: String = ""
-    @Published var statusMessage: String = String(localized: "Ready")
-    @Published var routeDescription: String = String(localized: "Speaker")
+    @Published var statusMessage: String = L10n.t("Ready")
+    @Published var routeDescription: String = L10n.t("Speaker")
     @Published var languageError: String? = nil
 
     // MARK: - Settings
@@ -147,7 +147,7 @@ final class AppViewModel: ObservableObject {
         // Check selected language Vision support
         let langCode = settings.subtitleLanguage.visionLanguage
         if !ocrService.checkLanguageSupport(langCode) {
-            languageError = String(format: NSLocalizedString("Vision OCR: %@ not supported on this device.", bundle: .main, comment: ""), langCode)
+            languageError = String(format: L10n.t("Vision OCR: %@ not supported on this device."), langCode)
         }
         // Request ATT only if not ad-free (no ads = no tracking needed)
         if !adFree.isAdFree {
@@ -275,7 +275,7 @@ final class AppViewModel: ObservableObject {
             stabilizer.unmarkSpoken(item.normalized)
             stats.record(PipelineEvent(kind: .error, text: item.text, detail: error.localizedDescription))
             Task { @MainActor in
-                self?.statusMessage = String(format: NSLocalizedString("TTS Error: %@", bundle: .main, comment: ""), error.localizedDescription)
+                self?.statusMessage = String(format: L10n.t("TTS Error: %@"), error.localizedDescription)
             }
         }
 
@@ -302,7 +302,7 @@ final class AppViewModel: ObservableObject {
                 } else {
                     prov = provider
                 }
-                guard let prov else { throw TTSError.notConfigured(NSLocalizedString("No TTS provider", bundle: .main, comment: "")) }
+                guard let prov else { throw TTSError.notConfigured(L10n.t("No TTS provider")) }
                 // Report the actual Apple voice identifier used
                 let resolvedID: String
                 if let apple = prov as? AppleTTSProvider {
@@ -327,7 +327,7 @@ final class AppViewModel: ObservableObject {
                     stats.record(PipelineEvent(kind: .error, text: item.text,
                                                detail: "TTS fallback to Apple: \(detail)"))
                     Task { @MainActor in
-                        self?.statusMessage = String(format: NSLocalizedString("TTS Error: %@", bundle: .main, comment: ""), detail)
+                        self?.statusMessage = String(format: L10n.t("TTS Error: %@"), detail)
                         self?.debugInfo.lastTTSVoiceID = appleFallback.selectedVoiceIdentifier ?? "apple-fallback"
                     }
                     let lang = String((item.voiceAssignment?.languageCode.isEmpty == false
@@ -354,7 +354,7 @@ final class AppViewModel: ObservableObject {
 
         isRunning = true
         IdleTimerController.shared.updateSession(running: true)
-        statusMessage = String(localized: "Capturing subtitles\u{2026}")
+        statusMessage = L10n.t("Capturing subtitles\u{2026}")
     }
 
     func stop() {
@@ -367,7 +367,7 @@ final class AppViewModel: ObservableObject {
 #endif
         isRunning = false
         IdleTimerController.shared.updateSession(running: false)
-        statusMessage = String(localized: "Stopped")
+        statusMessage = L10n.t("Stopped")
     }
 
     // MARK: - Frame processing
@@ -467,7 +467,7 @@ final class AppViewModel: ObservableObject {
         cameraService?.switchLens(kind) { [weak self] ok in
             guard let self else { return }
             if !ok {
-                self.statusMessage = String(localized: "Lens unavailable")
+                self.statusMessage = L10n.t("Lens unavailable")
             } else if let match = self.availableLenses.first(where: { $0.kind == kind }) {
                 self.debugInfo.lensLabel = match.label
             }
@@ -628,14 +628,14 @@ final class AppViewModel: ObservableObject {
     private func updateRouteDescription() {
         let route = AVAudioSession.sharedInstance().currentRoute
         let outputs = route.outputs.map { $0.portName }.joined(separator: ", ")
-        routeDescription = outputs.isEmpty ? String(localized: "No audio output") : outputs
+        routeDescription = outputs.isEmpty ? L10n.t("No audio output") : outputs
     }
 
     /// Re-resolve strings that were baked at assignment time (status / route).
     /// Called when the in-app UI language changes (Bundle override already applied).
     func relocalizeUserFacingStrings() {
         if !isRunning {
-            statusMessage = String(localized: "Ready")
+            statusMessage = L10n.t("Ready")
         }
         updateRouteDescription()
     }

@@ -35,7 +35,7 @@
 "Demo mode description" = "Les images de sous-titres de test sont envoyées au pipeline OCR à la place de la caméra.";
 "Done" = "Terminé";
 "Download More Voices" = "Télécharger plus de voix";
-"Download more voices hint" = "Moins de 2 voix installées pour cette langue. Téléchargez-en d’autres dans Réglages > Accessibilité > Contenu parlé > Voix.";
+"Download more voices hint" = "Moins de 2 voix installées pour cette langue. Téléchargez-en d’autres dans Réglages > Accessibilité > Lecture et énonciation (Read & Speak) > Voix.";
 "Dropped" = "Supprimé";
 "Enhanced" = "Améliorée";
 "Enter key" = "Entrez la clé";
@@ -66,6 +66,7 @@
 "OCR" = "OCR";
 "OCR → Synth Start" = "OCR → Début synthèse";
 "OCR: %d ms" = "OCR : %d ms";
+"OK" = "OK";
 "Open Settings" = "Ouvrir Réglages";
 "Premium" = "Premium";
 "Presets" = "Préréglages";
@@ -118,7 +119,7 @@
 "Updated %d voice(s) for %@" = "%d voix mise(s) à jour pour %@";
 "Vision OCR: %@ not supported on this device." = "Vision OCR : %@ non pris en charge sur cet appareil.";
 "Voice" = "Voix";
-"Voice download path" = "Réglages > Accessibilité > Contenu parlé > Voix > %@";
+"Voice download path" = "Réglages > Accessibilité > Lecture et énonciation (Read & Speak) > Voix > %@";
 "Voice filter" = "Filtre de voix";
 "Voice filter: All" = "Toutes";
 "Voice gender: Female" = "Femme";

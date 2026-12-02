@@ -26,7 +26,7 @@ struct VoicePickerView: View {
         List {
             if providerID == .apple {
                 Section {
-                    Button(String(localized: "Download More Voices")) {
+                    Button(L10n.t("Download More Voices")) {
                         showDownloadHelp = true
                     }
                 }
@@ -35,9 +35,9 @@ struct VoicePickerView: View {
             Section {
                 // Plain All / Male / Female — no title label (avoids truncation).
                 Picker(selection: $filter) {
-                    Text(String(localized: "All")).tag(VoiceCatalogSort.GenderFilter.all)
-                    Text(String(localized: "Male")).tag(VoiceCatalogSort.GenderFilter.male)
-                    Text(String(localized: "Female")).tag(VoiceCatalogSort.GenderFilter.female)
+                    Text(L10n.t("All")).tag(VoiceCatalogSort.GenderFilter.all)
+                    Text(L10n.t("Male")).tag(VoiceCatalogSort.GenderFilter.male)
+                    Text(L10n.t("Female")).tag(VoiceCatalogSort.GenderFilter.female)
                 } label: {
                     EmptyView()
                 }
@@ -51,7 +51,7 @@ struct VoicePickerView: View {
                 if isLoading {
                     HStack {
                         ProgressView()
-                        Text(String(localized: "Loading voices…"))
+                        Text(L10n.t("Loading voices…"))
                             .foregroundStyle(.secondary)
                     }
                 } else if let loadError {
@@ -59,7 +59,7 @@ struct VoicePickerView: View {
                         .foregroundStyle(.red)
                         .font(.caption)
                 } else if displayedVoices.isEmpty {
-                    Text(String(localized: "Voice not installed"))
+                    Text(L10n.t("Voice not installed"))
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(displayedVoices, id: \.identifier) { voice in
@@ -68,11 +68,11 @@ struct VoicePickerView: View {
                 }
             }
         }
-        .navigationTitle(String(localized: "Select Voice"))
+        .navigationTitle(L10n.t("Select Voice"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(String(localized: "Done")) { dismiss() }
+                Button(L10n.t("Done")) { dismiss() }
             }
         }
         .onAppear { Task { await refreshVoices() } }
@@ -85,13 +85,12 @@ struct VoicePickerView: View {
         .onChange(of: vm.settings.selectedProviderID) { _, _ in
             Task { await refreshVoices() }
         }
-        .alert(String(localized: "Download More Voices"), isPresented: $showDownloadHelp) {
-            Button(String(localized: "Open Settings")) { openSettings() }
-            Button(String(localized: "Done"), role: .cancel) {}
+        .alert(L10n.t("Download More Voices"), isPresented: $showDownloadHelp) {
+            // No deep link to Accessibility > Read & Speak; UIApplication.openSettingsURLString
+            // only opens this app's settings page, so we don't offer a misleading button.
+            Button(L10n.t("OK"), role: .cancel) {}
         } message: {
-            Text(String(format: NSLocalizedString(
-                "Voice download path", bundle: .main, comment: ""
-            ), vm.settings.subtitleLanguage.displayName))
+            Text(String(format: L10n.t("Voice download path"), vm.settings.subtitleLanguage.displayName))
         }
     }
 
@@ -116,7 +115,7 @@ struct VoicePickerView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 4))
             }
             Spacer()
-            Button(String(localized: "Preview")) {
+            Button(L10n.t("Preview")) {
                 preview(voice)
             }
             .buttonStyle(.bordered)
@@ -137,10 +136,10 @@ struct VoicePickerView: View {
 
     private func qualityBadge(_ rank: Int) -> String {
         switch rank {
-        case 4: return String(localized: "Premium")
-        case 3: return String(localized: "Enhanced")
-        case 2: return String(localized: "WaveNet")
-        default: return String(localized: "Standard")
+        case 4: return L10n.t("Premium")
+        case 3: return L10n.t("Enhanced")
+        case 2: return L10n.t("WaveNet")
+        default: return L10n.t("Standard")
         }
     }
 
@@ -210,7 +209,7 @@ struct VoicePickerView: View {
                         kind: .error, text: voice.name,
                         detail: "Preview failed: \(error.localizedDescription)"
                     ))
-                    vm.statusMessage = String(format: NSLocalizedString("TTS Error: %@", bundle: .main, comment: ""),
+                    vm.statusMessage = String(format: L10n.t("TTS Error: %@"),
                                               error.localizedDescription)
                 }
             }
@@ -218,10 +217,6 @@ struct VoicePickerView: View {
         }
     }
 
-    private func openSettings() {
-        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-        UIApplication.shared.open(url)
-    }
 }
 
 // MARK: - Pure helpers (unit-tested)

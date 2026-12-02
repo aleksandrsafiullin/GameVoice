@@ -49,7 +49,7 @@ struct SubtitleRegionOverlay: View {
                     .position(x: rect.midX, y: rect.midY)
                     .allowsHitTesting(false)
 
-                Text(String(localized: "Subtitle Region"))
+                Text(L10n.t("Subtitle Region"))
                     .font(.caption2)
                     .foregroundStyle(.yellow)
                     .padding(2)

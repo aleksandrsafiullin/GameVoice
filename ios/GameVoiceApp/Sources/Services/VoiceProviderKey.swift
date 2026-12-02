@@ -399,7 +399,7 @@ extension AppViewModel {
             )
             let langLabel = result.note ?? lang.displayName
             settings.voiceLanguageNote = String(
-                format: NSLocalizedString("Updated %d voice(s) for %@", bundle: .main, comment: ""),
+                format: L10n.t("Updated %d voice(s) for %@"),
                 result.replacedCount, langLabel
             )
             settingsStore.save(settings)

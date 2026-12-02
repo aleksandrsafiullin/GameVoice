@@ -15,7 +15,7 @@ final class ScreenshotSimulation {
     func start() {
         guard let vm else { return }
         vm.isRunning = true
-        vm.statusMessage = String(localized: "Capturing subtitles\u{2026}")
+        vm.statusMessage = L10n.t("Capturing subtitles\u{2026}")
         applyLine(at: 0)
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 2.8, repeats: true) { [weak self] _ in

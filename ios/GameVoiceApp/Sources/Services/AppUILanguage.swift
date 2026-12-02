@@ -98,39 +98,60 @@ enum AppUILanguageResolver {
     }
 }
 
-// MARK: - Live Bundle.main override
+// MARK: - Live localization (explicit .lproj lookup)
+//
+// Root cause of the device bug: `String(localized:)` / String Catalog lookup follows
+// system preferred languages and does **not** reliably go through a Bundle.main
+// `localizedString(forKey:)` swizzle on current iOS. Pinning AppleLanguages alone
+// is also flaky without relaunch. Every UI string must resolve via `L10n.t`, which
+// reads the chosen `.lproj` Bundle directly.
 
-/// Routes `Bundle.main.localizedString` (and thus `String(localized:)` /
-/// `NSLocalizedString`) through the chosen `.lproj` without restarting.
 enum AppLanguageBundleOverride {
-    fileprivate(set) static var current: Bundle?
-    private static var didSwizzle = false
+    /// Active `.lproj` (nil = System → prefer AppleLanguages / Bundle.main).
+    private(set) static var current: Bundle?
+    /// App bundle that owns the `.lproj` folders (usually `.main` on device).
+    private(set) static var appBundle: Bundle = .main
+    private static let appleLanguagesKey = "AppleLanguages"
 
     static func apply(languageCode: String?, appBundle: Bundle = .main) {
-        installIfNeeded(on: appBundle)
+        self.appBundle = appBundle
         if let languageCode,
            let path = appBundle.path(forResource: languageCode, ofType: "lproj"),
            let bundle = Bundle(path: path) {
             current = bundle
+            // Helps Bundle.preferredLocalizations / some system APIs; L10n does not rely on it.
+            UserDefaults.standard.set([languageCode], forKey: appleLanguagesKey)
         } else {
-            // System: clear override so Bundle uses AppleLanguages / preferred.
             current = nil
+            UserDefaults.standard.removeObject(forKey: appleLanguagesKey)
         }
     }
 
-    private static func installIfNeeded(on appBundle: Bundle) {
-        guard !didSwizzle else { return }
-        object_setClass(appBundle, LanguageAwareBundle.self)
-        didSwizzle = true
+    /// Bundle used for string lookup right now.
+    static func activeStringsBundle(
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> Bundle {
+        if let current { return current }
+        return AppUILanguageResolver.stringsBundle(
+            for: .system,
+            appBundle: appBundle,
+            preferredLanguages: preferredLanguages
+        )
     }
 }
 
-private final class LanguageAwareBundle: Bundle, @unchecked Sendable {
-    override func localizedString(forKey key: String, value: String?, table tableName: String?) -> String {
-        if let override = AppLanguageBundleOverride.current {
-            return override.localizedString(forKey: key, value: value, table: tableName)
-        }
-        return super.localizedString(forKey: key, value: value, table: tableName)
+/// In-app localization entry point — always hits the pinned `.lproj`.
+enum L10n {
+    static func t(_ key: String) -> String {
+        let bundle = AppLanguageBundleOverride.activeStringsBundle()
+        let value = bundle.localizedString(forKey: key, value: "<<<MISSING>>>", table: nil)
+        if value != "<<<MISSING>>>" { return value }
+        // Fall back to main / catalog so missing keys still show something.
+        return Bundle.main.localizedString(forKey: key, value: key, table: nil)
+    }
+
+    static func format(_ key: String, _ arguments: CVarArg...) -> String {
+        String(format: t(key), locale: Locale.current, arguments: arguments)
     }
 }
 
@@ -150,9 +171,11 @@ final class AppLanguageStore: ObservableObject {
 
     init(
         defaults: UserDefaults = .standard,
-        preferredLanguages: [String] = Locale.preferredLanguages
+        preferredLanguages: [String] = Locale.preferredLanguages,
+        appBundle: Bundle = .main
     ) {
         self.defaults = defaults
+        self.appBundle = appBundle
         var initial = defaults.string(forKey: AppUILanguageResolver.defaultsKey) ?? AppUILanguage.system.rawValue
 #if DEBUG
         if let forced = ScreenshotMode.forcedUILanguageCode,
@@ -168,6 +191,7 @@ final class AppLanguageStore: ObservableObject {
 
     /// Injected for tests; production uses `Locale.preferredLanguages`.
     var preferredLanguages: [String]
+    private let appBundle: Bundle
 
     var resolvedLanguageCode: String {
         AppUILanguageResolver.resolvedCode(for: selection, preferredLanguages: preferredLanguages)
@@ -187,13 +211,13 @@ final class AppLanguageStore: ObservableObject {
     var stringsBundle: Bundle {
         AppUILanguageResolver.stringsBundle(
             for: selection,
-            appBundle: .main,
+            appBundle: appBundle,
             preferredLanguages: preferredLanguages
         )
     }
 
     private func applyOverride() {
-        // Only pin Bundle when user picked a concrete language; System stays nil.
-        AppLanguageBundleOverride.apply(languageCode: selection.languageCode)
+        // Only pin Bundle when user picked a concrete language; System stays nil override.
+        AppLanguageBundleOverride.apply(languageCode: selection.languageCode, appBundle: appBundle)
     }
 }

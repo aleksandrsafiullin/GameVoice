@@ -104,7 +104,7 @@ final class BundleLocalizationTests: XCTestCase {
                           userInfo: [NSLocalizedDescriptionKey: "Cannot enumerate \(sources.path)"])
         }
         let localizedRE = try NSRegularExpression(
-            pattern: #"(?:String\s*\(\s*localized\s*:\s*|NSLocalizedString\s*\(\s*)"([^"\\]*(?:\\.[^"\\]*)*)""#
+            pattern: #"(?:L10n\s*\.\s*t\s*\(\s*|String\s*\(\s*localized\s*:\s*|NSLocalizedString\s*\(\s*)"([^"\\]*(?:\\.[^"\\]*)*)""#
         )
         let infoRE = try NSRegularExpression(
             pattern: #"(?:infoTitleKey|infoBodyKey|titleKey|bodyKey|labelKey)\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)""#

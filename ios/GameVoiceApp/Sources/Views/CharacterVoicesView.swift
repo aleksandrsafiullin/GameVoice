@@ -29,7 +29,7 @@ struct CharacterVoicesView: View {
             unknownSpeakersSection
             presetSection
         }
-        .navigationTitle(String(localized: "Character Voices"))
+        .navigationTitle(L10n.t("Character Voices"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("character-voices-screen")
         .onAppear { vm.rebuildVoiceProviders() }
@@ -37,7 +37,7 @@ struct CharacterVoicesView: View {
 
     private var voiceDownloadHintSection: some View {
         Section {
-            Text(String(localized: "Download more voices hint"))
+            Text(L10n.t("Download more voices hint"))
                 .font(.caption)
                 .foregroundStyle(.orange)
         }
@@ -46,9 +46,9 @@ struct CharacterVoicesView: View {
     // MARK: - Narrator
 
     private var narratorSection: some View {
-        Section(String(localized: "Narrator (nil speaker)")) {
+        Section(L10n.t("Narrator (nil speaker)")) {
             characterContent(
-                title: String(localized: "Narrator"),
+                title: L10n.t("Narrator"),
                 assignment: vm.voiceMapping.narrator,
                 key: "narrator",
                 onSelect: { voice in
@@ -62,10 +62,10 @@ struct CharacterVoicesView: View {
     // MARK: - Mapped characters
 
     private var mappedCharactersSection: some View {
-        Section(String(localized: "Characters")) {
+        Section(L10n.t("Characters")) {
             let all = vm.voiceMapping.allMappedNames
             if all.isEmpty {
-                Text(String(localized: "No characters yet"))
+                Text(L10n.t("No characters yet"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
@@ -116,7 +116,7 @@ struct CharacterVoicesView: View {
                 )
             } label: {
                 HStack {
-                    Text(String(localized: "Select Voice"))
+                    Text(L10n.t("Select Voice"))
                     Spacer()
                     Text(shortVoiceName(assignment))
                         .foregroundStyle(.secondary)
@@ -155,10 +155,10 @@ struct CharacterVoicesView: View {
 
     private func qualityBadge(_ rank: Int) -> String {
         switch rank {
-        case 4: return String(localized: "Premium")
-        case 3: return String(localized: "Enhanced")
-        case 2: return String(localized: "WaveNet")
-        default: return String(localized: "Standard")
+        case 4: return L10n.t("Premium")
+        case 3: return L10n.t("Enhanced")
+        case 2: return L10n.t("WaveNet")
+        default: return L10n.t("Standard")
         }
     }
 
@@ -171,11 +171,10 @@ struct CharacterVoicesView: View {
     }
 
     private func previewPhrase(for title: String) -> String {
-        if title == String(localized: "Narrator") {
-            return NSLocalizedString("Narrator test phrase", bundle: .main, comment: "")
+        if title == L10n.t("Narrator") {
+            return L10n.t("Narrator test phrase")
         }
-        return String(format: NSLocalizedString("Character test phrase: %@",
-                                                bundle: .main, comment: ""), title)
+        return String(format: L10n.t("Character test phrase: %@"), title)
     }
 
     // MARK: - Unknown speakers
@@ -184,7 +183,7 @@ struct CharacterVoicesView: View {
         let unknown = vm.voiceMapping.unknownSpeakers
         return Group {
             if !unknown.isEmpty {
-                Section(String(localized: "Unknown Characters")) {
+                Section(L10n.t("Unknown Characters")) {
                     ForEach(unknown, id: \.self) { name in
                         unknownRow(name: name)
                     }
@@ -205,7 +204,7 @@ struct CharacterVoicesView: View {
             VStack(alignment: .leading) {
                 Text(name)
                     .fontWeight(.medium)
-                Text(String(localized: "Voice not assigned"))
+                Text(L10n.t("Voice not assigned"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -220,7 +219,7 @@ struct CharacterVoicesView: View {
                     }
                 )
             } label: {
-                Text(String(localized: "Assign"))
+                Text(L10n.t("Assign"))
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.small)
@@ -230,11 +229,11 @@ struct CharacterVoicesView: View {
     // MARK: - Preset
 
     private var presetSection: some View {
-        Section(String(localized: "Presets")) {
-            Button(String(localized: "Load GTA VI Preset")) {
+        Section(L10n.t("Presets")) {
+            Button(L10n.t("Load GTA VI Preset")) {
                 Task { await loadGtaVIPreset() }
             }
-            Button(String(localized: "Reset All Voices"), role: .destructive) {
+            Button(L10n.t("Reset All Voices"), role: .destructive) {
                 for entry in vm.voiceMapping.allMappedNames {
                     vm.voiceMapping.removeAssignment(for: entry.normalizedName)
                 }
@@ -282,7 +281,7 @@ struct CharacterVoicesView: View {
             } label: {
                 HStack(spacing: 4) {
                     if previewingKey == key { ProgressView().scaleEffect(0.7) }
-                    Text(String(localized: "Preview"))
+                    Text(L10n.t("Preview"))
                 }
             }
             .disabled(previewingKey == key)
@@ -303,8 +302,8 @@ struct CharacterVoicesView: View {
                     prov = vm.voiceProviders[pKey]
                 }
                 guard let prov else {
-                    previewResult[key] = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
-                                             NSLocalizedString("Provider not found", bundle: .main, comment: ""))
+                    previewResult[key] = String(format: L10n.t("Test failed: %@"),
+                                             L10n.t("Provider not found"))
                     previewingKey = nil
                     return
                 }
@@ -333,10 +332,10 @@ struct CharacterVoicesView: View {
                 } else {
                     voiceNote = assignment.voiceID
                 }
-                previewResult[key] = String(format: NSLocalizedString("Test OK: %d KB", bundle: .main, comment: ""),
+                previewResult[key] = String(format: L10n.t("Test OK: %d KB"),
                                          data.count / 1024) + " [\(voiceNote)]"
             } catch {
-                previewResult[key] = String(format: NSLocalizedString("Test failed: %@", bundle: .main, comment: ""),
+                previewResult[key] = String(format: L10n.t("Test failed: %@"),
                                          error.localizedDescription)
             }
             previewingKey = nil

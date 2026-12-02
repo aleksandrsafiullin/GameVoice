@@ -133,7 +133,7 @@ struct ContentView: View {
         let pid = vm.settings.selectedProviderID.rawValue
         var rows: [(String, String)] = []
         if vm.voiceMapping.narrator.providerID == pid {
-            rows.append((String(localized: "Narrator"), shortVoiceName(vm.voiceMapping.narrator)))
+            rows.append((L10n.t("Narrator"), shortVoiceName(vm.voiceMapping.narrator)))
         }
         for entry in vm.voiceMapping.allMappedNames.prefix(6)
         where entry.assignment.providerID == pid {
@@ -236,7 +236,7 @@ struct ContentView: View {
                 } label: {
                     HStack {
                         Image(systemName: vm.isRunning ? "stop.fill" : "play.fill")
-                        Text(vm.isRunning ? String(localized: "Stop") : String(localized: "Start"))
+                        Text(vm.isRunning ? L10n.t("Stop") : L10n.t("Start"))
                             .fontWeight(.semibold)
                     }
                     .frame(minWidth: 120)

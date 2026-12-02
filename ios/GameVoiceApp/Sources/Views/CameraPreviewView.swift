@@ -37,7 +37,7 @@ struct CameraPreviewView: UIViewRepresentable {
         guard let camera = vm.cameraService else { return view }
         camera.requestPermissionAndStart { granted in
             if !granted {
-                DispatchQueue.main.async { vm.statusMessage = String(localized: "Camera access denied") }
+                DispatchQueue.main.async { vm.statusMessage = L10n.t("Camera access denied") }
             }
         }
         return view
