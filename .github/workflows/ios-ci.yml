@@ -11,6 +11,11 @@ on:
       - "ios/**"
       - ".github/workflows/ios-ci.yml"
 
+# Avoid stacking cancelled macos jobs when the PR head moves quickly.
+concurrency:
+  group: ios-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # ─────────────────────────────────────────────────────────────────
   # Job 1: Pure-Swift unit tests for GameVoiceCore
@@ -35,9 +40,12 @@ jobs:
 
   # ─────────────────────────────────────────────────────────────────
   # Job 2: Build iOS app for Simulator + OCR integration tests
+  # Serialized after Core so both jobs are less likely to sit queued
+  # on scarce macos-latest runners until GitHub cancels them.
   # ─────────────────────────────────────────────────────────────────
   ios-build-and-test:
     name: Xcode build + OCR integration test
+    needs: unit-tests
     runs-on: macos-latest
     env:
       GAMEVOICE_REPO_ROOT: ${{ github.workspace }}
