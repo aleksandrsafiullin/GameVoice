@@ -100,6 +100,23 @@ jobs:
             CODE_SIGN_ENTITLEMENTS="" \
             DEVELOPMENT_TEAM=""
 
+      # Catches arm64-device type issues (e.g. Float vs Double) that simulator may miss.
+      - name: Build for iphoneos (no sign)
+        working-directory: ios/GameVoiceApp
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project GameVoiceApp.xcodeproj \
+            -scheme GameVoiceApp \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Debug \
+            -clonedSourcePackagesDirPath SourcePackages \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM=""
+
       - name: Run app tests (OCR integration)
         # xcodebuild exits 0 when tests pass or are XCTSkip-ped; non-zero = real failure.
         # No manual exit-code masking needed.
