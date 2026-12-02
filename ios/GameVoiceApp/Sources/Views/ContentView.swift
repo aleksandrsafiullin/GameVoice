@@ -58,6 +58,7 @@ struct ContentView: View {
                         BannerAdView()
                     }
                     .accessibilityIdentifier("main-hud")
+                    .accessibilityValue(UITestMode.isEnabled ? "uitest" : "normal")
                 }
             }
             .ignoresSafeArea(edges: .bottom)

@@ -55,9 +55,9 @@ final class AppViewModel: ObservableObject {
 
     init() {
         var loaded = SettingsStore().load()
+        let uiTest = UITestMode.isEnabled
 #if DEBUG
         let screenshot = ScreenshotMode.isEnabled
-        let uiTest = UITestMode.isEnabled
         self.screenshotModeEnabled = screenshot
         // UITestMode wins when both are set — idle main screen for hit-testing.
         if uiTest {
@@ -66,7 +66,10 @@ final class AppViewModel: ObservableObject {
             ScreenshotMode.applyLaunchOverrides(to: &loaded)
         }
 #else
-        // Release: screenshot / UITest harness is compiled out.
+        // Release: screenshot harness is compiled out; UITestMode still works for CI.
+        if uiTest {
+            UITestMode.applyLaunchOverrides(to: &loaded)
+        }
 #endif
         self.settings = loaded
         self.cache = AudioCache(maxBytes: loaded.cacheMaxMB * 1024 * 1024)
@@ -81,9 +84,9 @@ final class AppViewModel: ObservableObject {
         // AdMob: use real provider only when NOT adFree (and never in screenshot/UITest mode).
         let isAdFreeNow = AdFreeEntitlement.shared.readAny()
 #if DEBUG
-        let hideAdsForScreenshot = screenshotModeEnabled || UITestMode.isEnabled
+        let hideAdsForScreenshot = screenshotModeEnabled || uiTest
 #else
-        let hideAdsForScreenshot = false
+        let hideAdsForScreenshot = uiTest
 #endif
 #if canImport(GoogleMobileAds)
         if isAdFreeNow || hideAdsForScreenshot {
@@ -133,15 +136,11 @@ final class AppViewModel: ObservableObject {
                 self?.cameraPreviewLayer = layer   // triggers CameraPreviewView.updateUIView
             }
         }
-#if DEBUG
-        if UITestMode.isEnabled {
+        if uiTest {
             self.availableLenses = UITestMode.mockLenses
         } else {
             self.availableLenses = CameraLensCatalog.discoverBackLenses()
         }
-#else
-        self.availableLenses = CameraLensCatalog.discoverBackLenses()
-#endif
         // Mirror StoreKit tip diagnostics into the debug overlay.
         self.tipStore.onDiagnostics = { [weak self] requested, count, error, note in
             guard let self else { return }
