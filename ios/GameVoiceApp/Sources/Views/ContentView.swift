@@ -57,8 +57,17 @@ struct ContentView: View {
                         bottomHUD
                         BannerAdView()
                     }
-                    .accessibilityIdentifier("main-hud")
-                    .accessibilityValue(UITestMode.isEnabled ? "uitest" : "normal")
+                    // Do NOT put accessibilityIdentifier/value on this VStack —
+                    // SwiftUI propagates them onto every child and stomps lens/Start ids.
+                    .accessibilityElement(children: .contain)
+
+                    if UITestMode.isEnabled {
+                        Color.clear
+                            .frame(width: 1, height: 1)
+                            .accessibilityIdentifier("uitest-mode-flag")
+                            .accessibilityValue("uitest")
+                            .allowsHitTesting(false)
+                    }
                 }
             }
             .ignoresSafeArea(edges: .bottom)
