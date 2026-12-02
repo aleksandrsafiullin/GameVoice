@@ -10,6 +10,8 @@ on:
     paths:
       - "ios/**"
       - ".github/workflows/ios-ci.yml"
+  # Manual re-queue when path-filter / webhook delivery skips a push.
+  workflow_dispatch:
 
 # Avoid stacking cancelled macos jobs when the PR head moves quickly.
 concurrency:

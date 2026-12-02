@@ -106,3 +106,69 @@ final class SubtitleRegionGestureCoordinatorTests: XCTestCase {
         XCTAssertEqual(vm.settings.subtitleRegion, final)
     }
 }
+
+// MARK: - ROI handle hit-testing (resize must win over move)
+
+final class ROIHandleHitTestTests: XCTestCase {
+    private let rect = CGRect(x: 100, y: 200, width: 200, height: 100)
+
+    func testCornersWinOverEdgesAndMove() {
+        XCTAssertEqual(
+            SubtitleRegionOverlay.hitTest(point: CGPoint(x: 100, y: 200), rect: rect),
+            .topLeft
+        )
+        XCTAssertEqual(
+            SubtitleRegionOverlay.hitTest(point: CGPoint(x: 300, y: 200), rect: rect),
+            .topRight
+        )
+        XCTAssertEqual(
+            SubtitleRegionOverlay.hitTest(point: CGPoint(x: 100, y: 300), rect: rect),
+            .bottomLeft
+        )
+        XCTAssertEqual(
+            SubtitleRegionOverlay.hitTest(point: CGPoint(x: 300, y: 300), rect: rect),
+            .bottomRight
+        )
+    }
+
+    func testCornerHitAreaIsAtLeast44pt() {
+        // 20pt off the corner still inside 44pt handle.
+        XCTAssertEqual(
+            SubtitleRegionOverlay.hitTest(point: CGPoint(x: 100 - 20, y: 200 - 20), rect: rect),
+            .topLeft
+        )
+    }
+
+    func testEdgeMidpointsResize() {
+        XCTAssertEqual(
+            SubtitleRegionOverlay.hitTest(point: CGPoint(x: 200, y: 200), rect: rect),
+            .top
+        )
+        XCTAssertEqual(
+            SubtitleRegionOverlay.hitTest(point: CGPoint(x: 200, y: 300), rect: rect),
+            .bottom
+        )
+        XCTAssertEqual(
+            SubtitleRegionOverlay.hitTest(point: CGPoint(x: 100, y: 250), rect: rect),
+            .left
+        )
+        XCTAssertEqual(
+            SubtitleRegionOverlay.hitTest(point: CGPoint(x: 300, y: 250), rect: rect),
+            .right
+        )
+    }
+
+    func testInteriorIsMove() {
+        XCTAssertEqual(
+            SubtitleRegionOverlay.hitTest(point: CGPoint(x: 200, y: 250), rect: rect),
+            .move
+        )
+    }
+
+    func testOutsideIsNone() {
+        XCTAssertEqual(
+            SubtitleRegionOverlay.hitTest(point: CGPoint(x: 10, y: 10), rect: rect),
+            .none
+        )
+    }
+}
