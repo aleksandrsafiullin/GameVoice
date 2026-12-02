@@ -76,6 +76,7 @@ final class CameraPreviewUIView: UIView {
         isOpaque = true
         backgroundColor = .black
         clipsToBounds = true
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
         orientationObserver = NotificationCenter.default.addObserver(
             forName: UIDevice.orientationDidChangeNotification,
             object: nil,
@@ -111,6 +112,7 @@ final class CameraPreviewUIView: UIView {
         if let orientationObserver {
             NotificationCenter.default.removeObserver(orientationObserver)
         }
+        UIDevice.current.endGeneratingDeviceOrientationNotifications()
     }
 
     /// Attach (or re-attach) the preview layer and force a layout sync.

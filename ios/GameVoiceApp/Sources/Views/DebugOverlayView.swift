@@ -123,18 +123,41 @@ struct DebugOverlayView: View {
     private func roiRectFromVisionROI(in size: CGSize) -> some View {
         if let previewLayer = vm.cameraPreviewLayer, previewLayer.bounds.width > 0 {
             let visionROI = vm.debugInfo.visionROI
-            // Inverse of OCRService.visionROI(.right):
-            //   vision.x = sensor.minY
-            //   vision.y = 1 - sensor.maxX
-            //   vision.w = sensor.height
-            //   vision.h = sensor.width
-            // → sensor.minX = 1 - vision.maxY, sensor.minY = vision.minX
-            let sensorRect = CGRect(
-                x: 1.0 - visionROI.maxY,
-                y: visionROI.minX,
-                width: visionROI.height,
-                height: visionROI.width
-            )
+            // Inverse of OCRService.visionROI for the active roiOrientation.
+            let orient = vm.cameraService?.roiOrientation ?? .right
+            let sensorRect: CGRect
+            switch orient {
+            case .right, .rightMirrored:
+                // vision (minY, 1-maxX, height, width) ← sensor
+                sensorRect = CGRect(
+                    x: 1.0 - visionROI.maxY,
+                    y: visionROI.minX,
+                    width: visionROI.height,
+                    height: visionROI.width
+                )
+            case .down, .downMirrored:
+                sensorRect = CGRect(
+                    x: 1.0 - visionROI.maxX,
+                    y: visionROI.minY,
+                    width: visionROI.width,
+                    height: visionROI.height
+                )
+            case .left, .leftMirrored:
+                sensorRect = CGRect(
+                    x: visionROI.minY,
+                    y: 1.0 - visionROI.maxX,
+                    width: visionROI.height,
+                    height: visionROI.width
+                )
+            default:
+                // .up: only Y flip
+                sensorRect = CGRect(
+                    x: visionROI.minX,
+                    y: 1.0 - visionROI.maxY,
+                    width: visionROI.width,
+                    height: visionROI.height
+                )
+            }
             // Sensor → layer rect (inverse of metadataOutputRectConverted)
             let layerRect = previewLayer.layerRectConverted(fromMetadataOutputRect: sensorRect)
             let layerBounds = previewLayer.bounds

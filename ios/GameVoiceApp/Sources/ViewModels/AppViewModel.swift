@@ -371,9 +371,9 @@ final class AppViewModel: ObservableObject {
         guard let camera = cameraService else { return }
 
         // ── COORDINATE CONVERSION ───────────────────────────────────────────────
-        // Preview + capture follow interface orientation via RotationCoordinator.
-        // Buffers are upright → VNImageRequestHandler uses bufferOrientation (.up).
-        // metadataOutputRectConverted stays sensor-space → visionROI uses roiOrientation.
+        // Capture buffers stay raw (sensor landscape). Preview rotates via
+        // RotationCoordinator. Vision orientation + ROI track interface orientation
+        // (refreshed mid-session without restarting the capture session).
         let roiOrientation = camera.roiOrientation
         let visionROI: CGRect
         if let previewLayer = cameraPreviewLayer, previewLayer.bounds.width > 0 {
@@ -388,8 +388,13 @@ final class AppViewModel: ObservableObject {
             let sensorRect = previewLayer.metadataOutputRectConverted(fromLayerRect: layerRect)
             visionROI = OCRService.visionROI(fromSensorRect: sensorRect, orientation: roiOrientation)
         } else {
-            let r = settings.subtitleRegion
-            visionROI = CGRect(x: r.x, y: 1.0 - r.y - r.height, width: r.width, height: r.height)
+            // No live preview bounds — pure mapper (same contract as unit tests).
+            let mapped = VisionRegionMapper.map(
+                screenRegion: settings.subtitleRegion,
+                interfaceOrientation: CameraService.currentInterfaceOrientation(),
+                cameraPosition: .back
+            )
+            visionROI = mapped.normalizedROI
         }
         let language = settings.subtitleLanguage.visionLanguage
 

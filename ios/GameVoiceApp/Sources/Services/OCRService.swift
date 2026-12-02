@@ -61,10 +61,11 @@ extension OCRService {
                 height: sensorRect.width
             )
         case .down, .downMirrored:
-            // 180° rotation: flip both axes
+            // 180°: upright TL = (1-maxX, 1-maxY); Vision BL y = sensor.minY.
+            // Bottom-of-screen strip in landscapeRight lands at vision y≈0 (not top).
             return CGRect(
                 x: 1 - sensorRect.maxX,
-                y: 1 - sensorRect.maxY,
+                y: sensorRect.minY,
                 width: sensorRect.width,
                 height: sensorRect.height
             )

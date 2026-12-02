@@ -109,11 +109,12 @@ final class ROICoordinateTests: XCTestCase {
     }
 
     func testLandscapeRight_down_bottomQuarter() {
-        // Landscape home-left → .down (180°). Bottom screen strip maps via down formula.
+        // Landscape home-left → .down (180°). Sensor top strip is screen-bottom;
+        // after orientation, ROI must sit at the bottom of the upright image (y≈0).
         let sensorRect = CGRect(x: 0.0, y: 0.0, width: 1.0, height: 0.25)
         let vision = OCRService.visionROI(fromSensorRect: sensorRect, orientation: .down)
         XCTAssertEqual(vision.minX, 0.0, accuracy: 0.001, "x = 1-maxX = 0")
-        XCTAssertEqual(vision.minY, 0.75, accuracy: 0.001, "y = 1-maxY = 0.75")
+        XCTAssertEqual(vision.minY, 0.0, accuracy: 0.001, "y = sensor.minY = 0 (bottom of upright)")
         XCTAssertEqual(vision.width, 1.0, accuracy: 0.001)
         XCTAssertEqual(vision.height, 0.25, accuracy: 0.001)
     }
