@@ -2,22 +2,16 @@ name: iOS CI
 
 on:
   push:
-    branches: [main]
-    paths:
-      - "ios/**"
-      - ".github/workflows/ios-ci.yml"
+    branches: [main, "cursor/**"]
   pull_request:
-    paths:
-      - "ios/**"
-      - ".github/workflows/ios-ci.yml"
   # Manual re-queue when path-filter / webhook delivery skips a push.
-  # (bump) ensure CI runs for P0 hit-test / camera-status tip
   workflow_dispatch: {}
 
 # Avoid stacking cancelled macos jobs when the PR head moves quickly.
+# Include run_id so a stuck/ghost in-progress run cannot block the tip forever.
 concurrency:
-  group: ios-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ios-ci-${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   # ─────────────────────────────────────────────────────────────────
