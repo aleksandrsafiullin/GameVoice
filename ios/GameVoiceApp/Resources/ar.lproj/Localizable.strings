@@ -132,6 +132,8 @@
 "WaveNet" = "WaveNet";
 "You got the %@ badge" = "حصلت على شارة %@";
 "Your support helps develop the app." = "دعمك يساعد في تطوير التطبيق.";
+"setting.info.apple_speaking_rate.body" = "يضبط سرعة كلام Apple (AVSpeech). يؤثر على Apple فقط بما في ذلك أصوات الشخصيات. 1.0× هو الافتراضي. غيّره إذا كان الصوت بطيئًا/سريعًا. النطاق: 0.5×–2.0×.";
+"setting.info.apple_speaking_rate.title" = "سرعة الكلام";
 "setting.info.cache.body" = "يخزّن الصوت المركّب لتجنب استدعاءات TTS المكررة. امسحه بعد تغيير المزود/الصوت. الحجم تلقائي.";
 "setting.info.cache.title" = "ذاكرة التخزين";
 "setting.info.cooldown.body" = "الحد الأدنى بين الجمل المنطوقة. يمنع التكرار عند الوميض. ارفعه عند التكرار؛ اخفضه للحوار السريع. يُفضّل: 300–800 مللي ثانية.";

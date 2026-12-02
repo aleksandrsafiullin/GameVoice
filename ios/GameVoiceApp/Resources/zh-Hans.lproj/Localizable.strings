@@ -132,6 +132,8 @@
 "WaveNet" = "WaveNet";
 "You got the %@ badge" = "您获得了%@徽章";
 "Your support helps develop the app." = "您的支持有助于开发此应用。";
+"setting.info.apple_speaking_rate.body" = "调整 Apple（AVSpeech）语速，仅影响 Apple，含角色音色。1.0× 为系统默认。觉得过慢/过快时再改。范围 0.5×–2.0×。";
+"setting.info.apple_speaking_rate.title" = "语速";
 "setting.info.cache.body" = "缓存合成音频以避免重复 TTS。更换提供方/音色后可清空。大小自动管理。";
 "setting.info.cache.title" = "缓存";
 "setting.info.cooldown.body" = "两次朗读之间的最短间隔，防止闪烁重复。有重复就调高；快速对白就调低。推荐 300–800 ms。";

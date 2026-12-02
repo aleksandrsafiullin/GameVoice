@@ -31,6 +31,10 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
     /// Identifier of the currently selected voice (for debug overlay / persistence).
     public var selectedVoiceIdentifier: String? { selectedVoice?.identifier }
 
+    /// UI multiplier (0.5…2.0) where `1.0` == `AVSpeechUtteranceDefaultSpeechRate`.
+    /// Applied to every utterance (narrator + per-character clones).
+    public var speakingRateMultiplier: Double = AppleSpeechRate.defaultMultiplier
+
     public override init() {
         super.init()
         synthesizer.delegate = self
@@ -141,7 +145,12 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
 
             let utterance = AVSpeechUtterance(string: text)
             utterance.voice = self.selectedVoice
-            utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+            utterance.rate = AppleSpeechRate.utteranceRate(
+                multiplier: self.speakingRateMultiplier,
+                minimum: AVSpeechUtteranceMinimumSpeechRate,
+                defaultRate: AVSpeechUtteranceDefaultSpeechRate,
+                maximum: AVSpeechUtteranceMaximumSpeechRate
+            )
             utterance.pitchMultiplier = 1.0
             utterance.volume = 1.0
 

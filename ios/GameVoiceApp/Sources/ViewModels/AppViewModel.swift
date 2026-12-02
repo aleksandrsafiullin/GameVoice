@@ -230,6 +230,10 @@ final class AppViewModel: ObservableObject {
     func applyAPIKeys() {
         guard let registry = ttsRegistry else { return }
 
+        // Apple
+        if let apple = registry.provider(for: .apple) as? AppleTTSProvider {
+            apple.speakingRateMultiplier = settings.appleSpeakingRate
+        }
         // Google
         if let google = registry.provider(for: .googleCloud) as? GoogleCloudTTSProvider {
             google.apiKey = try? keychain.get(.googleAPIKey)
@@ -278,9 +282,12 @@ final class AppViewModel: ObservableObject {
         let voiceProviderSnapshot = voiceProviders
         let appleFallback: AppleTTSProvider = {
             if let existing = ttsRegistry?.provider(for: .apple) as? AppleTTSProvider {
+                existing.speakingRateMultiplier = settings.appleSpeakingRate
                 return existing
             }
-            return AppleTTSProvider()
+            let fresh = AppleTTSProvider()
+            fresh.speakingRateMultiplier = settings.appleSpeakingRate
+            return fresh
         }()
         speechQueue = SpeechQueueManager(
             dropPolicy: settings.dropPolicy,

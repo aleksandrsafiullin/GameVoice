@@ -119,6 +119,25 @@ struct SettingsView: View {
                 .accessibilityIdentifier("tts-provider-picker")
             }
 
+            if vm.settings.selectedProviderID == .apple {
+                HStack {
+                    SettingLabelWithInfo(
+                        labelKey: "Speaking Rate",
+                        infoTitleKey: "setting.info.apple_speaking_rate.title",
+                        infoBodyKey: "setting.info.apple_speaking_rate.body"
+                    )
+                    Slider(
+                        value: $vm.settings.appleSpeakingRate,
+                        in: AppleSpeechRate.multiplierRange,
+                        step: 0.05
+                    )
+                    Text(String(format: NSLocalizedString("%.2fx", bundle: .main, comment: ""),
+                                vm.settings.appleSpeakingRate))
+                        .monospacedDigit()
+                }
+                .accessibilityIdentifier("apple-speaking-rate")
+            }
+
             if vm.settings.selectedProviderID == .googleCloud {
                 googleKeyField
                 HStack {
@@ -514,6 +533,7 @@ struct SettingsView: View {
                     data = try await provider.synthesize(text: phrase)
                 } catch {
                     let apple = AppleTTSProvider()
+                    apple.speakingRateMultiplier = vm.settings.appleSpeakingRate
                     let lang = String(vm.settings.subtitleLanguage.avSpeechLanguage.prefix(2))
                     apple.selectedVoice = apple.bestVoice(language: lang)
                     vm.statsTracker.record(PipelineEvent(

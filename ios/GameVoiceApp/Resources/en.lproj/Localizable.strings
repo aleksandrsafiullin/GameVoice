@@ -132,6 +132,8 @@
 "WaveNet" = "WaveNet";
 "You got the %@ badge" = "You got the %@ badge";
 "Your support helps develop the app." = "Your support helps develop the app.";
+"setting.info.apple_speaking_rate.body" = "Scales Apple (AVSpeech) speaking rate. Affects only Apple synthesis, including per-character voices. 1.0× is the system default. Change if voices feel too slow/fast. Range: 0.5×–2.0×.";
+"setting.info.apple_speaking_rate.title" = "Speaking Rate";
 "setting.info.cache.body" = "Stores synthesized audio to skip repeat TTS calls. Clear if voices sound stale after changing provider/voice. Size is automatic.";
 "setting.info.cache.title" = "Cache";
 "setting.info.cooldown.body" = "Minimum gap between spoken utterances. Prevents double-fires on flicker. Raise if repeats; lower for rapid dialogue. Recommended: 300–800 ms.";

@@ -159,8 +159,9 @@ extension AppViewModel {
         languageCode: String
     ) -> any TTSProvider {
         switch provider {
-        case is AppleTTSProvider:
+        case let p as AppleTTSProvider:
             let clone = AppleTTSProvider()
+            clone.speakingRateMultiplier = p.speakingRateMultiplier
             let langPrefix = String(languageCode.prefix(2))
             if AppleVoiceAssigner.isConcreteIdentifier(voiceID),
                clone.selectVoice(identifier: voiceID) {

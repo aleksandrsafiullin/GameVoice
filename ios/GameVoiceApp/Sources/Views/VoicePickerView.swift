@@ -176,6 +176,7 @@ struct VoicePickerView: View {
                 switch voice.providerID {
                 case "apple":
                     let p = AppleTTSProvider()
+                    p.speakingRateMultiplier = vm.settings.appleSpeakingRate
                     guard p.selectVoice(identifier: voice.identifier) else {
                         previewingID = nil
                         return

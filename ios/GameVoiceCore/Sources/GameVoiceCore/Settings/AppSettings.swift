@@ -36,6 +36,8 @@ public struct AppSettings: Codable, Equatable {
 
     // TTS
     public var selectedProviderID: TTSProviderID = .apple
+    /// Apple AVSpeech multiplier (0.5…2.0); `1.0` == system default rate.
+    public var appleSpeakingRate: Double = AppleSpeechRate.defaultMultiplier
     /// Global default Google voice name (catalog identifier).
     public var googleVoiceID: String = GoogleCloudTTSProvider.Voice.neural2D.rawValue
     public var googleSpeakingRate: Double = 1.0
@@ -81,7 +83,7 @@ public struct AppSettings: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case ocrFPS, subtitleRegion, settleMs, cooldownMs, textExpirySec, stabilityCount
         case dropPolicy, maxQueueSize, maxQueueAgeSec
-        case selectedProviderID, googleVoiceID, googleSpeakingRate
+        case selectedProviderID, appleSpeakingRate, googleVoiceID, googleSpeakingRate
         case azureRegion, azureVoiceID, azureSpeakingRate
         case outputVolume, cacheMaxMB, subtitleLanguage
         case showDebugOverlay, demoModeEnabled, voiceLanguageNote
@@ -102,6 +104,8 @@ public struct AppSettings: Codable, Equatable {
         maxQueueSize = try c.decodeIfPresent(Int.self, forKey: .maxQueueSize) ?? 2
         maxQueueAgeSec = try c.decodeIfPresent(Double.self, forKey: .maxQueueAgeSec) ?? 3.0
         selectedProviderID = try c.decodeIfPresent(TTSProviderID.self, forKey: .selectedProviderID) ?? .apple
+        appleSpeakingRate = try c.decodeIfPresent(Double.self, forKey: .appleSpeakingRate)
+            ?? AppleSpeechRate.defaultMultiplier
         if let id = try c.decodeIfPresent(String.self, forKey: .googleVoiceID) {
             googleVoiceID = id
         } else if let legacy = try c.decodeIfPresent(GoogleCloudTTSProvider.Voice.self, forKey: .googleVoice) {
@@ -140,6 +144,7 @@ public struct AppSettings: Codable, Equatable {
         try c.encode(maxQueueSize, forKey: .maxQueueSize)
         try c.encode(maxQueueAgeSec, forKey: .maxQueueAgeSec)
         try c.encode(selectedProviderID, forKey: .selectedProviderID)
+        try c.encode(appleSpeakingRate, forKey: .appleSpeakingRate)
         try c.encode(googleVoiceID, forKey: .googleVoiceID)
         try c.encode(googleSpeakingRate, forKey: .googleSpeakingRate)
         try c.encode(azureRegion, forKey: .azureRegion)

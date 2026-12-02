@@ -314,6 +314,7 @@ struct CharacterVoicesView: View {
                 } catch {
                     // Fallback to Apple for preview too
                     let apple = AppleTTSProvider()
+                    apple.speakingRateMultiplier = vm.settings.appleSpeakingRate
                     let lang = String((assignment.languageCode.isEmpty
                                        ? vm.settings.subtitleLanguage.avSpeechLanguage
                                        : assignment.languageCode).prefix(2))

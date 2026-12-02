@@ -6520,6 +6520,86 @@
           }
         }
       }
+    },
+    "setting.info.apple_speaking_rate.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speaking Rate"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سرعة الكلام"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velocidad de habla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Débit de parole"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语速"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скорость речи"
+          }
+        }
+      }
+    },
+    "setting.info.apple_speaking_rate.body": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scales Apple (AVSpeech) speaking rate. Affects only Apple synthesis, including per-character voices. 1.0× is the system default. Change if voices feel too slow/fast. Range: 0.5×–2.0×."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يضبط سرعة كلام Apple (AVSpeech). يؤثر على Apple فقط بما في ذلك أصوات الشخصيات. 1.0× هو الافتراضي. غيّره إذا كان الصوت بطيئًا/سريعًا. النطاق: 0.5×–2.0×."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escala la velocidad de Apple (AVSpeech). Solo afecta a Apple, incluidas las voces por personaje. 1.0× es el valor predeterminado del sistema. Cámbialo si suena lento/rápido. Rango: 0.5×–2.0×."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajuste le débit Apple (AVSpeech). Uniquement Apple, y compris les voix par personnage. 1.0× = défaut système. Changez si trop lent/rapide. Plage : 0.5×–2.0×."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调整 Apple（AVSpeech）语速，仅影响 Apple，含角色音色。1.0× 为系统默认。觉得过慢/过快时再改。范围 0.5×–2.0×。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Масштаб скорости Apple (AVSpeech). Только Apple, включая голоса персонажей. 1.0× — системный по умолчанию. Меняйте если голос медленный/быстрый. Диапазон: 0.5×–2.0×."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
