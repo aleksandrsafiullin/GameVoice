@@ -15,10 +15,10 @@ final class IdleTimerController {
     private var lastDisabled: Bool?
     private let setDisabled: (Bool) -> Void
 
-    init(setDisabled: @escaping (Bool) -> Void = { disabled in
-        UIApplication.shared.isIdleTimerDisabled = disabled
-    }) {
-        self.setDisabled = setDisabled
+    init(setDisabled: ((Bool) -> Void)? = nil) {
+        self.setDisabled = setDisabled ?? { disabled in
+            UIApplication.shared.isIdleTimerDisabled = disabled
+        }
     }
 
     /// Call from session start/stop (`AppViewModel.start` / `stop`).

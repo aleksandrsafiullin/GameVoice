@@ -97,8 +97,8 @@ final class ROICoordinateTests: XCTestCase {
         XCTAssertEqual(vision.height, 0.20, accuracy: 0.001)
     }
 
-    func testLandscapeLeft_up_bottomQuarter() {
-        // Landscape home-right ≈ sensor aligned with display → .up formula.
+    func testLandscapeHomeRight_up_bottomQuarter() {
+        // UIInterfaceOrientation.landscapeRight (home/USB on RIGHT) → .up.
         // Subtitle region bottom 25% of screen → sensor (0, 0.75, 1, 0.25)
         let sensorRect = CGRect(x: 0.0, y: 0.75, width: 1.0, height: 0.25)
         let vision = OCRService.visionROI(fromSensorRect: sensorRect, orientation: .up)
@@ -108,9 +108,9 @@ final class ROICoordinateTests: XCTestCase {
         XCTAssertEqual(vision.height, 0.25, accuracy: 0.001)
     }
 
-    func testLandscapeRight_down_bottomQuarter() {
-        // Landscape home-left → .down (180°). Sensor top strip is screen-bottom;
-        // after orientation, ROI must sit at the bottom of the upright image (y≈0).
+    func testLandscapeHomeLeft_down_bottomQuarter() {
+        // UIInterfaceOrientation.landscapeLeft (home/USB on LEFT) → .down.
+        // Sensor top strip is screen-bottom; ROI at bottom of upright image (y≈0).
         let sensorRect = CGRect(x: 0.0, y: 0.0, width: 1.0, height: 0.25)
         let vision = OCRService.visionROI(fromSensorRect: sensorRect, orientation: .down)
         XCTAssertEqual(vision.minX, 0.0, accuracy: 0.001, "x = 1-maxX = 0")
@@ -119,14 +119,29 @@ final class ROICoordinateTests: XCTestCase {
         XCTAssertEqual(vision.height, 0.25, accuracy: 0.001)
     }
 
+    func testInterfaceLandscapeNamesMatchDeviceReality() {
+        // Document the classic swap: device landscapeLeft ≠ interface landscapeLeft.
+        XCTAssertEqual(
+            CameraService.roiOrientation(forVideoRotationAngle: 0), .up,
+            "0° recommended capture angle → home-right → .up"
+        )
+        XCTAssertEqual(
+            CameraService.roiOrientation(forVideoRotationAngle: 180), .down,
+            "180° → home-left → .down"
+        )
+        XCTAssertEqual(CameraService.sensorVisionOrientation(for: .landscapeRight), .up)
+        XCTAssertEqual(CameraService.sensorVisionOrientation(for: .landscapeLeft), .down)
+    }
+
     func testRoiOrientationMappingFromRotationAngle() {
         XCTAssertEqual(CameraService.roiOrientation(forVideoRotationAngle: 90), .right)
         XCTAssertEqual(CameraService.roiOrientation(forVideoRotationAngle: 0), .up)
         XCTAssertEqual(CameraService.roiOrientation(forVideoRotationAngle: 180), .down)
         XCTAssertEqual(CameraService.roiOrientation(forVideoRotationAngle: 270), .left)
         XCTAssertEqual(CameraService.sensorVisionOrientation(for: .portrait), .right)
-        XCTAssertEqual(CameraService.sensorVisionOrientation(for: .landscapeLeft), .up)
-        XCTAssertEqual(CameraService.sensorVisionOrientation(for: .landscapeRight), .down)
+        // UIInterfaceOrientation: landscapeRight = home on RIGHT → sensor-native .up
+        XCTAssertEqual(CameraService.sensorVisionOrientation(for: .landscapeRight), .up)
+        XCTAssertEqual(CameraService.sensorVisionOrientation(for: .landscapeLeft), .down)
     }
 
     func testOrientationRoundTrip_roiAndPreviewFrame() {

@@ -38,8 +38,15 @@ final class CameraService: NSObject {
     private(set) var roiOrientation: CGImagePropertyOrientation = .right
     /// Cached interface orientation (written on main, read from session queue).
     private var cachedInterfaceOrientation: UIInterfaceOrientation = .portrait
+    /// Recommended horizon-level capture angle from RotationCoordinator (even when capture stays raw).
+    private var cachedRecommendedCaptureAngle: Double = 90
     /// Back-compat alias used by AppViewModel / debug overlay.
     var visionOrientation: CGImagePropertyOrientation { bufferOrientation }
+    /// Currently selected back-camera lens (wide by default).
+    private(set) var currentLens: CameraLensKind = .wide
+    /// RotationCoordinator's recommended capture angle (sensor→UI), even when capture stays raw.
+    var recommendedCaptureAngle: Double { cachedRecommendedCaptureAngle }
+    private var videoInput: AVCaptureDeviceInput?
 
     override init() {
         super.init()
@@ -85,10 +92,11 @@ final class CameraService: NSObject {
         session.beginConfiguration()
         session.sessionPreset = .hd1920x1080
 
-        guard let device = AVCaptureDevice.default(
-            .builtInWideAngleCamera, for: .video, position: .back
-        ) else {
-            log.error("No back wide-angle camera found")
+        let preferredType = CameraLensCatalog.deviceType(for: currentLens)
+        guard let device = AVCaptureDevice.default(preferredType, for: .video, position: .back)
+                ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+        else {
+            log.error("No back camera found for lens=\(self.currentLens.rawValue)")
             session.commitConfiguration()
             DispatchQueue.main.async { completion(false) }
             return
@@ -101,8 +109,12 @@ final class CameraService: NSObject {
             return
         }
         session.addInput(input)
+        self.videoInput = input
         self.captureDevice = device
-        log.info("Camera input added: \(device.localizedName)")
+        if let kind = CameraLensCatalog.kind(for: device.deviceType) {
+            self.currentLens = kind
+        }
+        log.info("Camera input added: \(device.localizedName) lens=\(self.currentLens.rawValue)")
 
         let output = AVCaptureVideoDataOutput()
         output.videoSettings = [
@@ -188,7 +200,8 @@ final class CameraService: NSObject {
             if let pconn = preview.connection, pconn.isVideoOrientationSupported {
                 pconn.videoOrientation = .portrait
             }
-            applyInterfaceOrientationMapping()
+            cachedInterfaceOrientation = Self.currentInterfaceOrientation()
+            applyCachedVisionOrientation()
         }
     }
 
@@ -203,28 +216,34 @@ final class CameraService: NSObject {
         if let pconn = preview.connection, pconn.isVideoRotationAngleSupported(previewAngle) {
             pconn.videoRotationAngle = previewAngle
         }
-        // Capture buffers stay in raw sensor orientation — Vision applies
-        // `bufferOrientation`. Rotating both preview + capture to `.up` while
-        // still mapping ROI through sensor-space formulas made landscape OCR
-        // miss the subtitle strip entirely.
+        // Capture buffers stay raw (sensor landscape). Vision orientation is
+        // derived from the coordinator's *recommended* capture angle — that
+        // angle is the physical sensor→UI mapping and avoids the classic
+        // UIInterfaceOrientation landscapeLeft/Right swap bug.
         if let conn = output.connection(with: .video) {
-            // Explicitly keep capture unrotated when the API allows angle 0.
             if conn.isVideoRotationAngleSupported(0) {
                 conn.videoRotationAngle = 0
             }
             connectionRotationExplicitlySet = false
-            lastVideoRotationAngle = conn.isVideoRotationAngleSupported(0) ? 0 : Double(captureAngle)
+            lastVideoRotationAngle = Double(conn.videoRotationAngle)
         }
-        applyInterfaceOrientationMapping()
-        log.info("Rotation applied preview=\(previewAngle) captureKeptRaw=0 buffer=\(self.bufferOrientation.rawValue) roi=\(self.roiOrientation.rawValue)")
+        cachedRecommendedCaptureAngle = Double(captureAngle)
+        cachedInterfaceOrientation = Self.currentInterfaceOrientation()
+        let mapped = Self.roiOrientation(forVideoRotationAngle: Double(captureAngle))
+        bufferOrientation = mapped
+        roiOrientation = mapped
+        log.info("Rotation applied preview=\(previewAngle) recommendedCapture=\(captureAngle) captureRaw=0 buffer=\(self.bufferOrientation.rawValue) iface=\(self.cachedInterfaceOrientation.rawValue)")
     }
 
     /// Re-read RotationCoordinator angles and apply. Call on every orientation /
     /// layout pass so portrait→landscape→portrait restores a live preview /
     /// Vision mapping without restarting the session.
     func refreshOrientation() {
-        applyInterfaceOrientationMapping()
-        guard let preview = previewLayer, let output = videoOutput else { return }
+        cachedInterfaceOrientation = Self.currentInterfaceOrientation()
+        guard let preview = previewLayer, let output = videoOutput else {
+            applyCachedVisionOrientation()
+            return
+        }
         if #available(iOS 17.0, *) {
             if let coordinator = rotationCoordinator {
                 applyRotation(
@@ -234,18 +253,18 @@ final class CameraService: NSObject {
                     output: output
                 )
             } else if let device = captureDevice {
-                // Coordinator may have been lost; rebuild.
                 installRotationCoordinator(device: device, preview: preview, output: output)
+            } else {
+                applyCachedVisionOrientation()
             }
+        } else {
+            applyCachedVisionOrientation()
         }
     }
 
-    /// Update Vision buffer/ROI orientations from the current interface orientation.
-    /// Must be called on the main thread (writes the session-queue-readable cache).
-    func applyInterfaceOrientationMapping() {
-        let interface = Self.currentInterfaceOrientation()
-        cachedInterfaceOrientation = interface
-        let mapped = Self.sensorVisionOrientation(for: interface)
+    /// Fallback when RotationCoordinator is unavailable (pre-iOS 17 / no preview).
+    func applyCachedVisionOrientation() {
+        let mapped = Self.sensorVisionOrientation(for: cachedInterfaceOrientation)
         bufferOrientation = mapped
         roiOrientation = mapped
     }
@@ -258,8 +277,13 @@ final class CameraService: NSObject {
         return scenes.first?.interfaceOrientation ?? .portrait
     }
 
-    /// Sensor→oriented ROI mapping from capture `videoRotationAngle`.
-    /// 90° ≈ portrait (.right), 0° ≈ landscapeLeft (.up), 180° ≈ landscapeRight (.down).
+    static func currentDeviceOrientation() -> UIDeviceOrientation {
+        UIDevice.current.orientation
+    }
+
+    /// Sensor→oriented ROI mapping from the *recommended* horizon-level capture angle.
+    /// 90° ≈ portrait (.right), 0° ≈ landscape home-right / interface `.landscapeRight` (.up),
+    /// 180° ≈ landscape home-left / interface `.landscapeLeft` (.down).
     static func roiOrientation(forVideoRotationAngle angle: Double) -> CGImagePropertyOrientation {
         let normalized = ((Int(angle.rounded()) % 360) + 360) % 360
         switch normalized {
@@ -271,15 +295,69 @@ final class CameraService: NSObject {
         }
     }
 
-    /// Map interface orientation → sensor Vision orientation (ROI formula / tests).
+    /// Map interface orientation → Vision orientation for a raw back-camera buffer.
+    /// Note: UIInterfaceOrientation.landscapeRight = home/USB on the RIGHT → `.up`.
+    /// landscapeLeft (home on LEFT) → `.down`. These names are the inverse of UIDeviceOrientation.
     static func sensorVisionOrientation(for interface: UIInterfaceOrientation) -> CGImagePropertyOrientation {
         switch interface {
-        case .landscapeLeft:  return .up
-        case .landscapeRight: return .down
+        case .landscapeRight: return .up
+        case .landscapeLeft:  return .down
         case .portraitUpsideDown: return .left
         case .portrait, .unknown: return .right
         @unknown default: return .right
         }
+    }
+
+    /// Switch back-camera lens without tearing down the capture session / OCR pipeline.
+    func switchLens(_ kind: CameraLensKind, completion: ((Bool) -> Void)? = nil) {
+        currentLens = kind
+        sessionQueue.async { [weak self] in
+            guard let self else {
+                DispatchQueue.main.async { completion?(false) }
+                return
+            }
+            guard let session = self.captureSession else {
+                // Session not started yet — preferred lens is already set for buildAndStartSession.
+                DispatchQueue.main.async { completion?(true) }
+                return
+            }
+            let type = CameraLensCatalog.deviceType(for: kind)
+            guard let device = AVCaptureDevice.default(type, for: .video, position: .back) else {
+                log.error("Lens unavailable: \(kind.rawValue)")
+                DispatchQueue.main.async { completion?(false) }
+                return
+            }
+            guard let newInput = try? AVCaptureDeviceInput(device: device) else {
+                DispatchQueue.main.async { completion?(false) }
+                return
+            }
+            session.beginConfiguration()
+            if let old = self.videoInput {
+                session.removeInput(old)
+            }
+            guard session.canAddInput(newInput) else {
+                if let old = self.videoInput { session.addInput(old) }
+                session.commitConfiguration()
+                DispatchQueue.main.async { completion?(false) }
+                return
+            }
+            session.addInput(newInput)
+            self.videoInput = newInput
+            self.captureDevice = device
+            self.currentLens = kind
+            session.commitConfiguration()
+            log.info("Switched lens → \(kind.rawValue) (\(device.localizedName))")
+            DispatchQueue.main.async {
+                if let preview = self.previewLayer, let output = self.videoOutput {
+                    self.installRotationCoordinator(device: device, preview: preview, output: output)
+                }
+                completion?(true)
+            }
+        }
+    }
+
+    func setPreferredLens(_ kind: CameraLensKind) {
+        currentLens = kind
     }
 
     func stop() {
@@ -326,12 +404,12 @@ extension CameraService: AVCaptureVideoDataOutputSampleBufferDelegate {
             lastVideoRotationAngle = -1
             lastVideoOrientationRaw = connection.videoOrientation.rawValue
         }
-        // Use main-thread-cached interface orientation (never touch UIKit here).
-        let mapped = Self.sensorVisionOrientation(for: cachedInterfaceOrientation)
+        // Prefer coordinator-recommended angle (cached on main); fall back to interface map.
+        let mapped = Self.roiOrientation(forVideoRotationAngle: cachedRecommendedCaptureAngle)
         bufferOrientation = mapped
         roiOrientation = mapped
         if !firstFrameLogged {
-            log.info("First frame \(self.lastBufferWidth)x\(self.lastBufferHeight) rotAngle=\(self.lastVideoRotationAngle) orient=\(self.lastVideoOrientationRaw) rotationSet=\(self.connectionRotationExplicitlySet) buffer=\(self.bufferOrientation.rawValue) roi=\(self.roiOrientation.rawValue)")
+            log.info("First frame \(self.lastBufferWidth)x\(self.lastBufferHeight) rotAngle=\(self.lastVideoRotationAngle) recommended=\(self.cachedRecommendedCaptureAngle) iface=\(self.cachedInterfaceOrientation.rawValue) buffer=\(self.bufferOrientation.rawValue)")
             firstFrameLogged = true
         }
         callback(pixelBuffer)

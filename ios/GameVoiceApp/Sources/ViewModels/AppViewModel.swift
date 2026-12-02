@@ -37,6 +37,8 @@ final class AppViewModel: ObservableObject {
     var cameraService: CameraService?
     // Published so CameraPreviewView.updateUIView fires when the session is ready.
     @Published var cameraPreviewLayer: AVCaptureVideoPreviewLayer? = nil
+    /// Back-camera lenses present on this device (0.5× / 1× / 3× …).
+    @Published private(set) var availableLenses: [CameraLensOption] = []
     var demoFrameSource: DemoFrameSource?
     // Debug pipeline info
     let debugInfo = DebugInfo()
@@ -119,11 +121,15 @@ final class AppViewModel: ObservableObject {
         // so [weak self] is legal. Session not started yet; that happens in makeUIView.
         if !loaded.demoModeEnabled {
             let camera = CameraService()
+            if let kind = CameraLensKind(rawValue: loaded.selectedCameraLens) {
+                camera.setPreferredLens(kind)
+            }
             self.cameraService = camera
             camera.onPreviewLayerReady = { [weak self] layer in
                 self?.cameraPreviewLayer = layer   // triggers CameraPreviewView.updateUIView
             }
         }
+        self.availableLenses = CameraLensCatalog.discoverBackLenses()
         // Mirror StoreKit tip diagnostics into the debug overlay.
         self.tipStore.onDiagnostics = { [weak self] requested, count, error, note in
             guard let self else { return }
@@ -400,6 +406,7 @@ final class AppViewModel: ObservableObject {
 
         debugInfo.visionROI = visionROI
         debugInfo.framesRequested += 1
+        refreshOrientationDiagnostics(camera: camera, visionOrientation: camera.bufferOrientation)
 
         camera.requestFrame { [weak self] pixelBuffer in
             guard let self, let pixelBuffer else { return }
@@ -409,6 +416,7 @@ final class AppViewModel: ObservableObject {
             self.debugInfo.videoRotationAngle = camera.lastVideoRotationAngle
             self.debugInfo.videoOrientationRaw = camera.lastVideoOrientationRaw
             self.debugInfo.connectionRotationExplicitlySet = camera.connectionRotationExplicitlySet
+            self.refreshOrientationDiagnostics(camera: camera, visionOrientation: camera.bufferOrientation)
             let token = LatencyToken()
             let frameBufferOrientation = camera.bufferOrientation
             Task {
@@ -428,6 +436,41 @@ final class AppViewModel: ObservableObject {
                 }
             }
         }
+    }
+
+    private func refreshOrientationDiagnostics(
+        camera: CameraService,
+        visionOrientation: CGImagePropertyOrientation
+    ) {
+        debugInfo.interfaceOrientationRaw = Int(CameraService.currentInterfaceOrientation().rawValue)
+        debugInfo.deviceOrientationRaw = Int(CameraService.currentDeviceOrientation().rawValue)
+        debugInfo.visionOrientationRaw = visionOrientation.rawValue
+        debugInfo.recommendedCaptureAngle = camera.recommendedCaptureAngle
+        if let match = availableLenses.first(where: { $0.kind == camera.currentLens }) {
+            debugInfo.lensLabel = match.label
+        }
+    }
+
+    // MARK: - Camera lenses
+
+    func selectLens(_ kind: CameraLensKind) {
+        guard availableLenses.contains(where: { $0.kind == kind }) else { return }
+        settings.selectedCameraLens = kind.rawValue
+        settingsStore.save(settings)
+        cameraService?.switchLens(kind) { [weak self] ok in
+            guard let self else { return }
+            if !ok {
+                self.statusMessage = String(localized: "Lens unavailable")
+            } else if let match = self.availableLenses.first(where: { $0.kind == kind }) {
+                self.debugInfo.lensLabel = match.label
+            }
+        }
+    }
+
+    var selectedLensKind: CameraLensKind {
+        cameraService?.currentLens
+            ?? CameraLensKind(rawValue: settings.selectedCameraLens)
+            ?? .wide
     }
 
     private func processDemoFrame() {
@@ -457,8 +500,18 @@ final class AppViewModel: ObservableObject {
     private func handleOCRResult(_ result: OCRResult?, token: LatencyToken) {
         debugInfo.framesOCRd += 1
 
-        guard let result, !result.text.isEmpty else {
+        guard let result else {
             debugInfo.lastOCRText = "<empty>"
+            debugInfo.lastOCRConfidence = 0
+            debugInfo.lastOCRObservationCount = 0
+            statsTracker.record(PipelineEvent(kind: .ocrEmpty, text: "", detail: "OCR empty"))
+            stabilizer.clear()
+            return
+        }
+
+        debugInfo.lastOCRObservationCount = result.observationCount
+        guard !result.text.isEmpty else {
+            debugInfo.lastOCRText = "<empty obs=\(result.observationCount)>"
             debugInfo.lastOCRConfidence = 0
             statsTracker.record(PipelineEvent(kind: .ocrEmpty, text: "", detail: "OCR empty"))
             stabilizer.clear()

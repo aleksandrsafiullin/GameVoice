@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import ImageIO
 import GameVoiceCore
 
 // MARK: - Debug pipeline overlay
@@ -16,31 +18,41 @@ struct DebugOverlayView: View {
                 // and show the computed Vision ROI as numeric text.
                 roiRectFromVisionROI(in: geo.size)
 
-                // Info panel
+                // Info panel — orientation / buffer / ROI diagnostics for device screenshots
                 VStack(alignment: .leading, spacing: 3) {
                     debugRow("Frames", "\(vm.debugInfo.framesReceived)/\(vm.debugInfo.framesRequested)")
                     debugRow("OCR'd",  "\(vm.debugInfo.framesOCRd)")
 
                     let buf = "\(vm.debugInfo.bufferWidth)x\(vm.debugInfo.bufferHeight)"
                     debugRow("Buffer", buf)
+                    debugRow("Lens", vm.debugInfo.lensLabel)
+
+                    debugRow("UIOrient", Self.interfaceName(vm.debugInfo.interfaceOrientationRaw))
+                        .foregroundStyle(.yellow)
+                    debugRow("DevOrient", Self.deviceName(vm.debugInfo.deviceOrientationRaw))
+                    debugRow("VisionOr", "\(vm.debugInfo.visionOrientationRaw) \(Self.visionName(vm.debugInfo.visionOrientationRaw))")
+                        .foregroundStyle(.yellow)
+
                     let rot: String = {
+                        if vm.debugInfo.recommendedCaptureAngle >= 0 {
+                            return String(format: "rec=%.0f° raw=%.0f°",
+                                          vm.debugInfo.recommendedCaptureAngle,
+                                          max(0, vm.debugInfo.videoRotationAngle))
+                        }
                         if vm.debugInfo.videoRotationAngle >= 0 {
                             return String(format: "%.0f°", vm.debugInfo.videoRotationAngle)
                         }
-                        if vm.debugInfo.videoOrientationRaw >= 0 {
-                            return "orient=\(vm.debugInfo.videoOrientationRaw)"
-                        }
                         return "—"
                     }()
-                    debugRow("ConnRot", "\(rot) set=\(vm.debugInfo.connectionRotationExplicitlySet ? "Y" : "N")")
+                    debugRow("Angles", rot)
 
-                    // Vision ROI coordinates (the actual numbers Vision receives)
                     let roi = vm.debugInfo.visionROI
                     let roiStr = String(format: "(%.2f,%.2f,%.2f,%.2f)", roi.minX, roi.minY, roi.width, roi.height)
                     debugRow("VisionROI", roiStr).foregroundStyle(.cyan)
 
                     Divider().background(.white.opacity(0.4))
 
+                    debugRow("Obs#", "\(vm.debugInfo.lastOCRObservationCount)")
                     debugRow("OCR", vm.debugInfo.lastOCRText.isEmpty ? "—"
                              : "\(vm.debugInfo.lastOCRText.prefix(50).replacingOccurrences(of: "\n", with: "↵"))")
                     debugRow("Conf", String(format: "%.2f", vm.debugInfo.lastOCRConfidence))
@@ -233,6 +245,42 @@ struct DebugOverlayView: View {
         case .stable:   return "STABLE"
         case .spoken:   return "SPOKEN"
         case .clearing: return "CLEARING"
+        }
+    }
+
+    private static func interfaceName(_ raw: Int) -> String {
+        switch UIInterfaceOrientation(rawValue: raw) {
+        case .portrait: return "portrait(\(raw))"
+        case .portraitUpsideDown: return "upsideDown(\(raw))"
+        case .landscapeLeft: return "landLeft(\(raw))"
+        case .landscapeRight: return "landRight(\(raw))"
+        default: return "unknown(\(raw))"
+        }
+    }
+
+    private static func deviceName(_ raw: Int) -> String {
+        switch UIDeviceOrientation(rawValue: raw) {
+        case .portrait: return "portrait(\(raw))"
+        case .portraitUpsideDown: return "upsideDown(\(raw))"
+        case .landscapeLeft: return "landLeft(\(raw))"
+        case .landscapeRight: return "landRight(\(raw))"
+        case .faceUp: return "faceUp(\(raw))"
+        case .faceDown: return "faceDown(\(raw))"
+        default: return "unknown(\(raw))"
+        }
+    }
+
+    private static func visionName(_ raw: UInt32) -> String {
+        switch CGImagePropertyOrientation(rawValue: raw) {
+        case .up: return "up"
+        case .down: return "down"
+        case .left: return "left"
+        case .right: return "right"
+        case .upMirrored: return "upM"
+        case .downMirrored: return "downM"
+        case .leftMirrored: return "leftM"
+        case .rightMirrored: return "rightM"
+        default: return "?"
         }
     }
 }

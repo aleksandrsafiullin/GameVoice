@@ -135,7 +135,15 @@ final class OCRService {
                 let text = lines.map { $0.0 }.joined(separator: "\n")
                 let confidence = lines.map { $0.1 }.max() ?? 0
                 ocrLog.debug("OCR: \(lines.count) lines conf=\(String(format: "%.2f", confidence)) text='\(text.prefix(60))'")
-                Task { await completion(text.isEmpty ? nil : OCRResult(text: text, confidence: confidence)) }
+                Task {
+                    await completion(
+                        OCRResult(
+                            text: text,
+                            confidence: confidence,
+                            observationCount: observations.count
+                        )
+                    )
+                }
             }
             request.recognitionLevel = .accurate
             request.recognitionLanguages = [language]
@@ -218,7 +226,15 @@ final class OCRService {
                 }
                 let text = lines.map { $0.0 }.joined(separator: "\n")
                 let confidence = lines.map { $0.1 }.max() ?? 0
-                Task { await completion(text.isEmpty ? nil : OCRResult(text: text, confidence: confidence)) }
+                Task {
+                    await completion(
+                        OCRResult(
+                            text: text,
+                            confidence: confidence,
+                            observationCount: observations.count
+                        )
+                    )
+                }
             }
             request.recognitionLevel = .accurate
             request.recognitionLanguages = [language]
@@ -236,4 +252,12 @@ final class OCRService {
 struct OCRResult {
     let text: String
     let confidence: Float
+    /// Raw Vision observation count (before confidence filtering).
+    let observationCount: Int
+
+    init(text: String, confidence: Float, observationCount: Int = 0) {
+        self.text = text
+        self.confidence = confidence
+        self.observationCount = observationCount
+    }
 }

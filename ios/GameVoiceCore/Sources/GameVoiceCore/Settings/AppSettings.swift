@@ -73,6 +73,9 @@ public struct AppSettings: Codable, Equatable {
     /// Last language-reassignment note shown in Character Voices UI.
     public var voiceLanguageNote: String? = nil
 
+    /// Back-camera lens kind raw value (`ultraWide` / `wide` / `telephoto`).
+    public var selectedCameraLens: String = "wide"
+
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
@@ -82,6 +85,7 @@ public struct AppSettings: Codable, Equatable {
         case azureRegion, azureVoiceID, azureSpeakingRate
         case outputVolume, cacheMaxMB, subtitleLanguage
         case showDebugOverlay, demoModeEnabled, voiceLanguageNote
+        case selectedCameraLens
         // Legacy keys
         case googleVoice, azureVoice
     }
@@ -121,6 +125,7 @@ public struct AppSettings: Codable, Equatable {
         showDebugOverlay = try c.decodeIfPresent(Bool.self, forKey: .showDebugOverlay) ?? false
         demoModeEnabled = try c.decodeIfPresent(Bool.self, forKey: .demoModeEnabled) ?? false
         voiceLanguageNote = try c.decodeIfPresent(String.self, forKey: .voiceLanguageNote)
+        selectedCameraLens = try c.decodeIfPresent(String.self, forKey: .selectedCameraLens) ?? "wide"
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -146,6 +151,7 @@ public struct AppSettings: Codable, Equatable {
         try c.encode(showDebugOverlay, forKey: .showDebugOverlay)
         try c.encode(demoModeEnabled, forKey: .demoModeEnabled)
         try c.encodeIfPresent(voiceLanguageNote, forKey: .voiceLanguageNote)
+        try c.encode(selectedCameraLens, forKey: .selectedCameraLens)
     }
 }
 

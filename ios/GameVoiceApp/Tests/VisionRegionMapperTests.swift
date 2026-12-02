@@ -23,10 +23,11 @@ final class VisionRegionMapperTests: XCTestCase {
         XCTAssertLessThan(mapped.normalizedROI.midY, 0.5)
     }
 
-    func testLandscapeLeft_backCamera_mapsToUpOrientationAndBottomROI() {
+    func testLandscapeRight_backCamera_mapsToUpOrientationAndBottomROI() {
+        // Home/USB on RIGHT → sensor-aligned → .up
         let mapped = VisionRegionMapper.map(
             screenRegion: subtitle,
-            interfaceOrientation: .landscapeLeft,
+            interfaceOrientation: .landscapeRight,
             cameraPosition: .back
         )
         XCTAssertEqual(mapped.visionOrientation, .up)
@@ -37,20 +38,20 @@ final class VisionRegionMapperTests: XCTestCase {
         XCTAssertLessThan(mapped.normalizedROI.midY, 0.5)
     }
 
-    func testLandscapeRight_backCamera_mapsToDownOrientationAndBottomROI() {
+    func testLandscapeLeft_backCamera_mapsToDownOrientationAndBottomROI() {
+        // Home/USB on LEFT → 180° → .down; screen bottom must stay Vision bottom.
         let mapped = VisionRegionMapper.map(
             screenRegion: subtitle,
-            interfaceOrientation: .landscapeRight,
+            interfaceOrientation: .landscapeLeft,
             cameraPosition: .back
         )
         XCTAssertEqual(mapped.visionOrientation, .down)
-        // Screen bottom must remain Vision bottom after .down — not the top half.
         XCTAssertEqual(mapped.normalizedROI.minX, 0.1, accuracy: 0.001)
         XCTAssertEqual(mapped.normalizedROI.minY, 0.05, accuracy: 0.001)
         XCTAssertEqual(mapped.normalizedROI.width, 0.8, accuracy: 0.001)
         XCTAssertEqual(mapped.normalizedROI.height, 0.20, accuracy: 0.001)
         XCTAssertLessThan(mapped.normalizedROI.midY, 0.5,
-                          "landscapeRight bottom band must not flip to Vision top")
+                          "landscapeLeft bottom band must not flip to Vision top")
     }
 
     func testSameScreenRegion_allOrientations_shareBottomHalfROI() {
@@ -103,7 +104,7 @@ final class VisionRegionMapperTests: XCTestCase {
         // Simulates rotate portrait → landscapeLeft → landscapeRight → portrait.
         // Pure function: each call is independent (no session restart required).
         let sequence: [UIInterfaceOrientation] = [
-            .portrait, .landscapeLeft, .landscapeRight, .portrait
+            .portrait, .landscapeRight, .landscapeLeft, .portrait
         ]
         let expected: [CGImagePropertyOrientation] = [.right, .up, .down, .right]
         for (orient, want) in zip(sequence, expected) {

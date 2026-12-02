@@ -99,11 +99,11 @@ enum VisionRegionMapper {
         }
 
         switch interfaceOrientation {
-        case .landscapeLeft:
-            // Screen aligns with sensor landscape.
-            return mirrored(screen)
         case .landscapeRight:
-            // 180° from landscapeLeft: invert both axes.
+            // Home/USB on the RIGHT — screen aligns with back-camera sensor.
+            return mirrored(screen)
+        case .landscapeLeft:
+            // Home/USB on the LEFT — 180° from sensor-native landscape.
             return mirrored(CGRect(
                 x: 1 - screen.maxX,
                 y: 1 - screen.maxY,

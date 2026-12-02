@@ -32,26 +32,35 @@ struct ContentView: View {
                         .padding(.top, 60)
                     }
 
-                    // Subtitle region overlay (local draft during gestures — see coordinator)
-                    SubtitleRegionOverlay()
-                        .accessibilityIdentifier("subtitle-region-overlay")
-
                     // Debug overlay only when explicitly enabled (off by default).
                     if vm.settings.showDebugOverlay {
                         DebugOverlayView()
+                            .allowsHitTesting(false)
                     }
 
-                    // Bottom HUD + status + ad banner
+                    // Bottom HUD + status + ad banner (under ROI handles so corners stay tappable)
                     VStack(spacing: 0) {
-                        Spacer()
+                        Spacer().allowsHitTesting(false)
                         if !vm.settings.showDebugOverlay {
                             statusSummary
+                        }
+                        // Native-Camera-style lens strip (0.5× / 1× / 3×)
+                        if vm.availableLenses.count > 1 {
+                            lensPicker
                         }
                         bottomHUD
                         BannerAdView()
                     }
                     .accessibilityIdentifier("main-hud")
                     .frame(width: geo.size.width, height: geo.size.height)
+
+                    // ROI overlay ABOVE the HUD so corner/edge handles receive hits.
+                    // PassthroughContainer lets Start / lens taps fall through empty areas.
+                    PassthroughContainer {
+                        SubtitleRegionOverlay()
+                            .environmentObject(vm)
+                    }
+                    .accessibilityIdentifier("subtitle-region-overlay")
                 }
             }
             .ignoresSafeArea(edges: .bottom)
@@ -150,6 +159,33 @@ struct ContentView: View {
         case .googleCloud: return "Google Cloud TTS"
         case .azureNeural: return "Azure Neural TTS"
         }
+    }
+
+    // MARK: - Lens picker (0.5× / 1× / 3×)
+
+    private var lensPicker: some View {
+        HStack(spacing: 8) {
+            ForEach(vm.availableLenses) { lens in
+                Button {
+                    vm.selectLens(lens.kind)
+                } label: {
+                    Text(lens.label)
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(vm.selectedLensKind == lens.kind ? .yellow : .white)
+                        .frame(minWidth: 40, minHeight: 32)
+                        .background(
+                            Capsule()
+                                .fill(vm.selectedLensKind == lens.kind
+                                      ? Color.white.opacity(0.22)
+                                      : Color.black.opacity(0.35))
+                        )
+                }
+                .accessibilityIdentifier("lens-\(lens.kind.rawValue)")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+        .accessibilityIdentifier("lens-picker")
     }
 
     // MARK: - Bottom HUD
