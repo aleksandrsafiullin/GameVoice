@@ -7,11 +7,10 @@ on:
   # Manual re-queue when path-filter / webhook delivery skips a push.
   workflow_dispatch: {}
 
-# Avoid stacking cancelled macos jobs when the PR head moves quickly.
-# Include run_id so a stuck/ghost in-progress run cannot block the tip forever.
+# One macOS lane per ref — cancel superseded tips so the queue doesn't starve.
 concurrency:
-  group: ios-ci-${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
-  cancel-in-progress: false
+  group: ios-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # ─────────────────────────────────────────────────────────────────
