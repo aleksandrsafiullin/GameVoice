@@ -6,8 +6,8 @@ import GameVoiceCore
 // UserDefaults / OCR settings are updated once on gesture end.
 //
 // Hit-testing: one location-based drag on the ROI+handle rect only. Decorative
-// layers use allowsHitTesting(false). ContentView keeps the HUD above this
-// overlay (Spacer is non-interactive) so Start/lens stay tappable.
+// layers use allowsHitTesting(false). ContentView wraps this in
+// PassthroughContainer so empty space falls through to the HUD underneath.
 
 struct SubtitleRegionOverlay: View {
     @EnvironmentObject var vm: AppViewModel

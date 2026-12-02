@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 
 /// UIView that forwards hits only to interactive descendants.
-/// A bare hosting-controller root (full-screen, no SwiftUI hit target) returns
-/// `nil` so siblings underneath (Start / lens) stay tappable.
+/// GeometryReader / hosting roots claim full bounds even when SwiftUI content
+/// has no target there — treat non-interactive containers as a miss so
+/// siblings underneath (Start / lens) stay tappable.
 final class PassthroughHitUIView: UIView {
     /// The UIHostingController root view embedded as a subview, if any.
     weak var hostingRoot: UIView?
@@ -12,12 +13,16 @@ final class PassthroughHitUIView: UIView {
         guard let hit = super.hitTest(point, with: event), hit !== self else {
             return nil
         }
-        // Hosting roots claim their full bounds even when SwiftUI content does
-        // not; treat "hosting root alone" as a miss so HUD underneath works.
-        if let hostingRoot, hit === hostingRoot {
-            return nil
+        // Accept only controls / views that own gesture recognizers. Layout
+        // containers (hosting root, GeometryReader backing views) pass through.
+        var node: UIView? = hit
+        while let view = node, view !== self {
+            if view is UIControl { return hit }
+            if let gestures = view.gestureRecognizers, !gestures.isEmpty { return hit }
+            if view === hostingRoot { return nil }
+            node = view.superview
         }
-        return hit
+        return nil
     }
 }
 

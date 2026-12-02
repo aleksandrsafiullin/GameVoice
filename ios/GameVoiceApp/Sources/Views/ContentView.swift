@@ -38,16 +38,10 @@ struct ContentView: View {
                             .allowsHitTesting(false)
                     }
 
-                    // ROI under the HUD. Only the ROI+handle rect is interactive;
-                    // empty areas must not swallow Start / lens taps.
-                    SubtitleRegionOverlay()
-                        .environmentObject(vm)
-                        .accessibilityIdentifier("subtitle-region-overlay")
-
-                    // HUD on top so Start / lens always receive hits. Spacer is
-                    // non-interactive so ROI handles in the open area still work.
+                    // HUD first (under ROI). Start / lens live here.
+                    // Intrinsic height at the bottom — do not fill the ZStack with a
+                    // hittable Spacer/VStack (that swallowed ROI + button taps).
                     VStack(spacing: 0) {
-                        Spacer().allowsHitTesting(false)
                         if !vm.settings.showDebugOverlay {
                             statusSummary
                         }
@@ -59,6 +53,15 @@ struct ContentView: View {
                         BannerAdView()
                     }
                     .accessibilityIdentifier("main-hud")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+
+                    // ROI on top via passthrough host: only the ROI+handle rect
+                    // captures hits; empty space returns nil so HUD underneath works.
+                    PassthroughContainer {
+                        SubtitleRegionOverlay()
+                            .environmentObject(vm)
+                    }
+                    .accessibilityIdentifier("subtitle-region-overlay")
                     .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
