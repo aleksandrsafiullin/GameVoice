@@ -106,6 +106,24 @@ targets:
         Debug:
           DEBUG_INFORMATION_FORMAT: dwarf
 
+  GameVoiceUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: UITests
+    dependencies:
+      - target: GameVoiceApp
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        PRODUCT_BUNDLE_IDENTIFIER: com.gamevoice.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: GameVoiceApp
+      configs:
+        Debug:
+          DEBUG_INFORMATION_FORMAT: dwarf
+
   GameVoiceScreenshots:
     type: bundle.ui-testing
     platform: iOS
@@ -129,6 +147,7 @@ schemes:
     build:
       targets:
         GameVoiceApp: all
+        GameVoiceUITests: [test]
     run:
       config: Debug
       # Local StoreKit testing — only applies to Xcode Run, NOT xcodebuild+devicectl installs.
@@ -138,6 +157,8 @@ schemes:
       storeKitConfiguration: Resources/Configuration.storekit
       targets:
         - name: GameVoiceAppTests
+          parallelizable: false
+        - name: GameVoiceUITests
           parallelizable: false
     profile:
       config: Release

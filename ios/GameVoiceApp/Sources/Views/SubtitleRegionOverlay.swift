@@ -5,16 +5,15 @@ import GameVoiceCore
 // Drawing uses local draft state during the gesture. The shared model /
 // UserDefaults / OCR settings are updated once on gesture end.
 //
-// Hit-testing: one location-based drag on the ROI+handle rect only. Decorative
-// layers use allowsHitTesting(false). ContentView wraps this in
-// PassthroughContainer so empty space falls through to the HUD underneath.
+// Hit-testing: full-bleed Color.clear with contentShape limited to the
+// ROI + handle slop. Empty space passes through to the HUD. No UIKit
+// passthrough host — those hosting views claimed the whole screen.
 
 struct SubtitleRegionOverlay: View {
     @EnvironmentObject var vm: AppViewModel
 
     @State private var coordinator = SubtitleRegionGestureCoordinator()
     @State private var didSeed = false
-    /// Which part of the ROI the active drag started on. Corners/edges win over move.
     @State private var activeHandle: ROIHandle = .none
 
     private static let handleHit: CGFloat = 44
@@ -26,9 +25,9 @@ struct SubtitleRegionOverlay: View {
             let size = geo.size
             let region = coordinator.display
             let rect = Self.pixelRect(region, in: size)
+            let hitRect = rect.insetBy(dx: -Self.handleHit / 2, dy: -Self.handleHit / 2)
 
             ZStack {
-                // Dimmed outside — never interactive
                 Rectangle()
                     .fill(Color.black.opacity(0.25))
                     .mask(
@@ -57,7 +56,6 @@ struct SubtitleRegionOverlay: View {
                     .position(x: rect.midX, y: max(8, rect.minY - 10))
                     .allowsHitTesting(false)
 
-                // Visual-only corner knobs (hit testing is location-based on the unified gesture).
                 ForEach(ROIHandle.corners, id: \.self) { corner in
                     Circle()
                         .fill(Color.yellow)
@@ -66,17 +64,16 @@ struct SubtitleRegionOverlay: View {
                         .allowsHitTesting(false)
                 }
 
-                // Single interactive surface covering the ROI + handle hit slop.
-                // One DragGesture avoids move-vs-resize competition; start location picks the handle.
-                // Gesture coords are local to this view (origin = expanded frame top-left).
+                // Full-size clear view; contentShape confines hits to ROI+handles.
                 Color.clear
-                    .frame(
-                        width: rect.width + Self.handleHit,
-                        height: rect.height + Self.handleHit
-                    )
-                    .contentShape(Rectangle())
-                    .position(x: rect.midX, y: rect.midY)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Path(hitRect))
                     .gesture(unifiedDrag(rect: rect, size: size))
+                    .accessibilityIdentifier("roi-hit-target")
+                    .accessibilityValue(
+                        "\(Self.regionAccessibilityValue(region))#\(vm.subtitleRegionCommitCount)"
+                    )
+                    .accessibilityLabel("Subtitle Region")
             }
             .onAppear { seedIfNeeded() }
             .onChange(of: vm.settings.subtitleRegion) { _, newValue in
@@ -84,28 +81,16 @@ struct SubtitleRegionOverlay: View {
                 coordinator = SubtitleRegionGestureCoordinator(committed: newValue)
             }
         }
-        // No full-rect contentShape on GeometryReader — only the ROI Color.clear
-        // (with its own contentShape + gesture) is interactive. Empty space
-        // passes through to the HUD above.
     }
 
-    // MARK: - Unified drag (handles take priority via hit-test at gesture start)
+    // MARK: - Unified drag
 
     private func unifiedDrag(rect: CGRect, size: CGSize) -> some Gesture {
-        // Interactive view is the ROI inset expanded by handleHit/2 on each side.
-        // Local (0,0) ↔ parent (rect.minX - handleHit/2, rect.minY - handleHit/2).
-        let originInParent = CGPoint(
-            x: rect.minX - Self.handleHit / 2,
-            y: rect.minY - Self.handleHit / 2
-        )
-        return DragGesture(minimumDistance: 0)
+        // Locations are in GeometryReader / full-bleed Color.clear space.
+        DragGesture(minimumDistance: 0)
             .onChanged { value in
                 if !coordinator.isGestureActive {
-                    let parentPoint = CGPoint(
-                        x: value.startLocation.x + originInParent.x,
-                        y: value.startLocation.y + originInParent.y
-                    )
-                    activeHandle = Self.hitTest(point: parentPoint, rect: rect)
+                    activeHandle = Self.hitTest(point: value.startLocation, rect: rect)
                     guard activeHandle != .none else { return }
                     coordinator.beginGesture(from: coordinator.display)
                 }
@@ -149,7 +134,6 @@ struct SubtitleRegionOverlay: View {
         }
     }
 
-    /// Corners first (≥44pt), then edges, then move — so resize always wins near handles.
     static func hitTest(point: CGPoint, rect: CGRect) -> ROIHandle {
         let hit = handleHit
         let corners: [(ROIHandle, CGPoint)] = [
@@ -182,7 +166,6 @@ struct SubtitleRegionOverlay: View {
             return handle
         }
 
-        // Interior (inset so corners stay exclusive to handles).
         let interior = rect.insetBy(dx: hit / 2, dy: hit / 2)
         if interior.contains(point) || rect.contains(point) {
             return .move
@@ -224,6 +207,13 @@ struct SubtitleRegionOverlay: View {
             y: r.y * size.height,
             width: r.width * size.width,
             height: r.height * size.height
+        )
+    }
+
+    static func regionAccessibilityValue(_ r: SubtitleRegion) -> String {
+        String(
+            format: "%.3f,%.3f,%.3f,%.3f",
+            r.x, r.y, r.width, r.height
         )
     }
 }

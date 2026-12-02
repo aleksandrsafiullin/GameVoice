@@ -9,15 +9,15 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
-                ZStack {
-                    // Isolated so ROI draft/@State updates do not recreate the preview layer.
+                // Bottom-aligned ZStack: HUD keeps intrinsic height (no maxHeight:.infinity
+                // frame that claims the whole screen for hits). Camera never steals taps.
+                ZStack(alignment: .bottom) {
                     CameraPreviewContainer()
                         .frame(width: geo.size.width, height: geo.size.height)
+                        .allowsHitTesting(false)
                         .ignoresSafeArea()
-                        // Force SwiftUI to rebuild layout on size-class / orientation changes.
                         .id("camera-\(Int(geo.size.width))x\(Int(geo.size.height))")
 
-                    // Language error banner
                     if let err = vm.languageError {
                         VStack {
                             Text(err)
@@ -30,22 +30,27 @@ struct ContentView: View {
                             Spacer()
                         }
                         .padding(.top, 60)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .allowsHitTesting(false)
                     }
 
-                    // Debug overlay only when explicitly enabled (off by default).
                     if vm.settings.showDebugOverlay {
                         DebugOverlayView()
+                            .frame(width: geo.size.width, height: geo.size.height)
                             .allowsHitTesting(false)
                     }
 
-                    // HUD first (under ROI). Start / lens live here.
-                    // Intrinsic height at the bottom — do not fill the ZStack with a
-                    // hittable Spacer/VStack (that swallowed ROI + button taps).
+                    // Pure SwiftUI ROI: hit region is contentShape(ROI+handles) only.
+                    // No UIKit PassthroughContainer — that hosting view ate every tap.
+                    SubtitleRegionOverlay()
+                        .environmentObject(vm)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .accessibilityIdentifier("subtitle-region-overlay")
+
                     VStack(spacing: 0) {
                         if !vm.settings.showDebugOverlay {
                             statusSummary
                         }
-                        // Native-Camera-style lens strip (0.5× / 1× / 3×)
                         if vm.availableLenses.count > 1 {
                             lensPicker
                         }
@@ -53,16 +58,6 @@ struct ContentView: View {
                         BannerAdView()
                     }
                     .accessibilityIdentifier("main-hud")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-
-                    // ROI on top via passthrough host: only the ROI+handle rect
-                    // captures hits; empty space returns nil so HUD underneath works.
-                    PassthroughContainer {
-                        SubtitleRegionOverlay()
-                            .environmentObject(vm)
-                    }
-                    .accessibilityIdentifier("subtitle-region-overlay")
-                    .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
             .ignoresSafeArea(edges: .bottom)
@@ -83,7 +78,6 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showSettings) {
-                // Inherits vm + AppLanguageStore from the root environment.
                 SettingsView()
             }
             .sheet(isPresented: $showStats) {
@@ -92,7 +86,7 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Compact status (replaces idle debug block)
+    // MARK: - Compact status
 
     private var statusSummary: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -163,26 +157,28 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Lens picker (0.5× / 1× / 3×)
+    // MARK: - Lens picker
 
     private var lensPicker: some View {
         HStack(spacing: 8) {
             ForEach(vm.availableLenses) { lens in
+                let selected = vm.selectedLensKind == lens.kind
                 Button {
                     vm.selectLens(lens.kind)
                 } label: {
                     Text(lens.label)
                         .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(vm.selectedLensKind == lens.kind ? .yellow : .white)
+                        .foregroundStyle(selected ? .yellow : .white)
                         .frame(minWidth: 40, minHeight: 32)
                         .background(
                             Capsule()
-                                .fill(vm.selectedLensKind == lens.kind
+                                .fill(selected
                                       ? Color.white.opacity(0.22)
                                       : Color.black.opacity(0.35))
                         )
                 }
                 .accessibilityIdentifier("lens-\(lens.kind.rawValue)")
+                .accessibilityValue(selected ? "selected" : "unselected")
             }
         }
         .padding(.horizontal, 12)
@@ -248,6 +244,7 @@ struct ContentView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
                 .accessibilityIdentifier("start-stop-button")
+                .accessibilityValue(vm.isRunning ? "running" : "stopped")
                 Spacer()
                 if vm.settings.demoModeEnabled {
                     Image(systemName: "play.rectangle").foregroundStyle(.orange).frame(width: 44, height: 44)

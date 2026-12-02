@@ -57,12 +57,16 @@ final class AppViewModel: ObservableObject {
         var loaded = SettingsStore().load()
 #if DEBUG
         let screenshot = ScreenshotMode.isEnabled
+        let uiTest = UITestMode.isEnabled
         self.screenshotModeEnabled = screenshot
-        if screenshot {
+        // UITestMode wins when both are set — idle main screen for hit-testing.
+        if uiTest {
+            UITestMode.applyLaunchOverrides(to: &loaded)
+        } else if screenshot {
             ScreenshotMode.applyLaunchOverrides(to: &loaded)
         }
 #else
-        // Release: screenshot harness is compiled out.
+        // Release: screenshot / UITest harness is compiled out.
 #endif
         self.settings = loaded
         self.cache = AudioCache(maxBytes: loaded.cacheMaxMB * 1024 * 1024)
@@ -74,10 +78,10 @@ final class AppViewModel: ObservableObject {
             requireCyrillic: loaded.subtitleLanguage == .russian
         )
         self.ocrService = OCRService()
-        // AdMob: use real provider only when NOT adFree (and never in screenshot mode).
+        // AdMob: use real provider only when NOT adFree (and never in screenshot/UITest mode).
         let isAdFreeNow = AdFreeEntitlement.shared.readAny()
 #if DEBUG
-        let hideAdsForScreenshot = screenshotModeEnabled
+        let hideAdsForScreenshot = screenshotModeEnabled || UITestMode.isEnabled
 #else
         let hideAdsForScreenshot = false
 #endif
@@ -129,7 +133,15 @@ final class AppViewModel: ObservableObject {
                 self?.cameraPreviewLayer = layer   // triggers CameraPreviewView.updateUIView
             }
         }
+#if DEBUG
+        if UITestMode.isEnabled {
+            self.availableLenses = UITestMode.mockLenses
+        } else {
+            self.availableLenses = CameraLensCatalog.discoverBackLenses()
+        }
+#else
         self.availableLenses = CameraLensCatalog.discoverBackLenses()
+#endif
         // Mirror StoreKit tip diagnostics into the debug overlay.
         self.tipStore.onDiagnostics = { [weak self] requested, count, error, note in
             guard let self else { return }
@@ -462,14 +474,18 @@ final class AppViewModel: ObservableObject {
 
     func selectLens(_ kind: CameraLensKind) {
         guard availableLenses.contains(where: { $0.kind == kind }) else { return }
-        settings.selectedCameraLens = kind.rawValue
+        // Reassign @Published settings so SwiftUI refreshes selected lens chrome.
+        var next = settings
+        next.selectedCameraLens = kind.rawValue
+        settings = next
         settingsStore.save(settings)
+        if let match = availableLenses.first(where: { $0.kind == kind }) {
+            debugInfo.lensLabel = match.label
+        }
         cameraService?.switchLens(kind) { [weak self] ok in
             guard let self else { return }
             if !ok {
                 self.statusMessage = L10n.t("Lens unavailable")
-            } else if let match = self.availableLenses.first(where: { $0.kind == kind }) {
-                self.debugInfo.lensLabel = match.label
             }
         }
     }
