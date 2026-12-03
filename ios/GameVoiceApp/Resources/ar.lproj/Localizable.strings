@@ -14,6 +14,7 @@
 "Apple (built-in)" = "Apple (مدمج)";
 "Assign" = "تعيين";
 "Audio" = "الصوت";
+"Azure Neural TTS" = "Azure Neural TTS";
 "Cache" = "ذاكرة التخزين المؤقت";
 "Cache Size" = "حجم ذاكرة التخزين";
 "Camera access denied" = "تم رفض الوصول إلى الكاميرا";
@@ -44,6 +45,8 @@
 "Fast (interrupt)" = "سريع (مع مقاطعة)";
 "Female" = "أنثى";
 "Frame Rate (FPS)" = "معدل الإطارات (إطار/ث)";
+"Google Cloud TTS" = "Google Cloud TTS";
+"How to get a Google API key" = "كيفية الحصول على مفتاح Google API";
 "Huge Thank You!" = "شكراً جزيلاً!";
 "Interface language" = "لغة الواجهة";
 "Language" = "اللغة";
@@ -68,6 +71,7 @@
 "OCR → Synth Start" = "OCR ← بدء التوليف";
 "OCR: %d ms" = "OCR: %d مللي ث";
 "OK" = "حسنًا";
+"Open Google Cloud Console" = "فتح Google Cloud Console";
 "Open Settings" = "فتح الإعدادات";
 "Premium" = "مميز";
 "Presets" = "الإعدادات المسبقة";
@@ -118,6 +122,7 @@
 "To restore on a new device, tap Restore Purchases." = "لاستعادته على جهاز جديد، اضغط استعادة المشتريات.";
 "Unknown Characters" = "شخصيات غير معروفة (تحديد تلقائي)";
 "Updated %d voice(s) for %@" = "تم تحديث %d صوت/أصوات لـ %@";
+"View Google Cloud TTS pricing" = "عرض أسعار Google Cloud TTS";
 "Vision OCR: %@ not supported on this device." = "Vision OCR: %@ غير مدعوم على هذا الجهاز.";
 "Voice" = "الصوت";
 "Voice download path" = "الإعدادات > تسهيلات الاستخدام > القراءة والكلام (Read & Speak) > الأصوات > %@";
@@ -134,6 +139,16 @@
 "WaveNet" = "WaveNet";
 "You got the %@ badge" = "حصلت على شارة %@";
 "Your support helps develop the app." = "دعمك يساعد في تطوير التطبيق.";
+"google.api_key.help.billing_note" = "أي استخدام يتجاوز المستوى المجاني يحاسبه Google على حساب Google Cloud.";
+"google.api_key.help.intro" = "أنشئ مفتاح Cloud Text-to-Speech API في Google Cloud ثم الصقه أدناه.";
+"google.api_key.help.step1" = "أنشئ أو اختر مشروع Google Cloud على console.cloud.google.com.";
+"google.api_key.help.step2" = "فعّل الفوترة (مطلوبة حتى للمستوى المجاني).";
+"google.api_key.help.step3" = "فعّل واجهة Cloud Text-to-Speech API.";
+"google.api_key.help.step4" = "APIs and Services → Credentials → Create API key.";
+"google.api_key.help.step5" = "قيّد المفتاح على Text-to-Speech API (موصى به).";
+"google.api_key.help.step6" = "الصق المفتاح في التطبيق.";
+"provider.cost.apple" = "مجاني ويعمل دون اتصال.";
+"provider.cost.google" = "Chirp 3 HD / Neural2: مليون حرف مجانًا شهريًا (نحو 18 ساعة كلام)، ثم حوالي 30$ (Chirp 3 HD) أو 16$ (Neural2) لكل مليون. WaveNet: 4 ملايين مجانًا ثم 4$ لكل مليون. يحاسبك Google على حساب Google Cloud وليس نحن.";
 "setting.info.apple_speaking_rate.body" = "يضبط سرعة كلام Apple (AVSpeech). يؤثر على Apple فقط بما في ذلك أصوات الشخصيات. 1.0× هو الافتراضي. غيّره إذا كان الصوت بطيئًا/سريعًا. النطاق: 0.5×–2.0×.";
 "setting.info.apple_speaking_rate.title" = "سرعة الكلام";
 "setting.info.cache.body" = "يخزّن الصوت المركّب لتجنب استدعاءات TTS المكررة. امسحه بعد تغيير المزود/الصوت. الحجم تلقائي.";

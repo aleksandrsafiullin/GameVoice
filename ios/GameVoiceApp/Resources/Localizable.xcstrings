@@ -6680,6 +6680,606 @@
           }
         }
       }
+    },
+    "provider.cost.apple": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free, works offline."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бесплатно, работает офлайн."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gratis, funciona sin conexión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gratuit, fonctionne hors ligne."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费，可离线使用。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مجاني ويعمل دون اتصال."
+          }
+        }
+      }
+    },
+    "provider.cost.google": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chirp 3 HD / Neural2: 1M characters per month free (about 18 h of speech), then about $30 (Chirp 3 HD) or $16 (Neural2) per 1M. WaveNet: 4M free, then $4 per 1M. Billed by Google to your Google Cloud account, not by us."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chirp 3 HD / Neural2: 1 млн символов в месяц бесплатно (около 18 ч речи), далее около $30 (Chirp 3 HD) или $16 (Neural2) за 1 млн. WaveNet: 4 млн бесплатно, далее $4 за 1 млн. Списывает Google с вашего аккаунта Google Cloud, не мы."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chirp 3 HD / Neural2: 1M de caracteres al mes gratis (unas 18 h de voz); luego unos 30 USD (Chirp 3 HD) o 16 USD (Neural2) por 1M. WaveNet: 4M gratis, luego 4 USD por 1M. Lo factura Google a tu cuenta de Google Cloud, no nosotros."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chirp 3 HD / Neural2 : 1 M de caractères/mois gratuits (environ 18 h de parole), puis environ 30 $ (Chirp 3 HD) ou 16 $ (Neural2) par 1 M. WaveNet : 4 M gratuits, puis 4 $ par 1 M. Facturé par Google sur votre compte Google Cloud, pas par nous."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chirp 3 HD / Neural2：每月免费 100 万字符（约 18 小时语音），之后约每百万字符 $30（Chirp 3 HD）或 $16（Neural2）。WaveNet：免费 400 万字符，之后每百万 $4。费用由 Google 向您的 Google Cloud 账户收取，不是我们收取。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chirp 3 HD / Neural2: مليون حرف مجانًا شهريًا (نحو 18 ساعة كلام)، ثم حوالي 30$ (Chirp 3 HD) أو 16$ (Neural2) لكل مليون. WaveNet: 4 ملايين مجانًا ثم 4$ لكل مليون. يحاسبك Google على حساب Google Cloud وليس نحن."
+          }
+        }
+      }
+    },
+    "How to get a Google API key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How to get a Google API key"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Как получить ключ Google API"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo obtener una clave de API de Google"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment obtenir une clé API Google"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如何获取 Google API 密钥"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كيفية الحصول على مفتاح Google API"
+          }
+        }
+      }
+    },
+    "google.api_key.help.intro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a Cloud Text-to-Speech API key in Google Cloud, then paste it below."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создайте ключ Cloud Text-to-Speech API в Google Cloud и вставьте его ниже."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea una clave de la API Cloud Text-to-Speech en Google Cloud y pégala abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créez une clé API Cloud Text-to-Speech dans Google Cloud, puis collez-la ci-dessous."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Google Cloud 创建 Cloud Text-to-Speech API 密钥，然后粘贴到下方。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنشئ مفتاح Cloud Text-to-Speech API في Google Cloud ثم الصقه أدناه."
+          }
+        }
+      }
+    },
+    "google.api_key.help.step1": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create or select a Google Cloud project at console.cloud.google.com."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создайте или выберите проект Google Cloud на console.cloud.google.com."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea o selecciona un proyecto de Google Cloud en console.cloud.google.com."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créez ou sélectionnez un projet Google Cloud sur console.cloud.google.com."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 console.cloud.google.com 创建或选择一个 Google Cloud 项目。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنشئ أو اختر مشروع Google Cloud على console.cloud.google.com."
+          }
+        }
+      }
+    },
+    "google.api_key.help.step2": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable billing (required even for the free tier)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите биллинг (нужен даже для бесплатного тарифа)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa la facturación (necesaria incluso en el nivel gratuito)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activez la facturation (requise même pour le niveau gratuit)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用结算（即使免费额度也需要）。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فعّل الفوترة (مطلوبة حتى للمستوى المجاني)."
+          }
+        }
+      }
+    },
+    "google.api_key.help.step3": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable the Cloud Text-to-Speech API."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите Cloud Text-to-Speech API."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa la API Cloud Text-to-Speech."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activez l’API Cloud Text-to-Speech."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用 Cloud Text-to-Speech API。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فعّل واجهة Cloud Text-to-Speech API."
+          }
+        }
+      }
+    },
+    "google.api_key.help.step4": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "APIs and Services → Credentials → Create API key."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "APIs and Services → Credentials → Create API key."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "APIs and Services → Credentials → Create API key."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "APIs and Services → Credentials → Create API key."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "APIs and Services → Credentials → Create API key。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "APIs and Services → Credentials → Create API key."
+          }
+        }
+      }
+    },
+    "google.api_key.help.step5": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restrict the key to the Text-to-Speech API (recommended)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ограничьте ключ API Text-to-Speech (рекомендуется)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restringe la clave a la API Text-to-Speech (recomendado)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restreignez la clé à l’API Text-to-Speech (recommandé)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将密钥限制为 Text-to-Speech API（推荐）。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قيّد المفتاح على Text-to-Speech API (موصى به)."
+          }
+        }
+      }
+    },
+    "google.api_key.help.step6": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste the key into the app."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставьте ключ в приложение."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega la clave en la app."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collez la clé dans l’app."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将密钥粘贴到应用中。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الصق المفتاح في التطبيق."
+          }
+        }
+      }
+    },
+    "google.api_key.help.billing_note": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage beyond the free tier is billed by Google to your Google Cloud account."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использование сверх бесплатного лимита списывает Google с вашего аккаунта Google Cloud."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El uso por encima del nivel gratuito lo factura Google a tu cuenta de Google Cloud."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au-delà du niveau gratuit, Google facture votre compte Google Cloud."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超出免费额度的用量由 Google 向您的 Google Cloud 账户收费。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أي استخدام يتجاوز المستوى المجاني يحاسبه Google على حساب Google Cloud."
+          }
+        }
+      }
+    },
+    "Open Google Cloud Console": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Google Cloud Console"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть Google Cloud Console"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Google Cloud Console"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir Google Cloud Console"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Google Cloud Console"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح Google Cloud Console"
+          }
+        }
+      }
+    },
+    "View Google Cloud TTS pricing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View Google Cloud TTS pricing"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тарифы Google Cloud TTS"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver precios de Google Cloud TTS"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir les tarifs Google Cloud TTS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Google Cloud TTS 价格"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض أسعار Google Cloud TTS"
+          }
+        }
+      }
+    },
+    "Google Cloud TTS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Cloud TTS"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Cloud TTS"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Cloud TTS"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Cloud TTS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Cloud TTS"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Cloud TTS"
+          }
+        }
+      }
+    },
+    "Azure Neural TTS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azure Neural TTS"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azure Neural TTS"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azure Neural TTS"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azure Neural TTS"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azure Neural TTS"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azure Neural TTS"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -14,6 +14,7 @@
 "Apple (built-in)" = "Apple（内置）";
 "Assign" = "分配";
 "Audio" = "音频";
+"Azure Neural TTS" = "Azure Neural TTS";
 "Cache" = "缓存";
 "Cache Size" = "缓存大小";
 "Camera access denied" = "摄像头访问被拒绝";
@@ -44,6 +45,8 @@
 "Fast (interrupt)" = "快速（中断）";
 "Female" = "女";
 "Frame Rate (FPS)" = "帧率（FPS）";
+"Google Cloud TTS" = "Google Cloud TTS";
+"How to get a Google API key" = "如何获取 Google API 密钥";
 "Huge Thank You!" = "衷心感谢！";
 "Interface language" = "界面语言";
 "Language" = "语言";
@@ -68,6 +71,7 @@
 "OCR → Synth Start" = "OCR → 合成开始";
 "OCR: %d ms" = "OCR: %d毫秒";
 "OK" = "好";
+"Open Google Cloud Console" = "打开 Google Cloud Console";
 "Open Settings" = "打开设置";
 "Premium" = "高级";
 "Presets" = "预设";
@@ -118,6 +122,7 @@
 "To restore on a new device, tap Restore Purchases." = "要在新设备上恢复，请点击恢复购买。";
 "Unknown Characters" = "未知角色（自动检测）";
 "Updated %d voice(s) for %@" = "已为 %@ 更新 %d 个语音";
+"View Google Cloud TTS pricing" = "查看 Google Cloud TTS 价格";
 "Vision OCR: %@ not supported on this device." = "Vision OCR：%@ 在此设备上不受支持。";
 "Voice" = "声音";
 "Voice download path" = "设置 > 辅助功能 > 阅读与朗读 (Read & Speak) > 声音 > %@";
@@ -134,6 +139,16 @@
 "WaveNet" = "WaveNet";
 "You got the %@ badge" = "您获得了%@徽章";
 "Your support helps develop the app." = "您的支持有助于开发此应用。";
+"google.api_key.help.billing_note" = "超出免费额度的用量由 Google 向您的 Google Cloud 账户收费。";
+"google.api_key.help.intro" = "在 Google Cloud 创建 Cloud Text-to-Speech API 密钥，然后粘贴到下方。";
+"google.api_key.help.step1" = "在 console.cloud.google.com 创建或选择一个 Google Cloud 项目。";
+"google.api_key.help.step2" = "启用结算（即使免费额度也需要）。";
+"google.api_key.help.step3" = "启用 Cloud Text-to-Speech API。";
+"google.api_key.help.step4" = "APIs and Services → Credentials → Create API key。";
+"google.api_key.help.step5" = "将密钥限制为 Text-to-Speech API（推荐）。";
+"google.api_key.help.step6" = "将密钥粘贴到应用中。";
+"provider.cost.apple" = "免费，可离线使用。";
+"provider.cost.google" = "Chirp 3 HD / Neural2：每月免费 100 万字符（约 18 小时语音），之后约每百万字符 $30（Chirp 3 HD）或 $16（Neural2）。WaveNet：免费 400 万字符，之后每百万 $4。费用由 Google 向您的 Google Cloud 账户收取，不是我们收取。";
 "setting.info.apple_speaking_rate.body" = "调整 Apple（AVSpeech）语速，仅影响 Apple，含角色音色。1.0× 为系统默认。觉得过慢/过快时再改。范围 0.5×–2.0×。";
 "setting.info.apple_speaking_rate.title" = "语速";
 "setting.info.cache.body" = "缓存合成音频以避免重复 TTS。更换提供方/音色后可清空。大小自动管理。";

@@ -53,15 +53,11 @@ final class ScreenshotCaptureTests: XCTestCase {
         }
 
         // 4) Voice provider settings — open Google so masked demo key shows
-        let providerPicker = app.descendants(matching: .any)["tts-provider-picker"]
-        if providerPicker.waitForExistence(timeout: 4) {
-            providerPicker.tap()
-            let google = app.buttons["Google Cloud TTS"]
-            if google.waitForExistence(timeout: 2) {
-                google.tap()
-                // Allow SettingsView.loadKeys / form refresh for masked key row
-                sleep(1)
-            }
+        let googleProvider = app.descendants(matching: .any)["tts-provider-google_cloud"]
+        if googleProvider.waitForExistence(timeout: 4) {
+            googleProvider.tap()
+            // Allow SettingsView.loadKeys / form refresh for masked key row
+            sleep(1)
         }
         try attachScreenshot(named: "4-provider-settings")
 

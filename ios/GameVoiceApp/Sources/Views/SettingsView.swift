@@ -112,21 +112,28 @@ struct SettingsView: View {
 
     private var providerSection: some View {
         Section {
-            HStack {
-                SettingLabelWithInfo(
-                    labelKey: "Provider",
-                    infoTitleKey: "setting.info.provider.title",
-                    infoBodyKey: "setting.info.provider.body"
-                )
-                Spacer()
-                Picker("", selection: $vm.settings.selectedProviderID) {
-                    Text("Apple (built-in)").tag(TTSProviderID.apple)
-                    Text("Google Cloud TTS").tag(TTSProviderID.googleCloud)
-                    Text("Azure Neural TTS").tag(TTSProviderID.azureNeural)
-                }
-                .labelsHidden()
-                .accessibilityIdentifier("tts-provider-picker")
-            }
+            SettingLabelWithInfo(
+                labelKey: "Provider",
+                infoTitleKey: "setting.info.provider.title",
+                infoBodyKey: "setting.info.provider.body"
+            )
+
+            providerOption(
+                id: .apple,
+                titleKey: "Apple (built-in)",
+                costKey: "provider.cost.apple"
+            )
+            providerOption(
+                id: .googleCloud,
+                titleKey: "Google Cloud TTS",
+                costKey: "provider.cost.google"
+            )
+            // Azure: leave as-is (no new cost hint until Alex decides).
+            providerOption(
+                id: .azureNeural,
+                titleKey: "Azure Neural TTS",
+                costKey: nil
+            )
 
             if vm.settings.selectedProviderID == .apple {
                 HStack {
@@ -176,26 +183,69 @@ struct SettingsView: View {
         .accessibilityIdentifier("provider-settings-section")
     }
 
+    private func providerOption(
+        id: TTSProviderID,
+        titleKey: String,
+        costKey: String?
+    ) -> some View {
+        Button {
+            vm.settings.selectedProviderID = id
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: vm.settings.selectedProviderID == id
+                      ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(vm.settings.selectedProviderID == id
+                                     ? Color.accentColor : .secondary)
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.t(titleKey))
+                        .foregroundStyle(.primary)
+                    if let costKey {
+                        Text(L10n.t(costKey))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("provider-cost-\(id.rawValue)")
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("tts-provider-\(id.rawValue)")
+        .accessibilityAddTraits(vm.settings.selectedProviderID == id ? .isSelected : [])
+    }
+
     private var googleKeyField: some View {
-        HStack {
-            Text("API Key")
-            Spacer()
-            if showGoogleKey {
-                TextField(L10n.t("Enter key"), text: $googleKeyInput)
-                    .multilineTextAlignment(.trailing)
-                    .textContentType(.password)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .onSubmit { saveGoogleKey() }
-            } else {
-                SecureField(L10n.t("Enter key"), text: $googleKeyInput)
-                    .multilineTextAlignment(.trailing)
-                    .onSubmit { saveGoogleKey() }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(L10n.t("API Key"))
+                Spacer()
+                if showGoogleKey {
+                    TextField(L10n.t("Enter key"), text: $googleKeyInput)
+                        .multilineTextAlignment(.trailing)
+                        .textContentType(.password)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .onSubmit { saveGoogleKey() }
+                } else {
+                    SecureField(L10n.t("Enter key"), text: $googleKeyInput)
+                        .multilineTextAlignment(.trailing)
+                        .onSubmit { saveGoogleKey() }
+                }
+                Button { showGoogleKey.toggle() } label: {
+                    Image(systemName: showGoogleKey ? "eye.slash" : "eye")
+                        .foregroundStyle(.secondary)
+                }
             }
-            Button { showGoogleKey.toggle() } label: {
-                Image(systemName: showGoogleKey ? "eye.slash" : "eye")
-                    .foregroundStyle(.secondary)
+            NavigationLink {
+                GoogleAPIKeyHelpView()
+            } label: {
+                Label(L10n.t("How to get a Google API key"), systemImage: "questionmark.circle")
+                    .font(.footnote)
             }
+            .accessibilityIdentifier("google-api-key-help-link")
         }
         .onChange(of: googleKeyInput) { _, _ in saveGoogleKey() }
     }
