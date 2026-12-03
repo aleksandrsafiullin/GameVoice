@@ -1,0 +1,26 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSCameraUsageDescription" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "تقرأ GameVoice الترجمات من الشاشة عبر الكاميرا."}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "GameVoice reads subtitles from the screen via the camera."}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "GameVoice lee los subtítulos de la pantalla mediante la cámara."}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "GameVoice lit les sous-titres de l'écran via la caméra."}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "GameVoice считывает субтитры с экрана через камеру."}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "GameVoice通过摄像头读取屏幕上的字幕。"}}
+      }
+    },
+    "NSUserTrackingUsageDescription" : {
+      "localizations" : {
+        "ar" : {"stringUnit" : {"state" : "translated", "value" : "تُستخدم بيانات الاستخدام لعرض إعلانات ملائمة وتحسين التطبيق."}},
+        "en" : {"stringUnit" : {"state" : "translated", "value" : "Usage data is used to show relevant ads and improve the app."}},
+        "es" : {"stringUnit" : {"state" : "translated", "value" : "Los datos de uso se usan para mostrar anuncios relevantes y mejorar la app."}},
+        "fr" : {"stringUnit" : {"state" : "translated", "value" : "Les données d'utilisation servent à afficher des publicités pertinentes et améliorer l'app."}},
+        "ru" : {"stringUnit" : {"state" : "translated", "value" : "Данные об использовании применяются для показа релевантной рекламы и улучшения приложения."}},
+        "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "使用数据用于显示相关广告并改善应用程序。"}}
+      }
+    }
+  },
+  "version" : "1.0"
+}

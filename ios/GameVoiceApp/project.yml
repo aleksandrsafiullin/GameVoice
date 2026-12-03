@@ -1,0 +1,183 @@
+name: GameVoiceApp
+options:
+  bundleIdPrefix: com.gamevoice
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "15.4"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+  developmentLanguage: en
+  localizations:
+    - en
+    - ar
+    - es
+    - fr
+    - zh-Hans
+    - ru
+
+packages:
+  GameVoiceCore:
+    path: ../GameVoiceCore
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads
+    from: "11.0.0"
+
+targets:
+  GameVoiceApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Sources
+        excludes:
+          - "Resources/TestImages/**"
+    resources:
+      # Prefer file-level Localizable.strings so XcodeGen builds localization variant groups.
+      - path: Resources/en.lproj/Localizable.strings
+      - path: Resources/ar.lproj/Localizable.strings
+      - path: Resources/es.lproj/Localizable.strings
+      - path: Resources/fr.lproj/Localizable.strings
+      - path: Resources/zh-Hans.lproj/Localizable.strings
+      - path: Resources/ru.lproj/Localizable.strings
+      - path: Resources/InfoPlist.xcstrings
+      - path: Resources/Configuration.storekit
+      - path: Sources/Resources
+        excludes:
+          - "TestImages/**"
+    # Belt-and-suspenders: previous XcodeGen resource entries left *.lproj out of the
+    # product bundle (caught by BundleLocalizationTests). Force-copy after compile.
+    postCompileScripts:
+      - name: Embed Localizable.strings
+        basedOnDependencyAnalysis: false
+        script: |
+          set -euo pipefail
+          DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
+          SRC="${SRCROOT}/Resources"
+          for lang in en ar es fr zh-Hans ru; do
+            mkdir -p "${DEST}/${lang}.lproj"
+            cp -f "${SRC}/${lang}.lproj/Localizable.strings" \
+                  "${DEST}/${lang}.lproj/Localizable.strings"
+          done
+          echo "Embedded Localizable.strings for en/ar/es/fr/zh-Hans/ru into ${DEST}"
+          ls -la "${DEST}"/*.lproj/Localizable.strings
+    dependencies:
+      - package: GameVoiceCore
+      - package: GoogleMobileAds
+    configFiles:
+      Debug: Config/Ads.xcconfig
+      Release: Config/Ads.xcconfig
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        PRODUCT_BUNDLE_IDENTIFIER: com.gamevoice.ios
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Automatic
+        INFOPLIST_FILE: Sources/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/GameVoiceApp.entitlements
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ENABLE_BITCODE: NO
+        CLANG_ENABLE_MODULES: YES
+      configs:
+        Debug:
+          DEBUG_INFORMATION_FORMAT: dwarf
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+        Release:
+          DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+
+  GameVoiceAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Tests
+    resources:
+      - path: Sources/Resources/TestImages
+      - path: Resources/Configuration.storekit
+      - path: Resources/Localizable.xcstrings
+    dependencies:
+      - target: GameVoiceApp
+      - package: GameVoiceCore
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        PRODUCT_BUNDLE_IDENTIFIER: com.gamevoice.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+      configs:
+        Debug:
+          DEBUG_INFORMATION_FORMAT: dwarf
+
+  GameVoiceUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: UITests
+    dependencies:
+      - target: GameVoiceApp
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        PRODUCT_BUNDLE_IDENTIFIER: com.gamevoice.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: GameVoiceApp
+      configs:
+        Debug:
+          DEBUG_INFORMATION_FORMAT: dwarf
+
+  GameVoiceScreenshots:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: ScreenshotTests
+    dependencies:
+      - target: GameVoiceApp
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        PRODUCT_BUNDLE_IDENTIFIER: com.gamevoice.ios.screenshots
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: GameVoiceApp
+      configs:
+        Debug:
+          DEBUG_INFORMATION_FORMAT: dwarf
+
+schemes:
+  GameVoiceApp:
+    build:
+      targets:
+        GameVoiceApp: all
+        GameVoiceUITests: [test]
+    run:
+      config: Debug
+      # Local StoreKit testing — only applies to Xcode Run, NOT xcodebuild+devicectl installs.
+      storeKitConfiguration: Resources/Configuration.storekit
+    test:
+      config: Debug
+      storeKitConfiguration: Resources/Configuration.storekit
+      targets:
+        - name: GameVoiceAppTests
+          parallelizable: false
+        - name: GameVoiceUITests
+          parallelizable: false
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
+
+  GameVoiceScreenshots:
+    build:
+      targets:
+        GameVoiceApp: all
+        GameVoiceScreenshots: [test]
+    test:
+      config: Debug
+      targets:
+        - name: GameVoiceScreenshots
+          parallelizable: false
+    run:
+      config: Debug
+

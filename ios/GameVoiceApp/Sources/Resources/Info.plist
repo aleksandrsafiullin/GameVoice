@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>GameVoice</string>
+    <key>CFBundleDisplayName</key>
+    <string>GameVoice</string>
+    <key>CFBundleIdentifier</key>
+    <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+    <key>CFBundleVersion</key>
+    <string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>CFBundleShortVersionString</key>
+    <string>$(MARKETING_VERSION)</string>
+    <key>CFBundleExecutable</key>
+    <string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundlePackageType</key>
+    <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+    <key>UILaunchScreen</key>
+    <dict/>
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+    <!-- Camera: base value is English; translations in InfoPlist.xcstrings -->
+    <key>NSCameraUsageDescription</key>
+    <string>GameVoice reads subtitles from the screen via the camera.</string>
+    <!-- ATT: base value is English; translations in InfoPlist.xcstrings -->
+    <key>NSUserTrackingUsageDescription</key>
+    <string>Usage data is used to show relevant ads and improve the app.</string>
+    <!-- NSMicrophoneUsageDescription: REMOVED — app never captures audio.
+         AVCaptureSession uses video-only input (see CameraService.swift).
+         Keeping an unused key is an App Review risk. -->
+    <!-- NSBluetoothAlwaysUsageDescription: REMOVED — CoreBluetooth is not
+         imported anywhere in Sources/. AVRoutePickerView / A2DP output do
+         not require Bluetooth permission. -->
+    <!-- File sharing — enables Files.app access to Documents/ for 'Save ROI Crop' in debug overlay.
+         Safe in production; remove before App Store submission if not needed. -->
+    <key>UIFileSharingEnabled</key>
+    <true/>
+    <key>LSSupportsOpeningDocumentsInPlace</key>
+    <true/>
+    <key>UIRequiredDeviceCapabilities</key>
+    <array>
+        <string>arm64</string>
+    </array>
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
+    <!-- AdMob App ID — set via Ads.xcconfig as $(GAD_APPLICATION_ID) -->
+    <key>GADApplicationIdentifier</key>
+    <string>$(GAD_APPLICATION_ID)</string>
+    <!-- Ad unit IDs from Ads.xcconfig (read at runtime via Bundle.infoDictionary) -->
+    <key>GAD_BANNER_AD_UNIT_ID</key>
+    <string>$(GAD_BANNER_AD_UNIT_ID)</string>
+    <key>GAD_APP_OPEN_AD_UNIT_ID</key>
+    <string>$(GAD_APP_OPEN_AD_UNIT_ID)</string>
+    <!-- SKAdNetwork IDs for Google AdMob
+         Source: https://developers.google.com/admob/ios/3p-skadnetworks -->
+    <key>SKAdNetworkItems</key>
+    <array>
+        <dict><key>SKAdNetworkIdentifier</key><string>cstr6suwn9.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>4fzdc2evr5.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>4pfyvq9l8r.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>2fnua5tdw4.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>ydx93a7ass.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>5a6flpkh64.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>p78axxw29g.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>v72qych5uu.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>ludvb6z4gh.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>cp8zw746q7.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>3sh42y64l3.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>c6k4g5qg8m.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>s39g8k73mm.skadnetwork</string></dict>
+        <dict><key>SKAdNetworkIdentifier</key><string>3qy4746246.skadnetwork</string></dict>
+    </array>
+</dict>
+</plist>

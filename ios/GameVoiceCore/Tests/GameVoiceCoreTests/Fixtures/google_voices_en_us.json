@@ -1,0 +1,46 @@
+{
+  "voices": [
+    {
+      "languageCodes": ["en-US"],
+      "name": "en-US-Chirp3-HD-Aoede",
+      "ssmlGender": "FEMALE",
+      "naturalSampleRateHertz": 24000
+    },
+    {
+      "languageCodes": ["en-US"],
+      "name": "en-US-Chirp3-HD-Charon",
+      "ssmlGender": "MALE",
+      "naturalSampleRateHertz": 24000
+    },
+    {
+      "languageCodes": ["en-US"],
+      "name": "en-US-Neural2-A",
+      "ssmlGender": "FEMALE",
+      "naturalSampleRateHertz": 24000
+    },
+    {
+      "languageCodes": ["en-US"],
+      "name": "en-US-Neural2-D",
+      "ssmlGender": "MALE",
+      "naturalSampleRateHertz": 24000
+    },
+    {
+      "languageCodes": ["en-US"],
+      "name": "en-US-Wavenet-A",
+      "ssmlGender": "FEMALE",
+      "naturalSampleRateHertz": 24000
+    },
+    {
+      "languageCodes": ["en-US"],
+      "name": "en-US-Standard-A",
+      "ssmlGender": "FEMALE",
+      "naturalSampleRateHertz": 24000
+    },
+    {
+      "languageCodes": ["en-GB"],
+      "name": "en-GB-Neural2-A",
+      "ssmlGender": "FEMALE",
+      "naturalSampleRateHertz": 24000
+    }
+  ]
+}

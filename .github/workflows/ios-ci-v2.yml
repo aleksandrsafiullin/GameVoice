@@ -1,0 +1,147 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [main, "cursor/**"]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  # Manual re-queue when path-filter / webhook delivery skips a push.
+  workflow_dispatch: {}
+
+# One macOS lane per ref — cancel superseded tips so the queue doesn't starve.
+concurrency:
+  group: ios-ci-v2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ─────────────────────────────────────────────────────────────────
+  # Job 1: Pure-Swift unit tests for GameVoiceCore
+  # ─────────────────────────────────────────────────────────────────
+  unit-tests:
+    name: GameVoiceCore unit tests
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios/GameVoiceCore
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Build & test GameVoiceCore
+        run: swift test --configuration debug
+
+  # ─────────────────────────────────────────────────────────────────
+  # Job 2: Build iOS app for Simulator + OCR integration tests
+  # Serialized after Core so both jobs are less likely to sit queued
+  # on scarce macos-latest runners until GitHub cancels them.
+  # ─────────────────────────────────────────────────────────────────
+  ios-build-and-test:
+    name: Xcode build + OCR integration test
+    needs: unit-tests
+    runs-on: macos-latest
+    env:
+      GAMEVOICE_REPO_ROOT: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Show Xcode & SDK versions
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep iphonesimulator
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Export Localizable.xcstrings → .lproj
+        run: python3 ios/scripts/export_localizations.py
+
+      - name: Check localization completeness
+        run: python3 ios/scripts/check_localizations.py
+
+      - name: Generate .xcodeproj
+        working-directory: ios/GameVoiceApp
+        run: xcodegen generate --spec project.yml
+
+      - name: Resolve packages
+        working-directory: ios/GameVoiceApp
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project GameVoiceApp.xcodeproj \
+            -scheme GameVoiceApp \
+            -clonedSourcePackagesDirPath SourcePackages
+
+      - name: Pick simulator destination
+        run: |
+          DEST=$(xcrun simctl list devices available -j | python3 ios/scripts/pick_simulator.py)
+          echo "SIM_DEST=$DEST" >> "$GITHUB_ENV"
+          echo "Using destination: $DEST"
+
+      - name: Build for iOS Simulator
+        working-directory: ios/GameVoiceApp
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project GameVoiceApp.xcodeproj \
+            -scheme GameVoiceApp \
+            -sdk iphonesimulator \
+            -destination "$SIM_DEST" \
+            -configuration Debug \
+            -clonedSourcePackagesDirPath SourcePackages \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM=""
+
+      # Catches arm64-device type issues (e.g. Float vs Double) that simulator may miss.
+      - name: Build for iphoneos (no sign)
+        working-directory: ios/GameVoiceApp
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project GameVoiceApp.xcodeproj \
+            -scheme GameVoiceApp \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Debug \
+            -clonedSourcePackagesDirPath SourcePackages \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM=""
+
+      - name: Run app tests (OCR integration)
+        # xcodebuild exits 0 when tests pass or are XCTSkip-ped; non-zero = real failure.
+        # No manual exit-code masking needed.
+        working-directory: ios/GameVoiceApp
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project GameVoiceApp.xcodeproj \
+            -scheme GameVoiceApp \
+            -sdk iphonesimulator \
+            -destination "$SIM_DEST" \
+            -configuration Debug \
+            -clonedSourcePackagesDirPath SourcePackages \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM="" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/GameVoiceAppTests.xcresult"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: ${{ runner.temp }}/GameVoiceAppTests.xcresult
+          if-no-files-found: ignore
+
