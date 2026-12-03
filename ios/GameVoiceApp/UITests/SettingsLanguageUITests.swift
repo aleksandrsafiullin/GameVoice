@@ -33,36 +33,39 @@ final class SettingsLanguageUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 3), "Done button missing")
         let doneLabelBefore = done.label
 
-        // Tip jar + provider sit above Language — scroll the form until a control appears.
+        // Scroll form until the interface-language control exists.
         let picker = app.descendants(matching: .any)["interface-language-picker"].firstMatch
-        let englishMenu = app.buttons["English"].firstMatch
         for _ in 0..<10 {
-            if picker.exists || englishMenu.exists { break }
-            app.tables.firstMatch.swipeUp()
-            if !app.tables.firstMatch.exists {
+            if picker.exists { break }
+            if app.tables.firstMatch.exists {
+                app.tables.firstMatch.swipeUp()
+            } else {
                 app.swipeUp()
             }
         }
-
-        // Menu-style Picker may omit the a11y id; the selected endonym is always a Button.
-        if picker.waitForExistence(timeout: 2), picker.isHittable {
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "interface-language-picker missing")
+        if picker.isHittable {
             picker.tap()
-        } else if englishMenu.waitForExistence(timeout: 3) {
-            englishMenu.tap()
         } else {
-            XCTFail("Neither interface-language-picker nor English menu button found after scrolling")
-            return
+            picker.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
         }
 
-        // Prefer Russian endonym — distinct from English "Settings"/"Done".
-        let russian = app.buttons["Русский"].firstMatch
-        let french = app.buttons["Français"].firstMatch
-        if russian.waitForExistence(timeout: 2) {
-            russian.tap()
-        } else if french.waitForExistence(timeout: 2) {
-            french.tap()
+        // Prefer stable a11y ids — bare "Русский" also exists on Subtitle Language.
+        let ruOption = app.descendants(matching: .any)["ui-lang-ru"].firstMatch
+        let frOption = app.descendants(matching: .any)["ui-lang-fr"].firstMatch
+        if ruOption.waitForExistence(timeout: 2) {
+            ruOption.tap()
+        } else if frOption.waitForExistence(timeout: 2) {
+            frOption.tap()
+        } else if app.buttons["Русский"].firstMatch.waitForExistence(timeout: 2) {
+            // Fallback: last matching "Русский" is usually the open menu row.
+            app.buttons["Русский"].allElementsBoundByIndex(
+                app.buttons["Русский"].count - 1
+            ).tap()
+        } else if app.buttons["Français"].firstMatch.waitForExistence(timeout: 2) {
+            app.buttons["Français"].firstMatch.tap()
         } else {
-            XCTFail("Could not find Русский/Français menu action to change UI language")
+            XCTFail("Could not find ui-lang-ru/fr menu action")
             return
         }
 
@@ -73,21 +76,20 @@ final class SettingsLanguageUITests: XCTestCase {
         )
         XCTAssertTrue(done.waitForExistence(timeout: 2), "Done missing after language change")
 
-        // Labels should refresh to the new language (Done → Готово / Terminé).
-        let deadline = Date().addingTimeInterval(4)
+        // Labels should refresh (Done → Готово / Terminé).
+        let deadline = Date().addingTimeInterval(5)
         var changed = false
         while Date() < deadline {
-            let label = done.label
-            if label != doneLabelBefore || label == "Готово" || label == "Terminé" {
-                changed = label != doneLabelBefore
-                if changed { break }
+            let label = app.buttons["settings-done-button"].firstMatch.label
+            if label != doneLabelBefore {
+                changed = true
+                break
             }
-            // Also accept localized accessibility label if title lags.
             if app.buttons["Готово"].firstMatch.exists || app.buttons["Terminé"].firstMatch.exists {
                 changed = true
                 break
             }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
         }
         XCTAssertTrue(
             changed,

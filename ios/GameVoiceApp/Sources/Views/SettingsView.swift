@@ -258,7 +258,10 @@ struct SettingsView: View {
                 Picker("", selection: $languageStore.selection) {
                     ForEach(AppUILanguage.allCases) { lang in
                         // Endonyms are fixed — do not wrap in String(localized:).
-                        Text(lang.endonym).tag(lang)
+                        // Per-option ids avoid colliding with Subtitle Language "Русский".
+                        Text(lang.endonym)
+                            .tag(lang)
+                            .accessibilityIdentifier("ui-lang-\(lang.rawValue)")
                     }
                 }
                 .labelsHidden()
