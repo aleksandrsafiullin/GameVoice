@@ -29,10 +29,10 @@ public struct AppSettings: Codable, Equatable {
     public var textExpirySec: Double = 4.0
     public var stabilityCount: Int = 2
 
-    // Queue
+    // Queue — room for multi-sentence growth (partial then full) without dropping the tail.
     public var dropPolicy: DropPolicy = .natural
-    public var maxQueueSize: Int = 2
-    public var maxQueueAgeSec: Double = 3.0
+    public var maxQueueSize: Int = 5
+    public var maxQueueAgeSec: Double = 8.0
 
     // TTS
     public var selectedProviderID: TTSProviderID = .apple
