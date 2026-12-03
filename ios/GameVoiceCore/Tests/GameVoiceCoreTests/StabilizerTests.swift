@@ -150,6 +150,50 @@ final class StabilizerTests: XCTestCase {
         XCTAssertTrue(r.shouldSpeak || !r.shouldSpeak) // No crash = pass; exact behavior tested below
     }
 
+    /// Multi-line OCR often lands first-line-only (often ending with '.'), speaks,
+    /// then grows to the full block. Growth must re-arm speak for the extension.
+    func testStabilizerGrowthAfterSpoken_respeaksExtendedLine() {
+        var t = 1000.0
+        let stab = SubtitleStabilizer(
+            settleMs: 0, stabilityCount: 2, cooldownMs: 0,
+            textExpirySec: 60, requireCyrillic: true, gapToleranceSec: 1.0
+        )
+        stab.nowProvider = { t }
+
+        let first = "Ага— Э-э, я приехал за Люсией Каминос."
+        let full = "Ага— Э-э, я приехал за Люсией Каминос. Её должны выпустить сегодня."
+
+        var spoken: [String] = []
+        for _ in 0..<3 {
+            let r = stab.update(rawText: first)
+            if r.shouldSpeak {
+                spoken.append(r.text)
+                stab.markSpoken(r.normalized)
+            }
+            t += 0.05
+        }
+        XCTAssertEqual(spoken.count, 1, "First line must speak once")
+        XCTAssertEqual(stab.currentState, .spoken)
+
+        // Continuation line appears (merged multi-line OCR / typewriter growth).
+        var grewSpeak: StabilizerResult?
+        for _ in 0..<4 {
+            let r = stab.update(rawText: full)
+            if r.shouldSpeak {
+                grewSpeak = r
+                stab.markSpoken(r.normalized)
+                spoken.append(r.text)
+            }
+            t += 0.05
+        }
+        XCTAssertNotNil(grewSpeak, "Extended line after growth must become speakable")
+        XCTAssertTrue(
+            grewSpeak?.text.contains("выпустить") == true,
+            "Re-speak must include the continuation, got: \(grewSpeak?.text ?? "nil")"
+        )
+        XCTAssertEqual(spoken.count, 2)
+    }
+
     func testUnmarkSpokenAllowsRespeaking() {
         let stab = SubtitleStabilizer(settleMs: 0, stabilityCount: 2, cooldownMs: 0, textExpirySec: 10)
         let text = "Нечто важное произошло"

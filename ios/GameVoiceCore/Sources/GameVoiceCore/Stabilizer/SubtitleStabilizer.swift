@@ -167,6 +167,17 @@ public final class SubtitleStabilizer {
         } else {
             if growing {
                 episodeGrew = true
+                // Typewriter/OCR growth after a premature speak (e.g. first line
+                // ended with '.' so settle fired before the continuation appeared)
+                // must leave .spoken, or the extended line is permanently muted
+                // while currentCleaned already holds the full text.
+                if state == .spoken {
+                    if let key = findSpokenKey(matching: currentNormalized) {
+                        spokenTexts.removeValue(forKey: key)
+                    }
+                    state = .appearing
+                    consecutiveCount = 1
+                }
             } else {
                 if episodeStarted { episodeHistory.append(episodeGrew) }
                 if episodeHistory.count > maxHistoryCount { episodeHistory.removeFirst() }
