@@ -137,7 +137,11 @@ final class OCRService {
             let roi = OCRObservationFilter.sanitizedROI(visionROI)
             // Vision treats an empty/null regionOfInterest as the FULL image — refuse that.
             guard !roi.isNull, roi.width > 0.001, roi.height > 0.001 else {
-                ocrLog.error("OCR refused empty/invalid ROI \(visionROI) — would scan full frame")
+                let bad = String(
+                    format: "(%.3f,%.3f,%.3f,%.3f)",
+                    visionROI.origin.x, visionROI.origin.y, visionROI.width, visionROI.height
+                )
+                ocrLog.error("OCR refused empty/invalid ROI \(bad) — would scan full frame")
                 Task { await completion(nil) }
                 return
             }
