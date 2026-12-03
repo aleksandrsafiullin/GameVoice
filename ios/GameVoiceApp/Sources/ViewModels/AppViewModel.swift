@@ -411,7 +411,9 @@ final class AppViewModel: ObservableObject {
         // Capture buffers stay raw (sensor landscape). Preview rotates via
         // RotationCoordinator. Vision orientation + ROI track interface orientation
         // (refreshed mid-session without restarting the capture session).
-        let roiOrientation = camera.roiOrientation
+        // Snapshot orientation once with ROI — re-reading after requestFrame can
+        // desync ROI space from VNImageRequestHandler orientation mid-rotation.
+        let frameOrientation = camera.bufferOrientation
         let rawROI: CGRect
         if let previewLayer = cameraPreviewLayer, previewLayer.bounds.width > 0 {
             let layerBounds = previewLayer.bounds
@@ -423,7 +425,7 @@ final class AppViewModel: ObservableObject {
                 height: region.height * layerBounds.height
             )
             let sensorRect = previewLayer.metadataOutputRectConverted(fromLayerRect: layerRect)
-            rawROI = OCRService.visionROI(fromSensorRect: sensorRect, orientation: roiOrientation)
+            rawROI = OCRService.visionROI(fromSensorRect: sensorRect, orientation: frameOrientation)
         } else if camera.lastBufferWidth > 0, camera.lastBufferHeight > 0 {
             // Aspect-fill aware fallback (same contract as unit tests).
             let iface = CameraService.currentInterfaceOrientation()
@@ -459,7 +461,7 @@ final class AppViewModel: ObservableObject {
 
         debugInfo.visionROI = visionROI
         debugInfo.framesRequested += 1
-        refreshOrientationDiagnostics(camera: camera, visionOrientation: camera.bufferOrientation)
+        refreshOrientationDiagnostics(camera: camera, visionOrientation: frameOrientation)
 
         camera.requestFrame { [weak self] pixelBuffer in
             guard let self, let pixelBuffer else { return }
@@ -469,14 +471,13 @@ final class AppViewModel: ObservableObject {
             self.debugInfo.videoRotationAngle = camera.lastVideoRotationAngle
             self.debugInfo.videoOrientationRaw = camera.lastVideoOrientationRaw
             self.debugInfo.connectionRotationExplicitlySet = camera.connectionRotationExplicitlySet
-            self.refreshOrientationDiagnostics(camera: camera, visionOrientation: camera.bufferOrientation)
+            self.refreshOrientationDiagnostics(camera: camera, visionOrientation: frameOrientation)
             let token = LatencyToken()
-            let frameBufferOrientation = camera.bufferOrientation
             Task {
                 await self.ocrService.recognize(
                     pixelBuffer: pixelBuffer,
                     visionROI: visionROI,
-                    orientation: frameBufferOrientation,
+                    orientation: frameOrientation,
                     language: language,
                     debugCropHandler: { [weak self] crop in
                         Task { @MainActor in self?.debugInfo.lastROICrop = crop }
