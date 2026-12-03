@@ -151,7 +151,7 @@ final class StabilizerTests: XCTestCase {
     }
 
     /// Multi-line OCR often lands first-line-only (often ending with '.'), speaks,
-    /// then grows to the full block. Growth must re-arm speak for the extension.
+    /// then grows to the full block. Growth must enqueue only the unspoken delta.
     func testStabilizerGrowthAfterSpoken_respeaksExtendedLine() {
         var t = 1000.0
         let stab = SubtitleStabilizer(
@@ -189,7 +189,11 @@ final class StabilizerTests: XCTestCase {
         XCTAssertNotNil(grewSpeak, "Extended line after growth must become speakable")
         XCTAssertTrue(
             grewSpeak?.text.contains("выпустить") == true,
-            "Re-speak must include the continuation, got: \(grewSpeak?.text ?? "nil")"
+            "Delta must include the continuation, got: \(grewSpeak?.text ?? "nil")"
+        )
+        XCTAssertFalse(
+            grewSpeak?.text.contains("приехал") == true,
+            "Delta must not re-speak the prefix, got: \(grewSpeak?.text ?? "nil")"
         )
         XCTAssertEqual(spoken.count, 2)
     }

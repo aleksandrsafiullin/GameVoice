@@ -29,10 +29,10 @@ public struct AppSettings: Codable, Equatable {
     public var textExpirySec: Double = 4.0
     public var stabilityCount: Int = 2
 
-    // Queue — room for multi-sentence growth (partial then full) without dropping the tail.
+    // Queue — keep short so speech stays current with gameplay (low latency).
     public var dropPolicy: DropPolicy = .natural
-    public var maxQueueSize: Int = 5
-    public var maxQueueAgeSec: Double = 8.0
+    public var maxQueueSize: Int = 2
+    public var maxQueueAgeSec: Double = 3.0
 
     // TTS
     public var selectedProviderID: TTSProviderID = .apple
@@ -101,8 +101,8 @@ public struct AppSettings: Codable, Equatable {
         textExpirySec = try c.decodeIfPresent(Double.self, forKey: .textExpirySec) ?? 4.0
         stabilityCount = try c.decodeIfPresent(Int.self, forKey: .stabilityCount) ?? 2
         dropPolicy = try c.decodeIfPresent(DropPolicy.self, forKey: .dropPolicy) ?? .natural
-        maxQueueSize = try c.decodeIfPresent(Int.self, forKey: .maxQueueSize) ?? 5
-        maxQueueAgeSec = try c.decodeIfPresent(Double.self, forKey: .maxQueueAgeSec) ?? 8.0
+        maxQueueSize = try c.decodeIfPresent(Int.self, forKey: .maxQueueSize) ?? 2
+        maxQueueAgeSec = try c.decodeIfPresent(Double.self, forKey: .maxQueueAgeSec) ?? 3.0
         selectedProviderID = try c.decodeIfPresent(TTSProviderID.self, forKey: .selectedProviderID) ?? .apple
         appleSpeakingRate = try c.decodeIfPresent(Double.self, forKey: .appleSpeakingRate)
             ?? AppleSpeechRate.defaultMultiplier

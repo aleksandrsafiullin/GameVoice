@@ -600,6 +600,11 @@ final class AppViewModel: ObservableObject {
             debugInfo.stabilizerSkipReason = stabResult.skipReason
             debugInfo.queueDepth = speechQueue?.queueDepth ?? 0
 
+            // Unrelated subtitle: drop waiting items only — never cut in-flight speech.
+            if stabResult.dropPendingQueue {
+                speechQueue?.dropPending(reason: "episode replaced")
+            }
+
             guard stabResult.shouldSpeak else {
                 if stabResult.state == .spoken {
                     statsTracker.record(PipelineEvent(kind: .deduped, text: stabResult.text, speaker: parsed.speaker))

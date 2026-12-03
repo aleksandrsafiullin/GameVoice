@@ -134,6 +134,19 @@ public final class SpeechQueueManager: @unchecked Sendable {
         for dropped in old { callbacks.onDropped?(dropped, "cleared") }
     }
 
+    /// Drop waiting items only. Does **not** cancel in-flight synth/playback
+    /// (never cut the current utterance mid-word).
+    public func dropPending(reason: String = "episode replaced") {
+        lock.lock()
+        let old = queue
+        queue.removeAll()
+        droppedCount += old.count
+        lock.unlock()
+        for dropped in old {
+            callbacks.onDropped?(dropped, reason)
+        }
+    }
+
     public var queueDepth: Int {
         lock.lock()
         defer { lock.unlock() }

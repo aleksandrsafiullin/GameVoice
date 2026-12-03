@@ -130,6 +130,37 @@ final class QueueTests: XCTestCase {
         XCTAssertGreaterThan(mgr.droppedCount, 0, "Pre-aged item must be counted as dropped")
     }
 
+    func testDropPendingDoesNotCancelInFlight() async throws {
+        var cancelCalled = false
+        var droppedReasons: [String] = []
+        var callbacks = SpeechQueueCallbacks()
+        callbacks.onDropped = { _, reason in droppedReasons.append(reason) }
+
+        let mgr = SpeechQueueManager(
+            dropPolicy: .natural,
+            maxQueueSize: 2,
+            maxAgeSec: 3.0,
+            synthesize: { _ in
+                try await Task.sleep(nanoseconds: 150_000_000)
+                return Data("audio".utf8)
+            },
+            play: { _, _ in },
+            cancel: { cancelCalled = true },
+            callbacks: callbacks
+        )
+        mgr.start()
+        defer { mgr.stop() }
+
+        mgr.enqueue(SpeechItem(text: "In flight"))
+        mgr.enqueue(SpeechItem(text: "Pending A"))
+        try await Task.sleep(nanoseconds: 20_000_000)
+        mgr.dropPending(reason: "episode replaced")
+        XCTAssertFalse(cancelCalled, "Must not cancel current utterance")
+        XCTAssertTrue(droppedReasons.contains("episode replaced"))
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertFalse(cancelCalled)
+    }
+
     // MARK: - Queue depth
 
     func testQueueDepth() {
