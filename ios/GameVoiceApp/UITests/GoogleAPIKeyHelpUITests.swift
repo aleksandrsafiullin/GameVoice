@@ -29,31 +29,27 @@ final class GoogleAPIKeyHelpUITests: XCTestCase {
         let screen = app.descendants(matching: .any)["settings-screen"].firstMatch
         XCTAssertTrue(screen.waitForExistence(timeout: 5), "Settings did not present")
 
+        // Provider section is near the top (after tip jar). Prefer Form scroll views.
         let googleProvider = app.descendants(matching: .any)["tts-provider-google_cloud"].firstMatch
-        for _ in 0..<8 {
-            if googleProvider.exists { break }
-            if app.tables.firstMatch.exists {
-                app.tables.firstMatch.swipeUp()
-            } else {
-                app.swipeUp()
-            }
+        let googleByLabel = app.buttons["Google Cloud TTS"].firstMatch
+        scrollSettingsUntil {
+            googleProvider.exists || googleByLabel.exists
         }
-        XCTAssertTrue(googleProvider.waitForExistence(timeout: 5), "Google provider row missing")
-        googleProvider.tap()
+        if googleProvider.waitForExistence(timeout: 3) {
+            googleProvider.tap()
+        } else if googleByLabel.waitForExistence(timeout: 2) {
+            googleByLabel.tap()
+        } else {
+            XCTFail("Google provider row missing")
+            return
+        }
 
         // Cost hint under Google option.
         let googleCost = app.descendants(matching: .any)["provider-cost-google_cloud"].firstMatch
         XCTAssertTrue(googleCost.waitForExistence(timeout: 3), "Google cost hint missing")
 
         let helpLink = app.descendants(matching: .any)["google-api-key-help-link"].firstMatch
-        for _ in 0..<6 {
-            if helpLink.exists { break }
-            if app.tables.firstMatch.exists {
-                app.tables.firstMatch.swipeUp()
-            } else {
-                app.swipeUp()
-            }
-        }
+        scrollSettingsUntil { helpLink.exists }
         XCTAssertTrue(helpLink.waitForExistence(timeout: 5), "google-api-key-help-link missing")
         helpLink.tap()
 
@@ -64,5 +60,20 @@ final class GoogleAPIKeyHelpUITests: XCTestCase {
         let pricingLink = app.descendants(matching: .any)["google-pricing-link"].firstMatch
         XCTAssertTrue(consoleLink.waitForExistence(timeout: 3), "Console link missing")
         XCTAssertTrue(pricingLink.waitForExistence(timeout: 3), "Pricing link missing")
+    }
+
+    private func scrollSettingsUntil(_ predicate: () -> Bool) {
+        for _ in 0..<10 {
+            if predicate() { return }
+            if app.tables.firstMatch.exists {
+                app.tables.firstMatch.swipeUp()
+            } else if app.collectionViews.firstMatch.exists {
+                app.collectionViews.firstMatch.swipeUp()
+            } else if app.scrollViews.firstMatch.exists {
+                app.scrollViews.firstMatch.swipeUp()
+            } else {
+                app.swipeUp()
+            }
+        }
     }
 }

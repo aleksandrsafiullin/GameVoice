@@ -173,33 +173,38 @@ struct SettingsView: View {
         titleKey: String,
         costKey: String?
     ) -> some View {
-        Button {
-            vm.settings.selectedProviderID = id
-        } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: vm.settings.selectedProviderID == id
-                      ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(vm.settings.selectedProviderID == id
-                                     ? Color.accentColor : .secondary)
-                    .padding(.top, 2)
-                VStack(alignment: .leading, spacing: 4) {
+        // Keep cost Text outside the Button so nested a11y IDs don't swallow
+        // `tts-provider-*` (UITests query both identifiers independently).
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                vm.settings.selectedProviderID = id
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: vm.settings.selectedProviderID == id
+                          ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(vm.settings.selectedProviderID == id
+                                         ? Color.accentColor : .secondary)
                     Text(L10n.t(titleKey))
                         .foregroundStyle(.primary)
-                    if let costKey {
-                        Text(L10n.t(costKey))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("provider-cost-\(id.rawValue)")
-                    }
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.t(titleKey))
+            .accessibilityIdentifier("tts-provider-\(id.rawValue)")
+            .accessibilityAddTraits(vm.settings.selectedProviderID == id ? [.isButton, .isSelected] : .isButton)
+
+            if let costKey {
+                Text(L10n.t(costKey))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 28)
+                    .accessibilityIdentifier("provider-cost-\(id.rawValue)")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("tts-provider-\(id.rawValue)")
-        .accessibilityAddTraits(vm.settings.selectedProviderID == id ? .isSelected : [])
     }
 
     private var googleKeyField: some View {
