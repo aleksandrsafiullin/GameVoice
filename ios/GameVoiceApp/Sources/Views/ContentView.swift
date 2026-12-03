@@ -11,6 +11,7 @@ private struct CanvasSizeKey: PreferenceKey {
 
 struct ContentView: View {
     @EnvironmentObject var vm: AppViewModel
+    @EnvironmentObject var languageStore: AppLanguageStore
     @State private var showSettings = false
     @State private var showStats = false
     /// Bumped on size / orientation change so portrait→landscape→portrait
@@ -20,6 +21,8 @@ struct ContentView: View {
     @State private var canvasSize: CGSize = .zero
 
     var body: some View {
+        // Observe selection so L10n.t call sites re-evaluate without remounting.
+        let _ = languageStore.selection
         NavigationStack {
             GeometryReader { geo in
                 let size = canvasSize.width > 0 ? canvasSize : geo.size

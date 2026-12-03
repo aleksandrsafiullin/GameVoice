@@ -15,8 +15,8 @@ struct GameVoiceApp: App {
                 // Live UI language: locale + RTL; strings resolve via L10n → pinned .lproj.
                 .environment(\.locale, languageStore.locale)
                 .environment(\.layoutDirection, languageStore.layoutDirection)
-                // Remount so every L10n.t call site re-evaluates after language change.
-                .id(languageStore.selection.rawValue)
+                // Do NOT `.id(language)` the root — that remounts ContentView and
+                // dismisses the Settings sheet. Views observe languageStore instead.
                 .onChange(of: languageStore.selection) { _, _ in
                     vm.relocalizeUserFacingStrings()
                 }
