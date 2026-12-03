@@ -108,7 +108,7 @@ public struct AppSettings: Codable, Equatable {
         // Tolerate legacy removed-provider keys without retaining them.
         _ = try c.decodeIfPresent(String.self, forKey: .azureRegion)
         _ = try c.decodeIfPresent(String.self, forKey: .azureVoiceID)
-        _ = try c.decodeIfPresent(String.self, forKey: .azureSpeakingRate)
+        _ = try c.decodeIfPresent(Double.self, forKey: .azureSpeakingRate)
         _ = try c.decodeIfPresent(String.self, forKey: .azureVoice)
         outputVolume = try c.decodeIfPresent(Float.self, forKey: .outputVolume) ?? 1.0
         cacheMaxMB = try c.decodeIfPresent(Int.self, forKey: .cacheMaxMB) ?? 100
