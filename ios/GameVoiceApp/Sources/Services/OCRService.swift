@@ -119,6 +119,14 @@ final class OCRService {
         completion: @escaping @Sendable (OCRResult?) async -> Void
     ) {
         queue.async {
+            let roi = OCRObservationFilter.sanitizedROI(visionROI)
+            // Vision treats an empty/null regionOfInterest as the FULL image — refuse that.
+            guard !roi.isNull, roi.width > 0.001, roi.height > 0.001 else {
+                ocrLog.error("OCR refused empty/invalid ROI \(visionROI) — would scan full frame")
+                Task { await completion(nil) }
+                return
+            }
+
             let request = VNRecognizeTextRequest { req, error in
                 guard error == nil,
                       let observations = req.results as? [VNRecognizedTextObservation]
@@ -128,19 +136,29 @@ final class OCRService {
                     return
                 }
                 let sorted = observations.sorted { $0.boundingBox.minY > $1.boundingBox.minY }
-                let lines = sorted.compactMap { obs -> (String, Float)? in
-                    guard let best = obs.topCandidates(1).first, best.confidence > 0.1 else { return nil }
-                    return (best.string, best.confidence)
+                var boxes: [CGRect] = []
+                var texts: [String] = []
+                var confs: [Float] = []
+                for obs in sorted {
+                    guard let best = obs.topCandidates(1).first, best.confidence > 0.1 else { continue }
+                    boxes.append(obs.boundingBox)
+                    texts.append(best.string)
+                    confs.append(best.confidence)
                 }
-                let text = lines.map { $0.0 }.joined(separator: "\n")
-                let confidence = lines.map { $0.1 }.max() ?? 0
-                ocrLog.debug("OCR: \(lines.count) lines conf=\(String(format: "%.2f", confidence)) text='\(text.prefix(60))'")
+                let filtered = OCRObservationFilter.filter(
+                    boundingBoxes: boxes, texts: texts, confidences: confs, roi: roi
+                )
+                let text = filtered.texts.joined(separator: "\n")
+                let confidence = filtered.confidences.max() ?? 0
+                ocrLog.debug(
+                    "OCR: \(filtered.texts.count)/\(observations.count) in-ROI conf=\(String(format: "%.2f", confidence)) text='\(text.prefix(60))'"
+                )
                 Task {
                     await completion(
                         OCRResult(
                             text: text,
                             confidence: confidence,
-                            observationCount: observations.count
+                            observationCount: filtered.texts.count
                         )
                     )
                 }
@@ -149,9 +167,9 @@ final class OCRService {
             request.recognitionLanguages = [language]
             request.usesLanguageCorrection = true
             request.minimumTextHeight = 0.0
-            request.regionOfInterest = visionROI
+            request.regionOfInterest = roi
 
-            let roiStr = String(format: "(%.3f,%.3f,%.3f,%.3f)", visionROI.minX, visionROI.minY, visionROI.width, visionROI.height)
+            let roiStr = String(format: "(%.3f,%.3f,%.3f,%.3f)", roi.minX, roi.minY, roi.width, roi.height)
             ocrLog.debug("OCR request: lang=\(language) orientation=\(orientation.rawValue) roi=\(roiStr)")
 
             let handler = VNImageRequestHandler(
@@ -166,10 +184,10 @@ final class OCRService {
                     let context = CIContext()
                     let extent = ciImage.extent
                     let cropRect = CGRect(
-                        x: visionROI.minX * extent.width,
-                        y: visionROI.minY * extent.height,
-                        width: visionROI.width * extent.width,
-                        height: visionROI.height * extent.height
+                        x: roi.minX * extent.width,
+                        y: roi.minY * extent.height,
+                        width: roi.width * extent.width,
+                        height: roi.height * extent.height
                     )
                     if let cropped = context.createCGImage(ciImage.cropped(to: cropRect), from: cropRect) {
                         debugCropHandler(UIImage(cgImage: cropped))
@@ -215,23 +233,36 @@ final class OCRService {
         completion: @escaping @Sendable (OCRResult?) async -> Void
     ) {
         queue.async {
+            let roi = OCRObservationFilter.sanitizedROI(visionROI)
+            guard !roi.isNull, roi.width > 0.001, roi.height > 0.001 else {
+                Task { await completion(nil) }
+                return
+            }
             let request = VNRecognizeTextRequest { req, error in
                 guard error == nil,
                       let observations = req.results as? [VNRecognizedTextObservation]
                 else { Task { await completion(nil) }; return }
                 let sorted = observations.sorted { $0.boundingBox.minY > $1.boundingBox.minY }
-                let lines = sorted.compactMap { obs -> (String, Float)? in
-                    guard let best = obs.topCandidates(1).first, best.confidence > 0.1 else { return nil }
-                    return (best.string, best.confidence)
+                var boxes: [CGRect] = []
+                var texts: [String] = []
+                var confs: [Float] = []
+                for obs in sorted {
+                    guard let best = obs.topCandidates(1).first, best.confidence > 0.1 else { continue }
+                    boxes.append(obs.boundingBox)
+                    texts.append(best.string)
+                    confs.append(best.confidence)
                 }
-                let text = lines.map { $0.0 }.joined(separator: "\n")
-                let confidence = lines.map { $0.1 }.max() ?? 0
+                let filtered = OCRObservationFilter.filter(
+                    boundingBoxes: boxes, texts: texts, confidences: confs, roi: roi
+                )
+                let text = filtered.texts.joined(separator: "\n")
+                let confidence = filtered.confidences.max() ?? 0
                 Task {
                     await completion(
                         OCRResult(
                             text: text,
                             confidence: confidence,
-                            observationCount: observations.count
+                            observationCount: filtered.texts.count
                         )
                     )
                 }
@@ -240,7 +271,7 @@ final class OCRService {
             request.recognitionLanguages = [language]
             request.usesLanguageCorrection = true
             request.minimumTextHeight = 0.0
-            request.regionOfInterest = visionROI
+            request.regionOfInterest = roi
             let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
             try? handler.perform([request])
         }

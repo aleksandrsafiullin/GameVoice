@@ -12,10 +12,12 @@ struct ContentView: View {
                 // Bottom-aligned ZStack: HUD keeps intrinsic height (no maxHeight:.infinity
                 // frame that claims the whole screen for hits). Camera never steals taps.
                 ZStack(alignment: .bottom) {
+                    // Same frame as SubtitleRegionOverlay — do not ignoresSafeArea here
+                    // or previewLayer.bounds diverge from the ROI overlay (OCR maps wrong /
+                    // full-frame). Rotation remount via .id is handled in a separate fix.
                     CameraPreviewContainer()
                         .frame(width: geo.size.width, height: geo.size.height)
                         .allowsHitTesting(false)
-                        .ignoresSafeArea()
                         .id("camera-\(Int(geo.size.width))x\(Int(geo.size.height))")
 
                     if let err = vm.languageError {

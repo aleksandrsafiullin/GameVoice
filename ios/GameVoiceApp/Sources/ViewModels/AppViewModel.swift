@@ -399,7 +399,7 @@ final class AppViewModel: ObservableObject {
         // RotationCoordinator. Vision orientation + ROI track interface orientation
         // (refreshed mid-session without restarting the capture session).
         let roiOrientation = camera.roiOrientation
-        let visionROI: CGRect
+        let rawROI: CGRect
         if let previewLayer = cameraPreviewLayer, previewLayer.bounds.width > 0 {
             let layerBounds = previewLayer.bounds
             let region = settings.subtitleRegion
@@ -410,16 +410,36 @@ final class AppViewModel: ObservableObject {
                 height: region.height * layerBounds.height
             )
             let sensorRect = previewLayer.metadataOutputRectConverted(fromLayerRect: layerRect)
-            visionROI = OCRService.visionROI(fromSensorRect: sensorRect, orientation: roiOrientation)
+            rawROI = OCRService.visionROI(fromSensorRect: sensorRect, orientation: roiOrientation)
+        } else if camera.lastBufferWidth > 0, camera.lastBufferHeight > 0 {
+            // Aspect-fill aware fallback (same contract as unit tests).
+            let iface = CameraService.currentInterfaceOrientation()
+            let viewSize: CGSize = {
+                switch iface {
+                case .landscapeLeft, .landscapeRight:
+                    return CGSize(width: 852, height: 393)
+                default:
+                    return CGSize(width: 393, height: 852)
+                }
+            }()
+            rawROI = VisionRegionMapper.mapAspectFill(
+                screenRegion: settings.subtitleRegion,
+                viewSize: viewSize,
+                bufferSize: CGSize(width: camera.lastBufferWidth, height: camera.lastBufferHeight),
+                interfaceOrientation: iface,
+                cameraPosition: .back
+            ).normalizedROI
         } else {
-            // No live preview bounds — pure mapper (same contract as unit tests).
-            let mapped = VisionRegionMapper.map(
+            // No live preview / buffer — idealized mapper.
+            rawROI = VisionRegionMapper.map(
                 screenRegion: settings.subtitleRegion,
                 interfaceOrientation: CameraService.currentInterfaceOrientation(),
                 cameraPosition: .back
-            )
-            visionROI = mapped.normalizedROI
+            ).normalizedROI
         }
+        // Never hand Vision an empty ROI (it would scan the full frame).
+        let visionROI = OCRObservationFilter.sanitizedROI(rawROI)
+        guard !visionROI.isNull else { return }
         let language = settings.subtitleLanguage.visionLanguage
 
         debugInfo.visionROI = visionROI
