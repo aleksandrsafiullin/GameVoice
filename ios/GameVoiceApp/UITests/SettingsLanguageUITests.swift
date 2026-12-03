@@ -34,7 +34,7 @@ final class SettingsLanguageUITests: XCTestCase {
         let doneLabelBefore = done.label
 
         let picker = app.descendants(matching: .any)["interface-language-picker"].firstMatch
-        for _ in 0..<10 {
+        for _ in 0..<12 {
             if picker.exists { break }
             if app.tables.firstMatch.exists {
                 app.tables.firstMatch.swipeUp()
@@ -49,7 +49,10 @@ final class SettingsLanguageUITests: XCTestCase {
             picker.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
         }
 
-        // Prefer ui-lang-* (Menu buttons); never bare "Русский" (Subtitle Language collision).
+        let list = app.descendants(matching: .any)["interface-language-list"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5), "interface-language-list missing")
+
+        // Prefer ui-lang-* rows (no Subtitle Language collision on this pushed list).
         let ruOption = app.descendants(matching: .any)["ui-lang-ru"].firstMatch
         let frOption = app.descendants(matching: .any)["ui-lang-fr"].firstMatch
         if ruOption.waitForExistence(timeout: 3) {
@@ -57,15 +60,15 @@ final class SettingsLanguageUITests: XCTestCase {
         } else if frOption.waitForExistence(timeout: 3) {
             frOption.tap()
         } else {
-            XCTFail("ui-lang-ru / ui-lang-fr missing after opening interface-language-picker")
+            XCTFail("ui-lang-ru / ui-lang-fr missing on interface-language-list")
             return
         }
 
         XCTAssertTrue(
-            screen.waitForExistence(timeout: 3),
+            screen.waitForExistence(timeout: 5),
             "Settings dismissed after UI language change — root .id(locale) remount?"
         )
-        XCTAssertTrue(done.waitForExistence(timeout: 2), "Done missing after language change")
+        XCTAssertTrue(done.waitForExistence(timeout: 3), "Done missing after language change")
 
         let deadline = Date().addingTimeInterval(5)
         var changed = false

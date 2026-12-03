@@ -248,25 +248,20 @@ struct SettingsView: View {
 
     private var languageSection: some View {
         Section {
-            HStack {
-                SettingLabelWithInfo(
-                    labelKey: "Interface language",
-                    infoTitleKey: "setting.info.interface_language.title",
-                    infoBodyKey: "setting.info.interface_language.body"
-                )
-                Spacer()
-                // Explicit Menu (not Picker) so each option keeps a stable a11y id
-                // and does not collide with Subtitle Language's "Русский" label.
-                Menu {
-                    ForEach(AppUILanguage.allCases) { lang in
-                        Button(lang.endonym) {
-                            languageStore.selection = lang
-                        }
-                        .accessibilityIdentifier("ui-lang-\(lang.rawValue)")
-                    }
-                } label: {
+            // NavigationLink list (not Menu/Picker): Menu drops a11y ids in XCTest;
+            // Menu Picker options also collide with Subtitle Language endonyms.
+            NavigationLink {
+                InterfaceLanguagePickerView()
+            } label: {
+                HStack {
+                    SettingLabelWithInfo(
+                        labelKey: "Interface language",
+                        infoTitleKey: "setting.info.interface_language.title",
+                        infoBodyKey: "setting.info.interface_language.body"
+                    )
+                    Spacer()
                     Text(languageStore.selection.endonym)
-                        .frame(minWidth: 72, alignment: .trailing)
+                        .foregroundStyle(.secondary)
                 }
                 .accessibilityIdentifier("interface-language-picker")
             }
@@ -574,6 +569,35 @@ struct SettingsView: View {
         }
     }
 
+}
+
+/// Pushed from Settings — each row keeps a stable `ui-lang-*` identifier for UITests.
+private struct InterfaceLanguagePickerView: View {
+    @EnvironmentObject var languageStore: AppLanguageStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            ForEach(AppUILanguage.allCases) { lang in
+                Button {
+                    languageStore.selection = lang
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text(lang.endonym)
+                        Spacer()
+                        if languageStore.selection == lang {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+                .accessibilityIdentifier("ui-lang-\(lang.rawValue)")
+            }
+        }
+        .navigationTitle(L10n.t("Interface language"))
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("interface-language-list")
+    }
 }
 
 #Preview {
