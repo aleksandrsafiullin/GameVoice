@@ -33,7 +33,6 @@ final class SettingsLanguageUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 3), "Done button missing")
         let doneLabelBefore = done.label
 
-        // Scroll form until the interface-language control exists.
         let picker = app.descendants(matching: .any)["interface-language-picker"].firstMatch
         for _ in 0..<10 {
             if picker.exists { break }
@@ -50,33 +49,24 @@ final class SettingsLanguageUITests: XCTestCase {
             picker.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
         }
 
-        // Prefer stable a11y ids — bare "Русский" also exists on Subtitle Language.
+        // Prefer ui-lang-* (Menu buttons); never bare "Русский" (Subtitle Language collision).
         let ruOption = app.descendants(matching: .any)["ui-lang-ru"].firstMatch
         let frOption = app.descendants(matching: .any)["ui-lang-fr"].firstMatch
-        if ruOption.waitForExistence(timeout: 2) {
+        if ruOption.waitForExistence(timeout: 3) {
             ruOption.tap()
-        } else if frOption.waitForExistence(timeout: 2) {
+        } else if frOption.waitForExistence(timeout: 3) {
             frOption.tap()
-        } else if app.buttons["Русский"].firstMatch.waitForExistence(timeout: 2) {
-            // Fallback: last matching "Русский" is usually the open menu row.
-            app.buttons["Русский"].allElementsBoundByIndex(
-                app.buttons["Русский"].count - 1
-            ).tap()
-        } else if app.buttons["Français"].firstMatch.waitForExistence(timeout: 2) {
-            app.buttons["Français"].firstMatch.tap()
         } else {
-            XCTFail("Could not find ui-lang-ru/fr menu action")
+            XCTFail("ui-lang-ru / ui-lang-fr missing after opening interface-language-picker")
             return
         }
 
-        // Sheet must still be up.
         XCTAssertTrue(
             screen.waitForExistence(timeout: 3),
             "Settings dismissed after UI language change — root .id(locale) remount?"
         )
         XCTAssertTrue(done.waitForExistence(timeout: 2), "Done missing after language change")
 
-        // Labels should refresh (Done → Готово / Terminé).
         let deadline = Date().addingTimeInterval(5)
         var changed = false
         while Date() < deadline {

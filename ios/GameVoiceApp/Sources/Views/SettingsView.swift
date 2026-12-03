@@ -255,19 +255,19 @@ struct SettingsView: View {
                     infoBodyKey: "setting.info.interface_language.body"
                 )
                 Spacer()
-                Picker("", selection: $languageStore.selection) {
+                // Explicit Menu (not Picker) so each option keeps a stable a11y id
+                // and does not collide with Subtitle Language's "Русский" label.
+                Menu {
                     ForEach(AppUILanguage.allCases) { lang in
-                        // Endonyms are fixed — do not wrap in String(localized:).
-                        // Per-option ids avoid colliding with Subtitle Language "Русский".
-                        Text(lang.endonym)
-                            .tag(lang)
-                            .accessibilityIdentifier("ui-lang-\(lang.rawValue)")
+                        Button(lang.endonym) {
+                            languageStore.selection = lang
+                        }
+                        .accessibilityIdentifier("ui-lang-\(lang.rawValue)")
                     }
+                } label: {
+                    Text(languageStore.selection.endonym)
+                        .frame(minWidth: 72, alignment: .trailing)
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                // Do NOT wrap the row in `.accessibilityElement(children: .contain)` —
-                // that hides the parent's identifier from XCUITest.
                 .accessibilityIdentifier("interface-language-picker")
             }
 
