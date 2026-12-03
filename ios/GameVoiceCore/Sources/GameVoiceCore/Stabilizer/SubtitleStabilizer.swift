@@ -207,7 +207,15 @@ public final class SubtitleStabilizer {
         var dropPending = false
 
         if same || jitter {
-            consecutiveCount += 1
+            // OCR still showing this episode — keep presence alive, or expire after gap.
+            if expireSpokenIfAbsent(now: now) {
+                consecutiveCount = 1
+                changeTime = now
+                state = .appearing
+            } else {
+                consecutiveCount += 1
+                touchEpisodePresence(now: now)
+            }
         } else if growing {
             episodeGrew = true
             consecutiveCount = 1
@@ -394,17 +402,44 @@ public final class SubtitleStabilizer {
         }
         // Absent longer than gap tolerance → allow re-speak
         spokenTexts.removeValue(forKey: key)
+        clearSpokenPrefixForRespeak(now: now)
+        return false
+    }
+
+    /// Returns true when spoken presence expired (gap) and prefix was cleared for re-speak.
+    @discardableResult
+    private func expireSpokenIfAbsent(now: Double) -> Bool {
+        pruneSpokenTexts(now: now)
+        guard !spokenCleaned.isEmpty else { return false }
+        guard let newest = spokenTexts.values.max(by: { $0.lastSeenAt < $1.lastSeenAt }) else {
+            clearSpokenPrefixForRespeak(now: now)
+            return true
+        }
+        guard now - newest.lastSeenAt > gapToleranceSec else { return false }
+        spokenTexts.removeAll()
+        clearSpokenPrefixForRespeak(now: now)
+        return true
+    }
+
+    private func clearSpokenPrefixForRespeak(now: Double) {
+        spokenCleaned = ""
+        pendingSpeakText = ""
         if state == .spoken {
             state = .appearing
             consecutiveCount = 1
             changeTime = now
         }
-        return false
     }
 
     private func touchSpokenPresence(for normalized: String, now: Double) {
         guard let key = findSpokenKey(matching: normalized) else { return }
         spokenTexts[key]?.lastSeenAt = now
+    }
+
+    private func touchEpisodePresence(now: Double) {
+        for key in spokenTexts.keys {
+            spokenTexts[key]?.lastSeenAt = now
+        }
     }
 
     private func findSpokenKey(matching normalized: String) -> String? {

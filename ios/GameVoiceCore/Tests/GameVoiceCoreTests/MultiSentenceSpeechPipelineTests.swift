@@ -238,6 +238,7 @@ final class MultiSentenceSpeechPipelineTests: XCTestCase {
 
     func testStaleQueuedItemsDroppedWhenSubtitleChanges() async throws {
         var dropped: [(String, String)] = []
+        var cancelCalled = false
         var callbacks = SpeechQueueCallbacks()
         callbacks.onDropped = { item, reason in
             dropped.append((item.text, reason))
@@ -257,9 +258,7 @@ final class MultiSentenceSpeechPipelineTests: XCTestCase {
                 try await Task.sleep(nanoseconds: 50_000_000)
                 playing = false
             },
-            cancel: {
-                XCTFail("dropPending must not cancel in-flight utterance")
-            },
+            cancel: { cancelCalled = true },
             callbacks: callbacks
         )
         queue.start()
@@ -276,9 +275,11 @@ final class MultiSentenceSpeechPipelineTests: XCTestCase {
         XCTAssertEqual(queue.queueDepth, 0, "Pending queue cleared")
         XCTAssertGreaterThanOrEqual(dropped.count, depthBefore)
         XCTAssertTrue(dropped.contains { $0.1 == "episode replaced" })
+        XCTAssertFalse(cancelCalled, "dropPending must not cancel in-flight utterance")
 
-        // In-flight must finish without cancel.
+        // In-flight must finish without cancel (stop() in defer may cancel later).
         try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertFalse(cancelCalled)
     }
 
     func testEpisodeReplace_setsDropPendingQueueFlag() {

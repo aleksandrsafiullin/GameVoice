@@ -310,8 +310,9 @@ final class SpeakerParserTests: XCTestCase {
                 stab.markSpoken(r.normalized)
             }
         }
-        XCTAssertEqual(speakCount, 1, "Joined block with OCR jitter must speak once")
+        // Streaming: two completed sentences → two utterances; jitter must not duplicate.
+        XCTAssertEqual(speakCount, 2, "Joined block streams two sentences once each, got \(speakCount)")
         XCTAssertEqual(lastSpeaker, "Джейсон")
-        XCTAssertTrue(lastText.contains("приехал") || lastText.contains("выпустить"))
+        XCTAssertTrue(lastText.contains("выпустить") || lastText.contains("приехал"))
     }
 }
