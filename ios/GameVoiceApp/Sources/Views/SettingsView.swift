@@ -258,10 +258,10 @@ struct SettingsView: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
+                // Do NOT wrap the row in `.accessibilityElement(children: .contain)` —
+                // that hides the parent's identifier from XCUITest.
+                .accessibilityIdentifier("interface-language-picker")
             }
-            // Menu pickers often drop child a11y ids; identify the whole row.
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("interface-language-picker")
 
             HStack {
                 SettingLabelWithInfo(

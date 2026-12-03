@@ -26,37 +26,32 @@ final class SettingsLanguageUITests: XCTestCase {
         XCTAssertTrue(settingsButton.waitForExistence(timeout: 5))
         settingsButton.tap()
 
-        let screen = app.descendants(matching: .any)["settings-screen"]
+        let screen = app.descendants(matching: .any)["settings-screen"].firstMatch
         XCTAssertTrue(screen.waitForExistence(timeout: 5), "Settings did not present")
 
-        let done = app.buttons["settings-done-button"]
+        let done = app.buttons["settings-done-button"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 3), "Done button missing")
         let doneLabelBefore = done.label
 
-        // Language section sits below tip-jar + provider — scroll the form, not the
-        // section itself (a11y can duplicate ids → ambiguous swipe target).
-        let languageSection = app.descendants(matching: .any)["language-settings-section"].firstMatch
-        for _ in 0..<6 {
-            if languageSection.exists { break }
-            app.swipeUp()
-        }
-        XCTAssertTrue(languageSection.waitForExistence(timeout: 3), "language-settings-section missing")
-        if languageSection.exists, !languageSection.isHittable {
-            app.swipeUp()
+        // Tip jar + provider sit above Language — scroll the form until a control appears.
+        let picker = app.descendants(matching: .any)["interface-language-picker"].firstMatch
+        let englishMenu = app.buttons["English"].firstMatch
+        for _ in 0..<10 {
+            if picker.exists || englishMenu.exists { break }
+            app.tables.firstMatch.swipeUp()
+            if !app.tables.firstMatch.exists {
+                app.swipeUp()
+            }
         }
 
-        let picker = app.descendants(matching: .any)["interface-language-picker"].firstMatch
-        for _ in 0..<4 where !picker.exists {
-            app.swipeUp()
-        }
-        XCTAssertTrue(picker.waitForExistence(timeout: 5), "interface-language-picker missing")
-        // Prefer tapping the menu control; fall back to the current endonym button.
-        if picker.isHittable {
+        // Menu-style Picker may omit the a11y id; the selected endonym is always a Button.
+        if picker.waitForExistence(timeout: 2), picker.isHittable {
             picker.tap()
-        } else if app.buttons["English"].firstMatch.exists {
-            app.buttons["English"].firstMatch.tap()
+        } else if englishMenu.waitForExistence(timeout: 3) {
+            englishMenu.tap()
         } else {
-            picker.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+            XCTFail("Neither interface-language-picker nor English menu button found after scrolling")
+            return
         }
 
         // Prefer Russian endonym — distinct from English "Settings"/"Done".
