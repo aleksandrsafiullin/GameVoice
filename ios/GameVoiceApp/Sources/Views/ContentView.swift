@@ -2,13 +2,6 @@ import SwiftUI
 import UIKit
 import GameVoiceCore
 
-private struct CanvasSizeKey: PreferenceKey {
-    static var defaultValue: CGSize = .zero
-    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
-        value = nextValue()
-    }
-}
-
 struct ContentView: View {
     @EnvironmentObject var vm: AppViewModel
     @EnvironmentObject var languageStore: AppLanguageStore
@@ -18,14 +11,21 @@ struct ContentView: View {
     /// re-applies frames. Do NOT remount the camera via `.id(size)` — that left
     /// a stale landscape-sized host and shifted portrait UI half off-screen.
     @State private var layoutEpoch: Int = 0
-    @State private var canvasSize: CGSize = .zero
+    /// Last GeometryReader size we reacted to (orientation / split changes).
+    @State private var lastLaidOutSize: CGSize = .zero
 
     var body: some View {
         // Observe selection so L10n.t call sites re-evaluate without remounting.
         let _ = languageStore.selection
         NavigationStack {
             GeometryReader { geo in
-                let size = canvasSize.width > 0 ? canvasSize : geo.size
+                // Always use live GeometryReader size. Caching a PreferenceKey
+                // measured from a ZStack already framed to the old size stuck at
+                // landscape width after rotate-back, clipping status/caption panels.
+                let size = CGSize(
+                    width: geo.size.width.rounded(),
+                    height: geo.size.height.rounded()
+                )
                 // Bottom-aligned ZStack: HUD keeps intrinsic height (no maxHeight:.infinity
                 // frame that claims the whole screen for hits). Camera never steals taps.
                 ZStack(alignment: .bottom) {
@@ -82,6 +82,9 @@ struct ContentView: View {
                     // Do NOT put accessibilityIdentifier/value on this VStack —
                     // SwiftUI propagates them onto every child and stomps lens/Start ids.
                     .accessibilityElement(children: .contain)
+                    // Constrain HUD to the live canvas width so voice/caption cards
+                    // reflow after rotation (not leftover landscape frames).
+                    .frame(width: size.width)
 
                     if UITestMode.isEnabled {
                         Color.clear
@@ -92,23 +95,14 @@ struct ContentView: View {
                     }
                 }
                 .frame(width: size.width, height: size.height)
-                .background(
-                    GeometryReader { inner in
-                        Color.clear.preference(key: CanvasSizeKey.self, value: inner.size)
+                .onChange(of: size) { _, newSize in
+                    guard newSize.width > 0, newSize.height > 0 else { return }
+                    if abs(newSize.width - lastLaidOutSize.width) > 0.5
+                        || abs(newSize.height - lastLaidOutSize.height) > 0.5 {
+                        lastLaidOutSize = newSize
+                        layoutEpoch &+= 1
+                        vm.cameraService?.refreshOrientation()
                     }
-                )
-            }
-            .onPreferenceChange(CanvasSizeKey.self) { newSize in
-                let rounded = CGSize(
-                    width: newSize.width.rounded(),
-                    height: newSize.height.rounded()
-                )
-                guard rounded.width > 0, rounded.height > 0 else { return }
-                if abs(rounded.width - canvasSize.width) > 0.5
-                    || abs(rounded.height - canvasSize.height) > 0.5 {
-                    canvasSize = rounded
-                    layoutEpoch &+= 1
-                    vm.cameraService?.refreshOrientation()
                 }
             }
             .onReceive(NotificationCenter.default.publisher(
