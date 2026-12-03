@@ -164,8 +164,10 @@ struct SettingsView: View {
             testButton
         } header: {
             Text(L10n.t("TTS Provider"))
+                .accessibilityIdentifier("provider-settings-section")
         }
-        .accessibilityIdentifier("provider-settings-section")
+        // Do NOT put accessibilityIdentifier on the Section itself — it collapses
+        // child tts-provider-* / provider-cost-* IDs into one element (breaks UITests).
     }
 
     private func providerOption(
@@ -202,9 +204,12 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 28)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(L10n.t(costKey))
                     .accessibilityIdentifier("provider-cost-\(id.rawValue)")
             }
         }
+        .accessibilityElement(children: .contain)
     }
 
     private var googleKeyField: some View {

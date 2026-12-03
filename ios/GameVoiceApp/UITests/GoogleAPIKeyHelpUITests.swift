@@ -35,7 +35,7 @@ final class GoogleAPIKeyHelpUITests: XCTestCase {
         scrollSettingsUntil {
             googleProvider.exists || googleByLabel.exists
         }
-        if googleProvider.waitForExistence(timeout: 3) {
+        if googleProvider.waitForExistence(timeout: 5) {
             googleProvider.tap()
         } else if googleByLabel.waitForExistence(timeout: 2) {
             googleByLabel.tap()
@@ -44,9 +44,13 @@ final class GoogleAPIKeyHelpUITests: XCTestCase {
             return
         }
 
-        // Cost hint under Google option.
+        // Cost hint under Google option (caption sibling of the provider button).
         let googleCost = app.descendants(matching: .any)["provider-cost-google_cloud"].firstMatch
-        XCTAssertTrue(googleCost.waitForExistence(timeout: 3), "Google cost hint missing")
+        scrollSettingsUntil { googleCost.exists }
+        XCTAssertTrue(
+            googleCost.waitForExistence(timeout: 5),
+            "Google cost hint missing (provider-cost-google_cloud)"
+        )
 
         let helpLink = app.descendants(matching: .any)["google-api-key-help-link"].firstMatch
         scrollSettingsUntil { helpLink.exists }
