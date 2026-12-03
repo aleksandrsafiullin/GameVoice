@@ -148,7 +148,7 @@ final class CameraPreviewUIView: UIView {
         demoImageView?.transform = .identity
         demoImageView?.frame = bounds
         guard let preview = currentPreviewLayer else { return }
-        preview.affineTransform = .identity
+        preview.setAffineTransform(.identity)
         CameraPreviewLayout.apply(previewLayer: preview, to: bounds)
     }
 }
