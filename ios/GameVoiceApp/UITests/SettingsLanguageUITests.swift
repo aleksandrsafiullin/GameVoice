@@ -33,9 +33,30 @@ final class SettingsLanguageUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 3), "Done button missing")
         let doneLabelBefore = done.label
 
+        // Language section sits below tip-jar + provider — scroll until the row exists.
+        let languageSection = app.descendants(matching: .any)["language-settings-section"]
+        for _ in 0..<6 {
+            if languageSection.exists { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(languageSection.waitForExistence(timeout: 3), "language-settings-section missing")
+        if !languageSection.isHittable {
+            languageSection.swipeUp()
+        }
+
         let picker = app.descendants(matching: .any)["interface-language-picker"]
+        for _ in 0..<4 where !picker.exists {
+            app.swipeUp()
+        }
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "interface-language-picker missing")
-        picker.tap()
+        // Prefer tapping the menu control; fall back to the current endonym button.
+        if picker.isHittable {
+            picker.tap()
+        } else if app.buttons["English"].firstMatch.exists {
+            app.buttons["English"].firstMatch.tap()
+        } else {
+            picker.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+        }
 
         // Prefer Russian endonym — distinct from English "Settings"/"Done".
         let russian = app.buttons["Русский"].firstMatch
@@ -45,14 +66,7 @@ final class SettingsLanguageUITests: XCTestCase {
         } else if french.waitForExistence(timeout: 2) {
             french.tap()
         } else {
-            // Fall back to any non-English menu row.
-            let english = app.buttons["English"].firstMatch
-            if english.waitForExistence(timeout: 2) {
-                // Already English — pick System then Russian if nested; else fail clearly.
-                XCTFail("Could not find Русский/Français menu action to change UI language")
-            } else {
-                XCTFail("Language menu did not present selectable endonyms")
-            }
+            XCTFail("Could not find Русский/Français menu action to change UI language")
             return
         }
 

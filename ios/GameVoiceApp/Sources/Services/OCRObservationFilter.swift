@@ -8,7 +8,11 @@ import CoreGraphics
 /// ROI. Acceptance: only speak text whose bounding box lies inside the region.
 enum OCRObservationFilter {
     /// Keep observations whose bounding-box center lies inside `roi`
-    /// (Vision space: normalized, bottom-left origin).
+    /// (Vision space: normalized, bottom-left origin, full-image coords).
+    ///
+    /// Production OCR crops to the ROI before Vision, so this filter is a
+    /// safety net for full-frame / leaked detections. Prefer center-inside so
+    /// dialog-list neighbors whose boxes only graze the band are dropped.
     static func filter(
         boundingBoxes: [CGRect],
         texts: [String],
@@ -31,7 +35,7 @@ enum OCRObservationFilter {
         return (outTexts, outConf, outBoxes)
     }
 
-    /// True when the observation box belongs to the ROI.
+    /// True when the observation box belongs to the ROI (full-image coords).
     /// Requires the box center inside the ROI (drops dialog-list neighbors).
     static func isInsideROI(box: CGRect, roi: CGRect) -> Bool {
         let region = sanitizedROI(roi)

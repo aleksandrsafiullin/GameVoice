@@ -258,8 +258,10 @@ struct SettingsView: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
-                .accessibilityIdentifier("interface-language-picker")
             }
+            // Menu pickers often drop child a11y ids; identify the whole row.
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("interface-language-picker")
 
             HStack {
                 SettingLabelWithInfo(

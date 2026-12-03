@@ -146,80 +146,29 @@ final class OCRService {
                 return
             }
 
-            let request = VNRecognizeTextRequest { req, error in
-                guard error == nil,
-                      let observations = req.results as? [VNRecognizedTextObservation]
-                else {
-                    ocrLog.debug("OCR no observations: \(error?.localizedDescription ?? "nil")")
-                    Task { await completion(nil) }
-                    return
-                }
-                let sorted = observations.sorted { $0.boundingBox.minY > $1.boundingBox.minY }
-                var boxes: [CGRect] = []
-                var texts: [String] = []
-                var confs: [Float] = []
-                for obs in sorted {
-                    guard let best = obs.topCandidates(1).first, best.confidence > 0.1 else { continue }
-                    boxes.append(obs.boundingBox)
-                    texts.append(best.string)
-                    confs.append(best.confidence)
-                }
-                let filtered = OCRObservationFilter.filter(
-                    boundingBoxes: boxes, texts: texts, confidences: confs, roi: roi
-                )
-                let text = filtered.texts.joined(separator: "\n")
-                let confidence = filtered.confidences.max() ?? 0
-                ocrLog.debug(
-                    "OCR: \(filtered.texts.count)/\(observations.count) in-ROI conf=\(String(format: "%.2f", confidence)) text='\(text.prefix(60))'"
-                )
-                Task {
-                    await completion(
-                        OCRResult(
-                            text: text,
-                            confidence: confidence,
-                            observationCount: filtered.texts.count
-                        )
-                    )
+            // Physically crop to the ROI so outside HUD/dialog text cannot be spoken.
+            // `regionOfInterest` alone is leaky, and observation boxes may be ROI-local
+            // (filtering image-space centers then silences real subtitles).
+            guard let crop = Self.orientedCropCIImage(
+                from: CIImage(cvPixelBuffer: pixelBuffer),
+                visionROI: roi,
+                orientation: orientation
+            ) else {
+                ocrLog.error("OCR crop failed for ROI")
+                Task { await completion(nil) }
+                return
+            }
+
+            if let debugCropHandler {
+                let context = CIContext()
+                if let cg = context.createCGImage(crop, from: crop.extent) {
+                    debugCropHandler(UIImage(cgImage: cg))
                 }
             }
-            request.recognitionLevel = .accurate
-            request.recognitionLanguages = [language]
-            request.usesLanguageCorrection = true
-            request.minimumTextHeight = 0.0
-            request.regionOfInterest = roi
 
             let roiStr = String(format: "(%.3f,%.3f,%.3f,%.3f)", roi.minX, roi.minY, roi.width, roi.height)
-            ocrLog.debug("OCR request: lang=\(language) orientation=\(orientation.rawValue) roi=\(roiStr)")
-
-            let handler = VNImageRequestHandler(
-                cvPixelBuffer: pixelBuffer,
-                orientation: orientation,
-                options: [:]
-            )
-
-            // Produce debug crop if handler requested
-            if let debugCropHandler {
-                if let ciImage = CIImage(cvPixelBuffer: pixelBuffer).oriented(CGImagePropertyOrientation(rawValue: orientation.rawValue) ?? .up) as CIImage? {
-                    let context = CIContext()
-                    let extent = ciImage.extent
-                    let cropRect = CGRect(
-                        x: roi.minX * extent.width,
-                        y: roi.minY * extent.height,
-                        width: roi.width * extent.width,
-                        height: roi.height * extent.height
-                    )
-                    if let cropped = context.createCGImage(ciImage.cropped(to: cropRect), from: cropRect) {
-                        debugCropHandler(UIImage(cgImage: cropped))
-                    }
-                }
-            }
-
-            do {
-                try handler.perform([request])
-            } catch {
-                ocrLog.error("VNImageRequestHandler.perform failed: \(error)")
-                Task { await completion(nil) }
-            }
+            ocrLog.debug("OCR request: lang=\(language) orientation=\(orientation.rawValue) cropROI=\(roiStr)")
+            Self.performRecognition(on: crop, language: language, completion: completion)
         }
     }
 
@@ -257,42 +206,95 @@ final class OCRService {
                 Task { await completion(nil) }
                 return
             }
-            let request = VNRecognizeTextRequest { req, error in
-                guard error == nil,
-                      let observations = req.results as? [VNRecognizedTextObservation]
-                else { Task { await completion(nil) }; return }
-                let sorted = observations.sorted { $0.boundingBox.minY > $1.boundingBox.minY }
-                var boxes: [CGRect] = []
-                var texts: [String] = []
-                var confs: [Float] = []
-                for obs in sorted {
-                    guard let best = obs.topCandidates(1).first, best.confidence > 0.1 else { continue }
-                    boxes.append(obs.boundingBox)
-                    texts.append(best.string)
-                    confs.append(best.confidence)
-                }
-                let filtered = OCRObservationFilter.filter(
-                    boundingBoxes: boxes, texts: texts, confidences: confs, roi: roi
-                )
-                let text = filtered.texts.joined(separator: "\n")
-                let confidence = filtered.confidences.max() ?? 0
-                Task {
-                    await completion(
-                        OCRResult(
-                            text: text,
-                            confidence: confidence,
-                            observationCount: filtered.texts.count
-                        )
-                    )
-                }
+            guard let crop = Self.orientedCropCIImage(
+                from: CIImage(cgImage: cgImage),
+                visionROI: roi,
+                orientation: orientation
+            ) else {
+                Task { await completion(nil) }
+                return
             }
-            request.recognitionLevel = .accurate
-            request.recognitionLanguages = [language]
-            request.usesLanguageCorrection = true
-            request.minimumTextHeight = 0.0
-            request.regionOfInterest = roi
-            let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
-            try? handler.perform([request])
+            Self.performRecognition(on: crop, language: language, completion: completion)
+        }
+    }
+
+    // MARK: - Crop + Vision
+
+    /// Orient then crop a CIImage to a Vision-space ROI (BL origin, normalised).
+    static func orientedCropCIImage(
+        from image: CIImage,
+        visionROI: CGRect,
+        orientation: CGImagePropertyOrientation
+    ) -> CIImage? {
+        let roi = OCRObservationFilter.sanitizedROI(visionROI)
+        guard !roi.isNull, roi.width > 0.001, roi.height > 0.001 else { return nil }
+
+        let oriented = image.oriented(orientation)
+        let extent = oriented.extent
+        guard extent.width > 1, extent.height > 1 else { return nil }
+
+        // Vision BL → CIImage coords (origin bottom-left, same as Vision).
+        let cropRect = CGRect(
+            x: extent.minX + roi.minX * extent.width,
+            y: extent.minY + roi.minY * extent.height,
+            width: roi.width * extent.width,
+            height: roi.height * extent.height
+        ).integral
+        guard cropRect.width >= 1, cropRect.height >= 1 else { return nil }
+
+        let cropped = oriented.cropped(to: cropRect)
+        // VNImageRequestHandler wants a zero-origin extent.
+        return cropped.transformed(
+            by: CGAffineTransform(translationX: -cropped.extent.origin.x, y: -cropped.extent.origin.y)
+        )
+    }
+
+    /// Run Vision on an already-cropped image (full frame = the subtitle region).
+    private static func performRecognition(
+        on crop: CIImage,
+        language: String,
+        completion: @escaping @Sendable (OCRResult?) async -> Void
+    ) {
+        let request = VNRecognizeTextRequest { req, error in
+            guard error == nil,
+                  let observations = req.results as? [VNRecognizedTextObservation]
+            else {
+                ocrLog.debug("OCR no observations: \(error?.localizedDescription ?? "nil")")
+                Task { await completion(nil) }
+                return
+            }
+            let sorted = observations.sorted { $0.boundingBox.minY > $1.boundingBox.minY }
+            var texts: [String] = []
+            var confs: [Float] = []
+            for obs in sorted {
+                guard let best = obs.topCandidates(1).first, best.confidence > 0.1 else { continue }
+                texts.append(best.string)
+                confs.append(best.confidence)
+            }
+            // Crop is the ROI — every surviving line is inside the region.
+            let text = texts.joined(separator: "\n")
+            let confidence = confs.max() ?? 0
+            ocrLog.debug(
+                "OCR crop: \(texts.count) lines conf=\(String(format: "%.2f", confidence)) text='\(text.prefix(60))'"
+            )
+            Task {
+                await completion(
+                    OCRResult(text: text, confidence: confidence, observationCount: texts.count)
+                )
+            }
+        }
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = [language]
+        request.usesLanguageCorrection = true
+        request.minimumTextHeight = 0.0
+        // No regionOfInterest — the bitmap *is* the ROI.
+
+        let handler = VNImageRequestHandler(ciImage: crop, options: [:])
+        do {
+            try handler.perform([request])
+        } catch {
+            ocrLog.error("VNImageRequestHandler.perform failed: \(error)")
+            Task { await completion(nil) }
         }
     }
 }
