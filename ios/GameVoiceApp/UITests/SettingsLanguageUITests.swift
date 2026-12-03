@@ -33,18 +33,19 @@ final class SettingsLanguageUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 3), "Done button missing")
         let doneLabelBefore = done.label
 
-        // Language section sits below tip-jar + provider — scroll until the row exists.
-        let languageSection = app.descendants(matching: .any)["language-settings-section"]
+        // Language section sits below tip-jar + provider — scroll the form, not the
+        // section itself (a11y can duplicate ids → ambiguous swipe target).
+        let languageSection = app.descendants(matching: .any)["language-settings-section"].firstMatch
         for _ in 0..<6 {
             if languageSection.exists { break }
             app.swipeUp()
         }
         XCTAssertTrue(languageSection.waitForExistence(timeout: 3), "language-settings-section missing")
-        if !languageSection.isHittable {
-            languageSection.swipeUp()
+        if languageSection.exists, !languageSection.isHittable {
+            app.swipeUp()
         }
 
-        let picker = app.descendants(matching: .any)["interface-language-picker"]
+        let picker = app.descendants(matching: .any)["interface-language-picker"].firstMatch
         for _ in 0..<4 where !picker.exists {
             app.swipeUp()
         }

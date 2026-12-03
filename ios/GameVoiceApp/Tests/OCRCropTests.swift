@@ -7,7 +7,10 @@ final class OCRCropTests: XCTestCase {
 
     func testOrientedCrop_bottomBand_matchesVisionROIHeight() {
         let size = CGSize(width: 200, height: 400)
-        let renderer = UIGraphicsImageRenderer(size: size)
+        // Force 1× so pixel size matches points (CI runners are often 2×/3×).
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
         let image = renderer.image { ctx in
             UIColor.black.setFill()
             ctx.fill(CGRect(origin: .zero, size: size))
@@ -18,6 +21,8 @@ final class OCRCropTests: XCTestCase {
         guard let cg = image.cgImage else {
             XCTFail("cgImage nil"); return
         }
+        XCTAssertEqual(cg.width, 200)
+        XCTAssertEqual(cg.height, 400)
 
         let roi = CGRect(x: 0, y: 0, width: 1, height: 0.20)
         guard let crop = OCRService.orientedCropCIImage(
