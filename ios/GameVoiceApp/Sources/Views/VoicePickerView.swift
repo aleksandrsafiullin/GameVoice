@@ -158,7 +158,7 @@ struct VoicePickerView: View {
         let lang = vm.languageCode(for: pid, lang: vm.settings.subtitleLanguage)
         do {
             let list = try await vm.catalog(for: pid).voices(languageCode: lang)
-            // Enforce global provider — never mix Apple into a Google/Azure picker.
+            // Enforce global provider — never mix Apple into a Google picker.
             voices = list.filter { $0.providerID == pid.rawValue }
         } catch {
             loadError = error.localizedDescription
@@ -188,15 +188,6 @@ struct VoicePickerView: View {
                         languageCode: voice.languageCode
                     )
                     p.apiKey = try? vm.keychain.get(.googleAPIKey)
-                    data = try await p.synthesize(text: voice.name)
-                case "azure_neural":
-                    let p = AzureNeuralTTSProvider(
-                        http: URLSessionHTTPClient(),
-                        region: vm.settings.azureRegion,
-                        voiceName: voice.identifier,
-                        languageCode: voice.languageCode
-                    )
-                    p.subscriptionKey = try? vm.keychain.get(.azureAPIKey)
                     data = try await p.synthesize(text: voice.name)
                 default:
                     previewingID = nil

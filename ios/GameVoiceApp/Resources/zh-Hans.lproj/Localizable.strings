@@ -14,7 +14,6 @@
 "Apple (built-in)" = "Apple（内置）";
 "Assign" = "分配";
 "Audio" = "音频";
-"Azure Neural TTS" = "Azure Neural TTS";
 "Cache" = "缓存";
 "Cache Size" = "缓存大小";
 "Camera access denied" = "摄像头访问被拒绝";
@@ -83,7 +82,6 @@
 "Queue Mode" = "队列模式";
 "Ready" = "就绪";
 "Recent Events" = "近期事件（最多20条）";
-"Region placeholder" = "区域（如eastus）";
 "Reset" = "重置";
 "Reset All Voices" = "重置所有语音";
 "Restore Purchases" = "恢复购买";
@@ -104,7 +102,6 @@
 "Statistics" = "统计";
 "Stop" = "停止";
 "Stopped" = "已停止";
-"Subscription Key" = "订阅密钥";
 "Subtitle Language" = "字幕语言";
 "Subtitle Region" = "字幕区域";
 "Support the Author" = "支持作者";
@@ -169,7 +166,7 @@
 "setting.info.max_queue_age.title" = "最大队列年龄";
 "setting.info.max_queue_size.body" = "最多排队多少句。满了会丢掉旧的。对白密集时调高；要跟最新内容就调低。推荐 2–3。";
 "setting.info.max_queue_size.title" = "最大队列长度";
-"setting.info.provider.body" = "选择语音合成引擎。Apple 免费/离线；Google 与 Azure 需 API 密钥且音质更高。按离线或音质切换。推荐：离线用 Apple；俄语最佳用 Google Chirp3。";
+"setting.info.provider.body" = "选择语音合成引擎。Apple 免费/离线；Google 需 API 密钥且音质更高。按离线或音质切换。推荐：离线用 Apple；俄语最佳用 Google Chirp3。";
 "setting.info.provider.title" = "语音提供方";
 "setting.info.queue_mode.body" = "Natural 不打断当前朗读；Fast 会取消以读最新行。剧情用 Natural，快节奏用 Fast。推荐 Natural。";
 "setting.info.queue_mode.title" = "队列模式";

@@ -177,7 +177,7 @@ Chirp 3 HD page. Chirp 3 HD is now the primary choice for all.
 | cmn-CN | Chirp3-HD-Aoede (F), Chirp3-HD-Charon (M) | Wavenet-A/B | No Neural2 for cmn-CN |
 | ar-XA | Chirp3-HD-Aoede (F), Chirp3-HD-Charon (M) | Wavenet-A/B | No Neural2 for ar-XA |
 
-Azure sources: https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support#text-to-speech
+Google voice catalog: https://cloud.google.com/text-to-speech/docs/voices
 
 ---
 

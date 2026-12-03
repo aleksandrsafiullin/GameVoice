@@ -14,7 +14,6 @@
 "Apple (built-in)" = "Apple (встроенный)";
 "Assign" = "Назначить";
 "Audio" = "Аудио";
-"Azure Neural TTS" = "Azure Neural TTS";
 "Cache" = "Кэш синтеза";
 "Cache Size" = "Размер кэша";
 "Camera access denied" = "Доступ к камере запрещён";
@@ -83,7 +82,6 @@
 "Queue Mode" = "Режим";
 "Ready" = "Готово";
 "Recent Events" = "Последние события (до 20)";
-"Region placeholder" = "Регион (напр. eastus)";
 "Reset" = "Сбросить";
 "Reset All Voices" = "Сбросить все голоса";
 "Restore Purchases" = "Восстановить покупки";
@@ -104,7 +102,6 @@
 "Statistics" = "Статистика";
 "Stop" = "Стоп";
 "Stopped" = "Остановлено";
-"Subscription Key" = "Ключ подписки";
 "Subtitle Language" = "Язык субтитров";
 "Subtitle Region" = "Регион субтитров";
 "Support the Author" = "Поддержать автора";
@@ -169,7 +166,7 @@
 "setting.info.max_queue_age.title" = "Макс. возраст очереди";
 "setting.info.max_queue_size.body" = "Макс. ожидающих реплик. Старые вытесняются. Больше для плотного диалога; меньше чтобы быть актуальным. Рекомендуется: 2–3.";
 "setting.info.max_queue_size.title" = "Макс. размер очереди";
-"setting.info.provider.body" = "Выбирает движок озвучки. Apple — бесплатно/офлайн; Google и Azure нуждаются в API-ключах и дают нейроголоса. Меняйте при выборе качества vs офлайн. Рекомендуется: Apple офлайн; Google Chirp3 для лучшего русского.";
+"setting.info.provider.body" = "Выбирает движок озвучки. Apple — бесплатно/офлайн; Google нуждается в API-ключе и даёт нейроголоса. Меняйте при выборе качества vs офлайн. Рекомендуется: Apple офлайн; Google Chirp3 для лучшего русского.";
 "setting.info.provider.title" = "Провайдер TTS";
 "setting.info.queue_mode.body" = "Natural не прерывает текущую речь; Fast отменяет ради новой строки. Natural для сюжета, Fast для экшена. Рекомендуется: Natural.";
 "setting.info.queue_mode.title" = "Режим очереди";

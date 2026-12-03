@@ -62,8 +62,6 @@ extension AppViewModel {
             return ("default", settings.subtitleLanguage.avSpeechLanguage)
         case .googleCloud:
             return (settings.googleVoiceID, settings.subtitleLanguage.googleLanguageCode)
-        case .azureNeural:
-            return (settings.azureVoiceID, settings.subtitleLanguage.azureLanguageCode)
         }
     }
 
@@ -71,7 +69,6 @@ extension AppViewModel {
         switch providerID {
         case .apple: return lang.avSpeechLanguage
         case .googleCloud: return lang.googleLanguageCode
-        case .azureNeural: return lang.azureLanguageCode
         }
     }
 
@@ -187,19 +184,6 @@ extension AppViewModel {
             )
             clone.apiKey = p.apiKey
             return clone
-        case let p as AzureNeuralTTSProvider:
-            let clone = AzureNeuralTTSProvider(
-                http: URLSessionHTTPClient(),
-                region: p.region,
-                voiceName: voiceID,
-                languageCode: languageCode.isEmpty
-                    ? (AzureNeuralTTSProvider.localePrefix(from: voiceID) ?? settings.subtitleLanguage.azureLanguageCode)
-                    : languageCode,
-                speakingRate: p.speakingRate,
-                pitch: p.pitch
-            )
-            clone.subscriptionKey = p.subscriptionKey
-            return clone
         default:
             return provider
         }
@@ -236,17 +220,10 @@ extension AppViewModel {
         return cat
     }
 
-    func makeAzureCatalog() -> AzureVoiceCatalog {
-        let cat = AzureVoiceCatalog(http: URLSessionHTTPClient(), region: settings.azureRegion)
-        cat.subscriptionKey = try? keychain.get(.azureAPIKey)
-        return cat
-    }
-
     func catalog(for providerID: TTSProviderID) -> any VoiceCatalog {
         switch providerID {
         case .apple: return makeAppleCatalog()
         case .googleCloud: return makeGoogleCatalog()
-        case .azureNeural: return makeAzureCatalog()
         }
     }
 
@@ -254,9 +231,6 @@ extension AppViewModel {
         var ids: [TTSProviderID] = [.apple]
         if let key = try? keychain.get(.googleAPIKey), !key.isEmpty {
             ids.append(.googleCloud)
-        }
-        if let key = try? keychain.get(.azureAPIKey), !key.isEmpty, !settings.azureRegion.isEmpty {
-            ids.append(.azureNeural)
         }
         return ids
     }
@@ -312,18 +286,14 @@ extension AppViewModel {
         }
 
         // Settings default cloud voice ID for synthesis fallback.
-        if pid == .googleCloud || pid == .azureNeural, !voices.isEmpty {
-            let currentID = pid == .googleCloud ? settings.googleVoiceID : settings.azureVoiceID
+        if pid == .googleCloud, !voices.isEmpty {
+            let currentID = settings.googleVoiceID
             let currentMatches = voices.contains {
                 $0.identifier == currentID && VoiceCatalogSort.matchesLanguage($0.languageCode, code)
             }
             if !currentMatches,
                let best = VoiceCatalogSort.best(in: voices, preferring: .male) {
-                if pid == .googleCloud {
-                    settings.googleVoiceID = best.identifier
-                } else {
-                    settings.azureVoiceID = best.identifier
-                }
+                settings.googleVoiceID = best.identifier
                 settingsStore.save(settings)
             }
         }
@@ -374,7 +344,6 @@ extension AppViewModel {
             switch id {
             case .apple: code = lang.avSpeechLanguage
             case .googleCloud: code = lang.googleLanguageCode
-            case .azureNeural: code = lang.azureLanguageCode
             }
             if let voices = try? await catalog(for: id).voices(languageCode: code) {
                 byProvider[id.rawValue] = voices
@@ -417,14 +386,6 @@ extension AppViewModel {
            ),
            let best = VoiceCatalogSort.best(in: googleVoices, preferring: .male) {
             settings.googleVoiceID = best.identifier
-        }
-        if let azureVoices = byProvider["azure_neural"],
-           !VoiceCatalogSort.matchesLanguage(
-               AzureNeuralTTSProvider.localePrefix(from: settings.azureVoiceID) ?? "",
-               lang.azureLanguageCode
-           ),
-           let best = VoiceCatalogSort.best(in: azureVoices, preferring: .male) {
-            settings.azureVoiceID = best.identifier
         }
         settingsStore.save(settings)
         applyAPIKeys()

@@ -34,27 +34,18 @@ public struct AppSettings: Codable, Equatable {
     public var maxQueueSize: Int = 2
     public var maxQueueAgeSec: Double = 3.0
 
-    // TTS
+    // TTS (Apple + Google Cloud only)
     public var selectedProviderID: TTSProviderID = .apple
     /// Apple AVSpeech multiplier (0.5…2.0); `1.0` == system default rate.
     public var appleSpeakingRate: Double = AppleSpeechRate.defaultMultiplier
     /// Global default Google voice name (catalog identifier).
     public var googleVoiceID: String = GoogleCloudTTSProvider.Voice.neural2D.rawValue
     public var googleSpeakingRate: Double = 1.0
-    public var azureRegion: String = "eastus"
-    /// Global default Azure voice ShortName.
-    public var azureVoiceID: String = AzureNeuralTTSProvider.Voice.dmitryNeural.rawValue
-    public var azureSpeakingRate: String = "+0%"
 
     /// Compatibility bridge for older call sites.
     public var googleVoice: GoogleCloudTTSProvider.Voice {
         get { GoogleCloudTTSProvider.Voice(rawValue: googleVoiceID) ?? .neural2D }
         set { googleVoiceID = newValue.rawValue }
-    }
-
-    public var azureVoice: AzureNeuralTTSProvider.Voice {
-        get { AzureNeuralTTSProvider.Voice(rawValue: azureVoiceID) ?? .dmitryNeural }
-        set { azureVoiceID = newValue.rawValue }
     }
 
     // Audio
@@ -84,12 +75,11 @@ public struct AppSettings: Codable, Equatable {
         case ocrFPS, subtitleRegion, settleMs, cooldownMs, textExpirySec, stabilityCount
         case dropPolicy, maxQueueSize, maxQueueAgeSec
         case selectedProviderID, appleSpeakingRate, googleVoiceID, googleSpeakingRate
-        case azureRegion, azureVoiceID, azureSpeakingRate
         case outputVolume, cacheMaxMB, subtitleLanguage
         case showDebugOverlay, demoModeEnabled, voiceLanguageNote
         case selectedCameraLens
-        // Legacy keys
-        case googleVoice, azureVoice
+        // Legacy keys (decoded and discarded — removed cloud provider)
+        case googleVoice, azureVoice, azureRegion, azureVoiceID, azureSpeakingRate
     }
 
     public init(from decoder: Decoder) throws {
@@ -103,6 +93,7 @@ public struct AppSettings: Codable, Equatable {
         dropPolicy = try c.decodeIfPresent(DropPolicy.self, forKey: .dropPolicy) ?? .natural
         maxQueueSize = try c.decodeIfPresent(Int.self, forKey: .maxQueueSize) ?? 2
         maxQueueAgeSec = try c.decodeIfPresent(Double.self, forKey: .maxQueueAgeSec) ?? 3.0
+        // TTSProviderID.init(from:) maps legacy removed provider IDs → .apple
         selectedProviderID = try c.decodeIfPresent(TTSProviderID.self, forKey: .selectedProviderID) ?? .apple
         appleSpeakingRate = try c.decodeIfPresent(Double.self, forKey: .appleSpeakingRate)
             ?? AppleSpeechRate.defaultMultiplier
@@ -114,15 +105,11 @@ public struct AppSettings: Codable, Equatable {
             googleVoiceID = GoogleCloudTTSProvider.Voice.neural2D.rawValue
         }
         googleSpeakingRate = try c.decodeIfPresent(Double.self, forKey: .googleSpeakingRate) ?? 1.0
-        azureRegion = try c.decodeIfPresent(String.self, forKey: .azureRegion) ?? "eastus"
-        if let id = try c.decodeIfPresent(String.self, forKey: .azureVoiceID) {
-            azureVoiceID = id
-        } else if let legacy = try c.decodeIfPresent(AzureNeuralTTSProvider.Voice.self, forKey: .azureVoice) {
-            azureVoiceID = legacy.rawValue
-        } else {
-            azureVoiceID = AzureNeuralTTSProvider.Voice.dmitryNeural.rawValue
-        }
-        azureSpeakingRate = try c.decodeIfPresent(String.self, forKey: .azureSpeakingRate) ?? "+0%"
+        // Tolerate legacy removed-provider keys without retaining them.
+        _ = try c.decodeIfPresent(String.self, forKey: .azureRegion)
+        _ = try c.decodeIfPresent(String.self, forKey: .azureVoiceID)
+        _ = try c.decodeIfPresent(String.self, forKey: .azureSpeakingRate)
+        _ = try c.decodeIfPresent(String.self, forKey: .azureVoice)
         outputVolume = try c.decodeIfPresent(Float.self, forKey: .outputVolume) ?? 1.0
         cacheMaxMB = try c.decodeIfPresent(Int.self, forKey: .cacheMaxMB) ?? 100
         subtitleLanguage = try c.decodeIfPresent(SubtitleLanguage.self, forKey: .subtitleLanguage) ?? .russian
@@ -147,9 +134,6 @@ public struct AppSettings: Codable, Equatable {
         try c.encode(appleSpeakingRate, forKey: .appleSpeakingRate)
         try c.encode(googleVoiceID, forKey: .googleVoiceID)
         try c.encode(googleSpeakingRate, forKey: .googleSpeakingRate)
-        try c.encode(azureRegion, forKey: .azureRegion)
-        try c.encode(azureVoiceID, forKey: .azureVoiceID)
-        try c.encode(azureSpeakingRate, forKey: .azureSpeakingRate)
         try c.encode(outputVolume, forKey: .outputVolume)
         try c.encode(cacheMaxMB, forKey: .cacheMaxMB)
         try c.encode(subtitleLanguage, forKey: .subtitleLanguage)

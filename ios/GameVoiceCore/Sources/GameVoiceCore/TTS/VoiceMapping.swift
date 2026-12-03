@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Voice assignment
 
 /// A specific voice within a provider.
-/// `voiceID` is provider-specific (AVSpeech identifier, Google voice name, Azure ShortName).
+/// `voiceID` is provider-specific (AVSpeech identifier or Google voice name).
 public struct VoiceAssignment: Codable, Equatable, Hashable {
     public let providerID: String
     public let voiceID: String
@@ -46,7 +46,9 @@ public struct VoiceAssignment: Codable, Equatable, Hashable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        providerID = try c.decode(String.self, forKey: .providerID)
+        let rawProvider = try c.decode(String.self, forKey: .providerID)
+        // Legacy removed provider → Apple (keeps decode crash-free).
+        providerID = (rawProvider == "azure_neural") ? "apple" : rawProvider
         voiceID = try c.decode(String.self, forKey: .voiceID)
         displayName = try c.decode(String.self, forKey: .displayName)
         gender = try c.decodeIfPresent(VoiceGender.self, forKey: .gender) ?? .unspecified
@@ -78,14 +80,6 @@ public enum GTAVIPreset {
         displayName: "Narrator (Google Chirp3-HD Kore)", gender: .female, qualityRank: 4, languageCode: "ru-RU"
     )
 
-    public static let azureAssignments: [(names: [String], assignment: VoiceAssignment)] = [
-        (luciaNames,  VoiceAssignment(providerID: "azure_neural", voiceID: "ru-RU-SvetlanaNeural", displayName: "Lucia (Azure Svetlana)", gender: .female, qualityRank: 3, languageCode: "ru-RU")),
-        (jasonNames,  VoiceAssignment(providerID: "azure_neural", voiceID: "ru-RU-DmitryNeural",   displayName: "Jason (Azure Dmitry)", gender: .male, qualityRank: 3, languageCode: "ru-RU")),
-    ]
-    public static let azureNarrator = VoiceAssignment(
-        providerID: "azure_neural", voiceID: "ru-RU-DariyaNeural",
-        displayName: "Narrator (Azure Dariya)", gender: .female, qualityRank: 3, languageCode: "ru-RU"
-    )
 }
 
 // MARK: - Per-provider slice
@@ -292,12 +286,6 @@ public final class VoiceMapping: @unchecked Sendable {
                 for name in names { tbl[normalizeCharacterName(name)] = assignment }
             }
             return VoiceMapping(narrator: GTAVIPreset.googleNarrator, initialTable: tbl, activeProviderID: "google_cloud")
-        case .azureNeural:
-            var tbl: [String: VoiceAssignment] = [:]
-            for (names, assignment) in GTAVIPreset.azureAssignments {
-                for name in names { tbl[normalizeCharacterName(name)] = assignment }
-            }
-            return VoiceMapping(narrator: GTAVIPreset.azureNarrator, initialTable: tbl, activeProviderID: "azure_neural")
         }
     }
 
@@ -359,17 +347,29 @@ public final class VoiceMapping: @unchecked Sendable {
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             unknownSpeakers = try c.decodeIfPresent([String].self, forKey: .unknownSpeakers) ?? []
-            if let providers = try c.decodeIfPresent([String: ProviderVoiceSlice].self, forKey: .providers),
+            if var providers = try c.decodeIfPresent([String: ProviderVoiceSlice].self, forKey: .providers),
                let active = try c.decodeIfPresent(String.self, forKey: .activeProviderID) {
+                // Drop removed-provider slices; migrate active provider to Apple.
+                providers.removeValue(forKey: "azure_neural")
                 self.providers = providers
-                self.activeProviderID = active
+                self.activeProviderID = (active == "azure_neural") ? "apple" : active
             } else {
                 // Legacy v1: single narrator + table
                 let narr = try c.decode(VoiceAssignment.self, forKey: .narrator)
                 let tbl = try c.decodeIfPresent([String: VoiceAssignment].self, forKey: .table) ?? [:]
-                let pid = narr.providerID
+                var pid = narr.providerID
+                if pid == "azure_neural" { pid = "apple" } // legacy removed provider
                 self.providers = [pid: ProviderVoiceSlice(narrator: narr, table: tbl)]
                 self.activeProviderID = pid
+            }
+            if self.providers[self.activeProviderID] == nil {
+                self.providers[self.activeProviderID] = ProviderVoiceSlice(
+                    narrator: VoiceAssignment(
+                        providerID: self.activeProviderID,
+                        voiceID: "default",
+                        displayName: "Narrator"
+                    )
+                )
             }
         }
 

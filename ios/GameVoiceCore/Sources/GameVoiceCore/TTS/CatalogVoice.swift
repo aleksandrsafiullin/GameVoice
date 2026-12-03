@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Unified catalog voice (Apple / Google / Azure)
+// MARK: - Unified catalog voice (Apple / Google)
 
 public enum VoiceGender: String, Equatable, Codable, Hashable {
     case female
@@ -51,14 +51,6 @@ public enum VoiceTier {
         return 1
     }
 
-    public static func azureQualityRank(voiceType: String?, shortName: String) -> Int {
-        let t = (voiceType ?? "").lowercased()
-        let n = shortName.lowercased()
-        if t.contains("neural") || n.contains("neural") { return 3 }
-        if n.contains("wavenet") { return 2 }
-        return 1
-    }
-
     public static func appleQualityRank(_ raw: Int) -> Int {
         // Map AVSpeech 1/2/3 → our scale (default=1, enhanced=3, premium=4)
         switch raw {
@@ -76,13 +68,6 @@ public enum VoiceTier {
         }
     }
 
-    public static func gender(fromAzure _g: String?) -> VoiceGender {
-        switch (_g ?? "").lowercased() {
-        case "female": return .female
-        case "male": return .male
-        default: return .unspecified
-        }
-    }
 }
 
 // MARK: - VoiceCatalog protocol

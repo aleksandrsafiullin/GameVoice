@@ -129,28 +129,10 @@ public enum SubtitleLanguage: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    public var azureLanguageCode: String {
-        switch self {
-        case .russian: return "ru-RU"
-        case .english: return "en-US"
-        case .french: return "fr-FR"
-        case .german: return "de-DE"
-        case .italian: return "it-IT"
-        case .spanishSpain: return "es-ES"
-        case .spanishMexico: return "es-MX"
-        case .portugueseBrazil: return "pt-BR"
-        case .polish: return "pl-PL"
-        case .japanese: return "ja-JP"
-        case .korean: return "ko-KR"
-        case .chineseSimplified: return "zh-CN"
-        case .chineseTraditional: return "zh-TW"
-        case .arabic: return "ar-SA"
-        }
-    }
 }
 
 // MARK: - Language-specific voice tables
-// Google / Azure names verified from cloud docs. Apple voices are discovered
+// Google names verified from cloud docs. Apple voices are discovered
 // at runtime via AVSpeechSynthesisVoice.
 
 public struct LanguageVoiceTable {
@@ -243,65 +225,6 @@ public struct LanguageVoiceTable {
             Entry(voiceID: "ar-XA-Chirp3-HD-Charon", displayName: "Chirp3-HD Charon (M)", isFemale: false, providerID: "google_cloud"),
             Entry(voiceID: "ar-XA-Wavenet-A", displayName: "Wavenet-A (F)", isFemale: true, providerID: "google_cloud"),
             Entry(voiceID: "ar-XA-Wavenet-B", displayName: "Wavenet-B (M)", isFemale: false, providerID: "google_cloud"),
-        ],
-    ]
-
-    public static let azureVoices: [SubtitleLanguage: [Entry]] = [
-        .russian: [
-            Entry(voiceID: "ru-RU-SvetlanaNeural", displayName: "Svetlana (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "ru-RU-DmitryNeural", displayName: "Dmitry (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .english: [
-            Entry(voiceID: "en-US-JennyNeural", displayName: "Jenny (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "en-US-GuyNeural", displayName: "Guy (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .french: [
-            Entry(voiceID: "fr-FR-DeniseNeural", displayName: "Denise (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "fr-FR-HenriNeural", displayName: "Henri (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .german: [
-            Entry(voiceID: "de-DE-KatjaNeural", displayName: "Katja (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "de-DE-ConradNeural", displayName: "Conrad (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .italian: [
-            Entry(voiceID: "it-IT-ElsaNeural", displayName: "Elsa (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "it-IT-DiegoNeural", displayName: "Diego (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .spanishSpain: [
-            Entry(voiceID: "es-ES-ElviraNeural", displayName: "Elvira (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "es-ES-AlvaroNeural", displayName: "Alvaro (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .spanishMexico: [
-            Entry(voiceID: "es-MX-DaliaNeural", displayName: "Dalia (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "es-MX-JorgeNeural", displayName: "Jorge (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .portugueseBrazil: [
-            Entry(voiceID: "pt-BR-FranciscaNeural", displayName: "Francisca (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "pt-BR-AntonioNeural", displayName: "Antonio (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .polish: [
-            Entry(voiceID: "pl-PL-AgnieszkaNeural", displayName: "Agnieszka (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "pl-PL-MarekNeural", displayName: "Marek (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .japanese: [
-            Entry(voiceID: "ja-JP-NanamiNeural", displayName: "Nanami (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "ja-JP-KeitaNeural", displayName: "Keita (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .korean: [
-            Entry(voiceID: "ko-KR-SunHiNeural", displayName: "SunHi (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "ko-KR-InJoonNeural", displayName: "InJoon (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .chineseSimplified: [
-            Entry(voiceID: "zh-CN-XiaoxiaoNeural", displayName: "Xiaoxiao (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "zh-CN-YunxiNeural", displayName: "Yunxi (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .chineseTraditional: [
-            Entry(voiceID: "zh-TW-HsiaoChenNeural", displayName: "HsiaoChen (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "zh-TW-YunJheNeural", displayName: "YunJhe (M)", isFemale: false, providerID: "azure_neural"),
-        ],
-        .arabic: [
-            Entry(voiceID: "ar-SA-ZariyahNeural", displayName: "Zariyah (F)", isFemale: true, providerID: "azure_neural"),
-            Entry(voiceID: "ar-SA-HamedNeural", displayName: "Hamed (M)", isFemale: false, providerID: "azure_neural"),
         ],
     ]
 }

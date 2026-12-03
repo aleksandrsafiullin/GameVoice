@@ -20,9 +20,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) var dismiss
 
     @State private var googleKeyInput: String = ""
-    @State private var azureKeyInput: String = ""
     @State private var showGoogleKey = false
-    @State private var showAzureKey = false
     @State private var testResult: String = ""
     @State private var isTesting = false
 
@@ -128,12 +126,6 @@ struct SettingsView: View {
                 titleKey: "Google Cloud TTS",
                 costKey: "provider.cost.google"
             )
-            // Azure: leave as-is (no new cost hint until Alex decides).
-            providerOption(
-                id: .azureNeural,
-                titleKey: "Azure Neural TTS",
-                costKey: nil
-            )
 
             if vm.settings.selectedProviderID == .apple {
                 HStack {
@@ -167,13 +159,6 @@ struct SettingsView: View {
                                 vm.settings.googleSpeakingRate))
                         .monospacedDigit()
                 }
-            }
-
-            if vm.settings.selectedProviderID == .azureNeural {
-                azureKeyField
-                TextField(L10n.t("Region placeholder"), text: $vm.settings.azureRegion)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
             }
 
             testButton
@@ -248,30 +233,6 @@ struct SettingsView: View {
             .accessibilityIdentifier("google-api-key-help-link")
         }
         .onChange(of: googleKeyInput) { _, _ in saveGoogleKey() }
-    }
-
-    private var azureKeyField: some View {
-        HStack {
-            Text(L10n.t("Subscription Key"))
-            Spacer()
-            if showAzureKey {
-                TextField(L10n.t("Enter key"), text: $azureKeyInput)
-                    .multilineTextAlignment(.trailing)
-                    .textContentType(.password)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .onSubmit { saveAzureKey() }
-            } else {
-                SecureField(L10n.t("Enter key"), text: $azureKeyInput)
-                    .multilineTextAlignment(.trailing)
-                    .onSubmit { saveAzureKey() }
-            }
-            Button { showAzureKey.toggle() } label: {
-                Image(systemName: showAzureKey ? "eye.slash" : "eye")
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .onChange(of: azureKeyInput) { _, _ in saveAzureKey() }
     }
 
     private var testButton: some View {
@@ -555,12 +516,10 @@ struct SettingsView: View {
         if vm.screenshotModeEnabled {
             // Masked fake key for App Store provider screenshot only — never written to Keychain.
             googleKeyInput = ScreenshotMode.fakeGoogleKeyDisplay
-            azureKeyInput = ""
             return
         }
 #endif
         googleKeyInput = (try? vm.keychain.get(.googleAPIKey)) ?? ""
-        azureKeyInput = (try? vm.keychain.get(.azureAPIKey)) ?? ""
     }
 
     private func saveGoogleKey() {
@@ -572,11 +531,6 @@ struct SettingsView: View {
         }
 #endif
         vm.saveAPIKey(googleKeyInput, for: .googleAPIKey)
-    }
-
-    private func saveAzureKey() {
-        guard !azureKeyInput.isEmpty else { return }
-        vm.saveAPIKey(azureKeyInput, for: .azureAPIKey)
     }
 
     private func runTestPhrase() {

@@ -116,7 +116,7 @@ final class LocalizationTests: XCTestCase {
             "Thank You!", "Ready", "Capturing subtitles\u{2026}", "Stopped",
             "No audio output", "Speaker", "Subtitle Region", "Subtitle Language",
             "TTS Provider", "Provider", "Apple (built-in)", "Voice", "Speaking Rate",
-            "API Key", "Subscription Key", "OCR", "Frame Rate (FPS)", "Stabilizer",
+            "API Key", "OCR", "Frame Rate (FPS)", "Stabilizer",
             "Settle Delay (ms)", "Cooldown (ms)", "Deduplication Window (s)",
             "Stability Frames", "Speech Queue", "Queue Mode",
             "Natural (don't interrupt)", "Fast (interrupt)",

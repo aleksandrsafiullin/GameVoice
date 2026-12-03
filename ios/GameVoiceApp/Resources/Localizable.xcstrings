@@ -1161,86 +1161,6 @@
         }
       }
     },
-    "Subscription Key": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مفتاح الاشتراك"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Subscription Key"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clave de suscripción"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clé d'abonnement"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ключ подписки"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "订阅密钥"
-          }
-        }
-      }
-    },
-    "Region placeholder": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "المنطقة (مثل eastus)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Region (e.g. eastus)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Región (p. ej. eastus)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Région (ex. eastus)"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Регион (напр. eastus)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "区域（如eastus）"
-          }
-        }
-      }
-    },
     "Enter key": {
       "localizations": {
         "ar": {
@@ -5246,37 +5166,37 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chooses which text-to-speech engine speaks subtitles. Apple is free/offline; Google and Azure need API keys and offer higher-quality neural voices. Change when switching quality vs offline. Recommended: Apple for travel/offline; Google Chirp3 for best Russian quality."
+            "value": "Chooses which text-to-speech engine speaks subtitles. Apple is free/offline; Google needs an API key and offers higher-quality neural voices. Change when switching quality vs offline. Recommended: Apple for travel/offline; Google Chirp3 for best Russian quality."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يختار محرك تحويل النص إلى كلام. Apple مجاني/دون إنترنت؛ Google وAzure يحتاجان مفاتيح. غيّره حسب الجودة مقابل عدم الاتصال. يُفضّل: Apple دون اتصال؛ Google Chirp3 للروسية."
+            "value": "يختار محرك تحويل النص إلى كلام. Apple مجاني/دون إنترنت؛ Google يحتاج مفتاحًا ويعطي أصواتًا عصبية أعلى جودة. غيّره حسب الجودة مقابل عدم الاتصال. يُفضّل: Apple دون اتصال؛ Google Chirp3 للروسية."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige el motor TTS. Apple es gratis/offline; Google y Azure necesitan claves y dan voces neurales. Cambia según calidad vs offline. Recomendado: Apple offline; Google Chirp3 para ruso."
+            "value": "Elige el motor TTS. Apple es gratis/offline; Google necesita una clave y da voces neurales. Cambia según calidad vs offline. Recomendado: Apple offline; Google Chirp3 para ruso."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisit le moteur TTS. Apple est gratuit/hors ligne; Google et Azure nécessitent des clés. Changez selon qualité vs offline. Recommandé: Apple offline; Google Chirp3 pour le russe."
+            "value": "Choisit le moteur TTS. Apple est gratuit/hors ligne; Google nécessite une clé et offre des voix neurales. Changez selon qualité vs offline. Recommandé: Apple offline; Google Chirp3 pour le russe."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择语音合成引擎。Apple 免费/离线；Google 与 Azure 需 API 密钥且音质更高。按离线或音质切换。推荐：离线用 Apple；俄语最佳用 Google Chirp3。"
+            "value": "选择语音合成引擎。Apple 免费/离线；Google 需 API 密钥且音质更高。按离线或音质切换。推荐：离线用 Apple；俄语最佳用 Google Chirp3。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выбирает движок озвучки. Apple — бесплатно/офлайн; Google и Azure нуждаются в API-ключах и дают нейроголоса. Меняйте при выборе качества vs офлайн. Рекомендуется: Apple офлайн; Google Chirp3 для лучшего русского."
+            "value": "Выбирает движок озвучки. Apple — бесплатно/офлайн; Google нуждается в API-ключе и даёт нейроголоса. Меняйте при выборе качества vs офлайн. Рекомендуется: Apple офлайн; Google Chirp3 для лучшего русского."
           }
         }
       }
@@ -7237,46 +7157,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Google Cloud TTS"
-          }
-        }
-      }
-    },
-    "Azure Neural TTS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Azure Neural TTS"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Azure Neural TTS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Azure Neural TTS"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Azure Neural TTS"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Azure Neural TTS"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Azure Neural TTS"
           }
         }
       }

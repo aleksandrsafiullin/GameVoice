@@ -11,10 +11,6 @@ final class VoicePickerPolicyTests: XCTestCase {
             .googleCloud
         )
         XCTAssertEqual(
-            VoicePickerPolicy.pickerProvider(settingsProvider: .azureNeural),
-            .azureNeural
-        )
-        XCTAssertEqual(
             VoicePickerPolicy.pickerProvider(settingsProvider: .apple),
             .apple
         )

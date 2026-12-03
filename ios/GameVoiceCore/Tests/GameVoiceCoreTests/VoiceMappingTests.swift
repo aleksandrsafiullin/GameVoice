@@ -109,18 +109,11 @@ final class VoiceMappingTests: XCTestCase {
         XCTAssertEqual(mapping.narrator.voiceID, "ru-RU-Chirp3-HD-Kore")
     }
 
-    func testGTAVIPresetAzure() {
-        let mapping = VoiceMapping.gtaVIPreset(providerID: .azureNeural)
-        XCTAssertEqual(mapping.assignment(for: "Лусия").voiceID, "ru-RU-SvetlanaNeural")
-        XCTAssertEqual(mapping.assignment(for: "Jason").voiceID, "ru-RU-DmitryNeural")
-        XCTAssertEqual(mapping.narrator.voiceID, "ru-RU-DariyaNeural")
-    }
-
     func testGTAVIPresetLuciaLatinName() {
-        let mapping = VoiceMapping.gtaVIPreset(providerID: .azureNeural)
+        let mapping = VoiceMapping.gtaVIPreset(providerID: .googleCloud)
         // "Lucia" (Latin) should also match Lusia preset
         let a = mapping.assignment(for: "Lucia")
-        XCTAssertEqual(a.voiceID, "ru-RU-SvetlanaNeural")
+        XCTAssertEqual(a.voiceID, "ru-RU-Chirp3-HD-Aoede")
     }
 
     // MARK: - Snapshot persistence
@@ -194,11 +187,11 @@ final class VoiceMappingTests: XCTestCase {
 
     func testLoadPresetTwiceNoDuplicates() {
         // Loading the GTA VI preset twice must not change the display count.
-        let mapping = VoiceMapping.gtaVIPreset(providerID: .azureNeural)
+        let mapping = VoiceMapping.gtaVIPreset(providerID: .googleCloud)
         let countBefore = mapping.allMappedNames.count
 
         // Simulate second "Load GTA VI Preset" button press
-        let preset2 = VoiceMapping.gtaVIPreset(providerID: .azureNeural)
+        let preset2 = VoiceMapping.gtaVIPreset(providerID: .googleCloud)
         for entry in preset2.allMappedNames {
             mapping.setAssignment(entry.assignment, for: entry.normalizedName)
         }

@@ -14,7 +14,6 @@
 "Apple (built-in)" = "Apple (intégré)";
 "Assign" = "Assigner";
 "Audio" = "Audio";
-"Azure Neural TTS" = "Azure Neural TTS";
 "Cache" = "Cache";
 "Cache Size" = "Taille du cache";
 "Camera access denied" = "Accès à la caméra refusé";
@@ -83,7 +82,6 @@
 "Queue Mode" = "Mode file";
 "Ready" = "Prêt";
 "Recent Events" = "Événements récents (jusqu'à 20)";
-"Region placeholder" = "Région (ex. eastus)";
 "Reset" = "Réinitialiser";
 "Reset All Voices" = "Réinitialiser toutes les voix";
 "Restore Purchases" = "Restaurer les achats";
@@ -104,7 +102,6 @@
 "Statistics" = "Statistiques";
 "Stop" = "Arrêter";
 "Stopped" = "Arrêté";
-"Subscription Key" = "Clé d'abonnement";
 "Subtitle Language" = "Langue des sous-titres";
 "Subtitle Region" = "Zone de sous-titres";
 "Support the Author" = "Soutenir l'auteur";
@@ -169,7 +166,7 @@
 "setting.info.max_queue_age.title" = "Âge max. de file";
 "setting.info.max_queue_size.body" = "Max. répliques en attente. Les anciennes tombent si pleine. Augmentez pour dialogues denses; diminuez pour rester à jour. Recommandé: 2–3.";
 "setting.info.max_queue_size.title" = "Taille max. de file";
-"setting.info.provider.body" = "Choisit le moteur TTS. Apple est gratuit/hors ligne; Google et Azure nécessitent des clés. Changez selon qualité vs offline. Recommandé: Apple offline; Google Chirp3 pour le russe.";
+"setting.info.provider.body" = "Choisit le moteur TTS. Apple est gratuit/hors ligne; Google nécessite une clé et offre des voix neurales. Changez selon qualité vs offline. Recommandé: Apple offline; Google Chirp3 pour le russe.";
 "setting.info.provider.title" = "Fournisseur TTS";
 "setting.info.queue_mode.body" = "Natural n’interrompt pas; Fast annule pour la ligne récente. Natural pour l’histoire, Fast pour l’action. Recommandé: Natural.";
 "setting.info.queue_mode.title" = "Mode file";

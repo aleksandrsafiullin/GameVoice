@@ -47,7 +47,7 @@ open GameVoiceApp.xcodeproj
 API-ключи хранятся **только в Keychain**, никогда в файлах или UserDefaults.
 
 1. Запустите приложение → шестерёнка (Настройки).
-2. Выберите провайдер TTS (Google Cloud или Azure).
+2. Выберите провайдер TTS **Google Cloud**.
 3. Введите ключ в поле — он сразу сохраняется в Keychain.
 4. Нажмите **Тестовая фраза** для проверки.
 
@@ -57,12 +57,7 @@ API-ключи хранятся **только в Keychain**, никогда в 
 - Включите **Cloud Text-to-Speech API**.
 - Создайте API Key (ограничьте по IP или приложению).
 - В настройках выберите голос (Neural2-D рекомендован, Chirp 3 HD требует отдельного включения в проекте).
-
-### Azure Neural TTS
-
-- Создайте ресурс **Azure Speech** в [Azure Portal](https://portal.azure.com/).
-- Скопируйте ключ и регион (например, `eastus`).
-- В настройках введите ключ и регион, выберите голос (Дмитрий или Светлана).
+- Подсказка по ключу: в Settings есть экран помощи (6 языков) со ссылками на Console / TTS API / API Keys.
 
 ---
 
@@ -210,14 +205,14 @@ API-ключи хранятся **только в Keychain**, никогда в 
 
 ### Матрица поддержки (CI — macOS 26 / Xcode 26.6)
 
-| Язык | Vision OCR | Apple TTS | Google | Azure |
-|------|-----------|-----------|--------|-------|
-| Русский (ru-RU) | ✓ CI | Встроен | Neural2-A/D | Svetlana/Dmitry |
-| English (en-US) | ✓ CI | Встроен | Chirp3-HD / Neural2 | Jenny/Guy |
-| Español (es-ES) | см. CI-лог | Встроен | Neural2-A/B* | Elvira/Alvaro |
-| Français (fr-FR) | см. CI-лог | Встроен | Neural2-A/B* | Denise/Henri |
-| 中文简体 (zh-Hans) | см. CI-лог | Встроен | Wavenet-A/B | Xiaoxiao/Yunxi |
-| العربية (ar-SA) | см. CI-лог | Встроен | Wavenet-A/B | Zariyah/Hamed |
+| Язык | Vision OCR | Apple TTS | Google |
+|------|-----------|-----------|--------|
+| Русский (ru-RU) | ✓ CI | Встроен | Chirp3-HD / Wavenet |
+| English (en-US) | ✓ CI | Встроен | Chirp3-HD / Neural2 |
+| Español (es-ES) | см. CI-лог | Встроен | Chirp3-HD / Neural2* |
+| Français (fr-FR) | см. CI-лог | Встроен | Chirp3-HD / Neural2* |
+| 中文简体 (zh-Hans) | см. CI-лог | Встроен | Chirp3-HD / Wavenet |
+| العربية (ar-SA) | см. CI-лог | Встроен | Chirp3-HD / Wavenet |
 
 *Имена голосов из документации Google; буквенные суффиксы требуют верификации в GCP Console (см. DECISIONS.md D16).
 
@@ -242,11 +237,11 @@ GTA VI показывает субтитры в формате **`Имя: фра
 
 ### Встроенные голоса (пресет GTA VI)
 
-| Персонаж | Apple TTS | Google Cloud | Azure |
-|----------|-----------|-------------|-------|
-| Лусия / Lucia | Лучший женский ru-RU | Neural2-A (женский) | SvetlanaNeural |
-| Джейсон / Jason | Лучший мужской ru-RU | Neural2-D (мужской) | DmitryNeural |
-| Нарратор (остальные) | Женский ru-RU | Neural2-C (женский) | DariyaNeural |
+| Персонаж | Apple TTS | Google Cloud |
+|----------|-----------|-------------|
+| Лусия / Lucia | Лучший женский ru-RU | Chirp3-HD Aoede (женский) |
+| Джейсон / Jason | Лучший мужской ru-RU | Chirp3-HD Charon (мужской) |
+| Нарратор (остальные) | Женский ru-RU | Chirp3-HD Kore (женский) |
 
 ### Добавление своего персонажа
 

@@ -19,7 +19,7 @@ final class ScreenshotModeTests: XCTestCase {
         var settings = AppSettings()
         settings.demoModeEnabled = false
         settings.showDebugOverlay = true
-        settings.selectedProviderID = .azureNeural
+        settings.selectedProviderID = .googleCloud
         ScreenshotMode.applyLaunchOverrides(to: &settings)
         XCTAssertTrue(settings.demoModeEnabled)
         XCTAssertFalse(settings.showDebugOverlay)

@@ -265,14 +265,6 @@ final class AppViewModel: ObservableObject {
             google.languageCode = settings.subtitleLanguage.googleLanguageCode
             google.speakingRate = settings.googleSpeakingRate
         }
-        // Azure
-        if let azure = registry.provider(for: .azureNeural) as? AzureNeuralTTSProvider {
-            azure.subscriptionKey = try? keychain.get(.azureAPIKey)
-            azure.region = settings.azureRegion
-            azure.voiceName = settings.azureVoiceID
-            azure.languageCode = settings.subtitleLanguage.azureLanguageCode
-            azure.speakingRate = settings.azureSpeakingRate
-        }
     }
 
     // MARK: - Start / Stop

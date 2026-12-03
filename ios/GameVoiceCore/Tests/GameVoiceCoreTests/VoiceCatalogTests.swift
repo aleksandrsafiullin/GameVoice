@@ -48,23 +48,6 @@ final class VoiceCatalogTests: XCTestCase {
         }
     }
 
-    // MARK: - Azure JSON parsing
-
-    func testAzureVoicesListParsing() throws {
-        let data = try fixtureData("azure_voices_en_us.json")
-        let voices = try AzureVoiceCatalog.parseVoicesListJSON(data)
-        XCTAssertEqual(voices.count, 5)
-
-        let jenny = try XCTUnwrap(voices.first { $0.identifier == "en-US-JennyNeural" })
-        XCTAssertEqual(jenny.name, "Jenny")
-        XCTAssertEqual(jenny.gender, .female)
-        XCTAssertEqual(jenny.qualityRank, 3)
-        XCTAssertEqual(jenny.providerID, "azure_neural")
-
-        let guy = try XCTUnwrap(voices.first { $0.identifier == "en-US-GuyNeural" })
-        XCTAssertEqual(guy.gender, .male)
-    }
-
     // MARK: - GTA preset from catalog
 
     func testGTAPresetFromCatalog() throws {
@@ -157,14 +140,14 @@ final class VoiceCatalogTests: XCTestCase {
 
     func testVoiceAssignmentCarriesProvider() {
         let a = VoiceAssignment(
-            providerID: "azure_neural",
-            voiceID: "en-US-GuyNeural",
-            displayName: "Jason (Guy)",
+            providerID: "google_cloud",
+            voiceID: "en-US-Neural2-D",
+            displayName: "Jason (Neural2-D)",
             gender: .male,
             qualityRank: 3,
             languageCode: "en-US"
         )
-        XCTAssertEqual(a.providerID, "azure_neural")
+        XCTAssertEqual(a.providerID, "google_cloud")
         XCTAssertNotEqual(a.providerID, "apple")
     }
 
@@ -182,19 +165,6 @@ final class VoiceCatalogTests: XCTestCase {
         let voice = try XCTUnwrap(json["voice"] as? [String: Any])
         XCTAssertEqual(voice["languageCode"] as? String, "en-US")
         XCTAssertEqual(voice["name"] as? String, "en-US-Neural2-A")
-    }
-
-    func testAzureSSMLUsesVoiceLanguage() {
-        let http = FakeHTTPClient()
-        let provider = AzureNeuralTTSProvider(
-            http: http,
-            region: "eastus",
-            voiceName: "en-US-JennyNeural",
-            languageCode: "en-US"
-        )
-        let ssml = provider.buildSSML(text: "Hi")
-        XCTAssertTrue(ssml.contains("xml:lang='en-US'"))
-        XCTAssertTrue(ssml.contains("name='en-US-JennyNeural'"))
     }
 
     // MARK: - Gender filter

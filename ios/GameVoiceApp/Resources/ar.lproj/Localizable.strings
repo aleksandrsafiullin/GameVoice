@@ -14,7 +14,6 @@
 "Apple (built-in)" = "Apple (مدمج)";
 "Assign" = "تعيين";
 "Audio" = "الصوت";
-"Azure Neural TTS" = "Azure Neural TTS";
 "Cache" = "ذاكرة التخزين المؤقت";
 "Cache Size" = "حجم ذاكرة التخزين";
 "Camera access denied" = "تم رفض الوصول إلى الكاميرا";
@@ -83,7 +82,6 @@
 "Queue Mode" = "وضع الطابور";
 "Ready" = "جاهز";
 "Recent Events" = "الأحداث الأخيرة (حتى 20)";
-"Region placeholder" = "المنطقة (مثل eastus)";
 "Reset" = "إعادة تعيين";
 "Reset All Voices" = "إعادة تعيين جميع الأصوات";
 "Restore Purchases" = "استعادة المشتريات";
@@ -104,7 +102,6 @@
 "Statistics" = "الإحصائيات";
 "Stop" = "إيقاف";
 "Stopped" = "متوقف";
-"Subscription Key" = "مفتاح الاشتراك";
 "Subtitle Language" = "لغة الترجمة";
 "Subtitle Region" = "منطقة الترجمة";
 "Support the Author" = "دعم المؤلف";
@@ -169,7 +166,7 @@
 "setting.info.max_queue_age.title" = "أقصى عمر للطابور";
 "setting.info.max_queue_size.body" = "أقصى عدد أسطر معلّقة. القديمة تُحذف عند الامتلاء. ارفعه للحوار الكثيف؛ اخفضه للبقاء مع الحالي. يُفضّل: 2–3.";
 "setting.info.max_queue_size.title" = "الحد الأقصى للطابور";
-"setting.info.provider.body" = "يختار محرك تحويل النص إلى كلام. Apple مجاني/دون إنترنت؛ Google وAzure يحتاجان مفاتيح. غيّره حسب الجودة مقابل عدم الاتصال. يُفضّل: Apple دون اتصال؛ Google Chirp3 للروسية.";
+"setting.info.provider.body" = "يختار محرك تحويل النص إلى كلام. Apple مجاني/دون إنترنت؛ Google يحتاج مفتاحًا ويعطي أصواتًا عصبية أعلى جودة. غيّره حسب الجودة مقابل عدم الاتصال. يُفضّل: Apple دون اتصال؛ Google Chirp3 للروسية.";
 "setting.info.provider.title" = "مزود TTS";
 "setting.info.queue_mode.body" = "Natural لا يقاطع الكلام الحالي؛ Fast يلغي لينطق السطر الأحدث. Natural للقصة وFast للحركة. يُفضّل: Natural.";
 "setting.info.queue_mode.title" = "وضع الطابور";

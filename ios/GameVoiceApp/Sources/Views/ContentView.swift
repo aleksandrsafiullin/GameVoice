@@ -204,7 +204,6 @@ struct ContentView: View {
         switch id {
         case .apple: return "Apple"
         case .googleCloud: return "Google Cloud TTS"
-        case .azureNeural: return "Azure Neural TTS"
         }
     }
 
