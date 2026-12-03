@@ -34,41 +34,60 @@ final class SettingsLanguageUITests: XCTestCase {
         let doneLabelBefore = done.label
 
         let picker = app.descendants(matching: .any)["interface-language-picker"].firstMatch
+        // Menu picker may surface the selected endonym as a Button ("System"/"English").
+        let systemMenu = app.buttons["System"].firstMatch
+        let englishMenu = app.buttons["English"].firstMatch
         for _ in 0..<12 {
-            if picker.exists { break }
+            if picker.exists || systemMenu.exists || englishMenu.exists { break }
             if app.tables.firstMatch.exists {
                 app.tables.firstMatch.swipeUp()
             } else {
                 app.swipeUp()
             }
         }
-        XCTAssertTrue(picker.waitForExistence(timeout: 5), "interface-language-picker missing")
-        if picker.isHittable {
-            picker.tap()
+
+        if picker.waitForExistence(timeout: 2) {
+            if picker.isHittable {
+                picker.tap()
+            } else {
+                picker.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+            }
+        } else if systemMenu.waitForExistence(timeout: 2) {
+            systemMenu.tap()
+        } else if englishMenu.waitForExistence(timeout: 2) {
+            englishMenu.tap()
         } else {
-            picker.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+            XCTFail("interface-language-picker / System / English not found after scrolling")
+            return
         }
 
-        let list = app.descendants(matching: .any)["interface-language-list"].firstMatch
-        XCTAssertTrue(list.waitForExistence(timeout: 5), "interface-language-list missing")
+        // Prefer options unique to the UI picker / stable a11y ids.
+        // "中文" ≠ subtitle "中文（简体）". Avoid bare "Русский" (subtitle default).
+        let byId = app.descendants(matching: .any)["ui-lang-zh-Hans"].firstMatch
+        let chinese = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR identifier == %@", "中文", "ui-lang-zh-Hans"))
+            .firstMatch
+        let frenchId = app.descendants(matching: .any)["ui-lang-fr"].firstMatch
+        let menuFrench = app.menuItems["Français"].firstMatch
 
-        // Prefer ui-lang-* rows (no Subtitle Language collision on this pushed list).
-        let ruOption = app.descendants(matching: .any)["ui-lang-ru"].firstMatch
-        let frOption = app.descendants(matching: .any)["ui-lang-fr"].firstMatch
-        if ruOption.waitForExistence(timeout: 3) {
-            ruOption.tap()
-        } else if frOption.waitForExistence(timeout: 3) {
-            frOption.tap()
+        if byId.waitForExistence(timeout: 2) {
+            byId.tap()
+        } else if chinese.waitForExistence(timeout: 2) {
+            chinese.tap()
+        } else if frenchId.waitForExistence(timeout: 2) {
+            frenchId.tap()
+        } else if menuFrench.waitForExistence(timeout: 2) {
+            menuFrench.tap()
         } else {
-            XCTFail("ui-lang-ru / ui-lang-fr missing on interface-language-list")
+            XCTFail("No UI language menu option found (ui-lang-zh-Hans / 中文 / ui-lang-fr / menu Français)")
             return
         }
 
         XCTAssertTrue(
-            screen.waitForExistence(timeout: 5),
+            screen.waitForExistence(timeout: 3),
             "Settings dismissed after UI language change — root .id(locale) remount?"
         )
-        XCTAssertTrue(done.waitForExistence(timeout: 3), "Done missing after language change")
+        XCTAssertTrue(done.waitForExistence(timeout: 2), "Done missing after language change")
 
         let deadline = Date().addingTimeInterval(5)
         var changed = false
@@ -78,7 +97,12 @@ final class SettingsLanguageUITests: XCTestCase {
                 changed = true
                 break
             }
-            if app.buttons["Готово"].firstMatch.exists || app.buttons["Terminé"].firstMatch.exists {
+            if app.buttons["完成"].firstMatch.exists
+                || app.buttons["Готово"].firstMatch.exists
+                || app.buttons["Terminé"].firstMatch.exists
+                || app.navigationBars["设置"].firstMatch.exists
+                || app.navigationBars["Настройки"].firstMatch.exists
+                || app.navigationBars["Paramètres"].firstMatch.exists {
                 changed = true
                 break
             }
