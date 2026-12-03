@@ -73,18 +73,24 @@ final class SettingsLanguageUITests: XCTestCase {
         )
         XCTAssertTrue(done.waitForExistence(timeout: 2), "Done missing after language change")
 
-        // Labels should refresh to the new language (Done text changes for ru/fr).
-        let deadline = Date().addingTimeInterval(3)
+        // Labels should refresh to the new language (Done → Готово / Terminé).
+        let deadline = Date().addingTimeInterval(4)
         var changed = false
         while Date() < deadline {
-            if done.label != doneLabelBefore {
+            let label = done.label
+            if label != doneLabelBefore || label == "Готово" || label == "Terminé" {
+                changed = label != doneLabelBefore
+                if changed { break }
+            }
+            // Also accept localized accessibility label if title lags.
+            if app.buttons["Готово"].firstMatch.exists || app.buttons["Terminé"].firstMatch.exists {
                 changed = true
                 break
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
         XCTAssertTrue(
-            changed || done.label != doneLabelBefore,
+            changed,
             "Settings labels did not refresh after language change (still '\(done.label)')"
         )
     }

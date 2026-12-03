@@ -28,7 +28,7 @@ struct SettingsView: View {
 
     var body: some View {
         // Observe selection so titles/labels refresh without dismissing the sheet.
-        let _ = languageStore.selection
+        let lang = languageStore.selection
         NavigationStack {
             Form {
                 tipJarSection
@@ -42,6 +42,10 @@ struct SettingsView: View {
                 cacheSection
                 demoSection
             }
+            // Remount Form + toolbar when UI language changes so L10n.t
+            // rebinds (toolbar titles otherwise stick). Sheet stays presented —
+            // only the root ContentView must avoid `.id(language)`.
+            .id(lang.rawValue)
             .navigationTitle(L10n.t("Settings"))
             .navigationBarTitleDisplayMode(.inline)
             .accessibilityIdentifier("settings-screen")
@@ -52,6 +56,7 @@ struct SettingsView: View {
                         dismiss()
                     }
                     .accessibilityIdentifier("settings-done-button")
+                    .accessibilityLabel(L10n.t("Done"))
                 }
             }
             .onAppear {
