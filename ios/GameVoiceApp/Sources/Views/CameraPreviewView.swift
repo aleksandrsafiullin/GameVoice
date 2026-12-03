@@ -142,8 +142,13 @@ final class CameraPreviewUIView: UIView {
     /// Resize preview layer to current bounds without implicit CA animations.
     /// Safe to call on every orientation / SwiftUI update pass.
     func syncPreviewLayout() {
+        // Clear any leftover affine transform from rotation animations.
+        transform = .identity
+        layer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+        demoImageView?.transform = .identity
         demoImageView?.frame = bounds
         guard let preview = currentPreviewLayer else { return }
+        preview.affineTransform = .identity
         CameraPreviewLayout.apply(previewLayer: preview, to: bounds)
     }
 }

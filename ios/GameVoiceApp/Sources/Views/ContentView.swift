@@ -1,24 +1,39 @@
 import SwiftUI
+import UIKit
 import GameVoiceCore
+
+private struct CanvasSizeKey: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
+        value = nextValue()
+    }
+}
 
 struct ContentView: View {
     @EnvironmentObject var vm: AppViewModel
     @State private var showSettings = false
     @State private var showStats = false
+    /// Bumped on size / orientation change so portrait→landscape→portrait
+    /// re-applies frames. Do NOT remount the camera via `.id(size)` — that left
+    /// a stale landscape-sized host and shifted portrait UI half off-screen.
+    @State private var layoutEpoch: Int = 0
+    @State private var canvasSize: CGSize = .zero
 
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
+                let size = canvasSize.width > 0 ? canvasSize : geo.size
                 // Bottom-aligned ZStack: HUD keeps intrinsic height (no maxHeight:.infinity
                 // frame that claims the whole screen for hits). Camera never steals taps.
                 ZStack(alignment: .bottom) {
-                    // Same frame as SubtitleRegionOverlay — do not ignoresSafeArea here
-                    // or previewLayer.bounds diverge from the ROI overlay (OCR maps wrong /
-                    // full-frame). Rotation remount via .id is handled in a separate fix.
+                    // Same frame as SubtitleRegionOverlay — keep bounds identical for OCR.
                     CameraPreviewContainer()
-                        .frame(width: geo.size.width, height: geo.size.height)
+                        .frame(width: size.width, height: size.height)
                         .allowsHitTesting(false)
-                        .id("camera-\(Int(geo.size.width))x\(Int(geo.size.height))")
+                        // layoutEpoch is part of a11y value so SwiftUI re-runs updateUIView
+                        // after rotation without remounting (remount left stale landscape frames).
+                        .accessibilityIdentifier("camera-preview-host")
+                        .accessibilityValue("\(Int(size.width))x\(Int(size.height))#\(layoutEpoch)")
 
                     if let err = vm.languageError {
                         VStack {
@@ -32,13 +47,13 @@ struct ContentView: View {
                             Spacer()
                         }
                         .padding(.top, 60)
-                        .frame(width: geo.size.width, height: geo.size.height)
+                        .frame(width: size.width, height: size.height)
                         .allowsHitTesting(false)
                     }
 
                     if vm.settings.showDebugOverlay {
                         DebugOverlayView()
-                            .frame(width: geo.size.width, height: geo.size.height)
+                            .frame(width: size.width, height: size.height)
                             .allowsHitTesting(false)
                     }
 
@@ -48,7 +63,7 @@ struct ContentView: View {
                     // the inner roi-hit-target out of the XCUITest tree.
                     SubtitleRegionOverlay()
                         .environmentObject(vm)
-                        .frame(width: geo.size.width, height: geo.size.height)
+                        .frame(width: size.width, height: size.height)
                         .accessibilityElement(children: .contain)
 
                     VStack(spacing: 0) {
@@ -73,6 +88,31 @@ struct ContentView: View {
                             .allowsHitTesting(false)
                     }
                 }
+                .frame(width: size.width, height: size.height)
+                .background(
+                    GeometryReader { inner in
+                        Color.clear.preference(key: CanvasSizeKey.self, value: inner.size)
+                    }
+                )
+            }
+            .onPreferenceChange(CanvasSizeKey.self) { newSize in
+                let rounded = CGSize(
+                    width: newSize.width.rounded(),
+                    height: newSize.height.rounded()
+                )
+                guard rounded.width > 0, rounded.height > 0 else { return }
+                if abs(rounded.width - canvasSize.width) > 0.5
+                    || abs(rounded.height - canvasSize.height) > 0.5 {
+                    canvasSize = rounded
+                    layoutEpoch &+= 1
+                    vm.cameraService?.refreshOrientation()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(
+                for: UIDevice.orientationDidChangeNotification
+            )) { _ in
+                layoutEpoch &+= 1
+                vm.cameraService?.refreshOrientation()
             }
             .ignoresSafeArea(edges: .bottom)
             .navigationTitle("GameVoice")
