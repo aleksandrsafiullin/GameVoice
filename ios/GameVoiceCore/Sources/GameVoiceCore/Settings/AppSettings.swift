@@ -101,8 +101,8 @@ public struct AppSettings: Codable, Equatable {
         textExpirySec = try c.decodeIfPresent(Double.self, forKey: .textExpirySec) ?? 4.0
         stabilityCount = try c.decodeIfPresent(Int.self, forKey: .stabilityCount) ?? 2
         dropPolicy = try c.decodeIfPresent(DropPolicy.self, forKey: .dropPolicy) ?? .natural
-        maxQueueSize = try c.decodeIfPresent(Int.self, forKey: .maxQueueSize) ?? 2
-        maxQueueAgeSec = try c.decodeIfPresent(Double.self, forKey: .maxQueueAgeSec) ?? 3.0
+        maxQueueSize = try c.decodeIfPresent(Int.self, forKey: .maxQueueSize) ?? 5
+        maxQueueAgeSec = try c.decodeIfPresent(Double.self, forKey: .maxQueueAgeSec) ?? 8.0
         selectedProviderID = try c.decodeIfPresent(TTSProviderID.self, forKey: .selectedProviderID) ?? .apple
         appleSpeakingRate = try c.decodeIfPresent(Double.self, forKey: .appleSpeakingRate)
             ?? AppleSpeechRate.defaultMultiplier
