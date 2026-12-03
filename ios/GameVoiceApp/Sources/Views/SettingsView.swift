@@ -269,12 +269,13 @@ struct SettingsView: View {
                 )
                 Spacer()
                 Picker("", selection: $vm.settings.subtitleLanguage) {
-                    ForEach(SubtitleLanguage.allCases) { lang in
+                    ForEach(vm.availableSubtitleLanguages) { lang in
                         Text(lang.displayName).tag(lang)
                     }
                 }
                 .labelsHidden()
                 .pickerStyle(.menu)
+                .accessibilityIdentifier("subtitle-language-picker")
             }
         } header: {
             Text(L10n.t("Language"))

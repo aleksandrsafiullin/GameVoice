@@ -154,11 +154,24 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - Setup
 
+    /// Subtitle OCR languages Vision can recognize on this device (GTA set ∩ VN).
+    var availableSubtitleLanguages: [SubtitleLanguage] {
+        ocrService.availableSubtitleLanguages()
+    }
+
     private func setup() async {
-        // Check selected language Vision support
-        let langCode = settings.subtitleLanguage.visionLanguage
-        if !ocrService.checkLanguageSupport(langCode) {
+        // Check selected language Vision support (candidate tags).
+        if !ocrService.checkLanguageSupport(settings.subtitleLanguage) {
+            let langCode = settings.subtitleLanguage.visionLanguage
             languageError = String(format: L10n.t("Vision OCR: %@ not supported on this device."), langCode)
+            // Fall back to first supported language when possible.
+            if let fallback = availableSubtitleLanguages.first {
+                var next = settings
+                next.subtitleLanguage = fallback
+                settings = next
+                settingsStore.save(settings)
+                languageError = nil
+            }
         }
         // Request ATT only if not ad-free (no ads = no tracking needed)
         if !adFree.isAdFree {
@@ -440,7 +453,9 @@ final class AppViewModel: ObservableObject {
         // Never hand Vision an empty ROI (it would scan the full frame).
         let visionROI = OCRObservationFilter.sanitizedROI(rawROI)
         guard !visionROI.isNull else { return }
-        let language = settings.subtitleLanguage.visionLanguage
+        let language = settings.subtitleLanguage.resolvedVisionLanguage(
+            supported: ocrService.supportedLanguages()
+        ) ?? settings.subtitleLanguage.visionLanguage
 
         debugInfo.visionROI = visionROI
         debugInfo.framesRequested += 1
@@ -518,7 +533,9 @@ final class AppViewModel: ObservableObject {
     private func processDemoFrame() {
         guard let frameData = demoFrameSource?.nextFrame() else { return }
         guard let uiImage = UIImage(data: frameData), let cgImage = uiImage.cgImage else { return }
-        let language = settings.subtitleLanguage.visionLanguage
+        let language = settings.subtitleLanguage.resolvedVisionLanguage(
+            supported: ocrService.supportedLanguages()
+        ) ?? settings.subtitleLanguage.visionLanguage
         debugInfo.framesRequested += 1
         let token = LatencyToken()
         Task {

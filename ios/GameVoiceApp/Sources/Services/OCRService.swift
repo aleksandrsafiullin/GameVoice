@@ -91,16 +91,31 @@ final class OCRService {
     func checkRussianSupport() -> Bool { checkLanguageSupport("ru-RU") }
 
     func checkLanguageSupport(_ languageCode: String) -> Bool {
-        guard let supported = try? VNRecognizeTextRequest.supportedRecognitionLanguages(
-            for: .accurate, revision: VNRecognizeTextRequestRevision3
-        ) else { return false }
-        return supported.contains(languageCode)
+        let supported = supportedLanguages()
+        if supported.contains(languageCode) { return true }
+        return supported.contains {
+            $0.hasPrefix(languageCode + "-")
+                || languageCode.hasPrefix($0 + "-")
+                || $0.split(separator: "-").first.map(String.init) == languageCode
+        }
+    }
+
+    func checkLanguageSupport(_ language: SubtitleLanguage) -> Bool {
+        language.resolvedVisionLanguage(supported: supportedLanguages()) != nil
     }
 
     func supportedLanguages() -> [String] {
         (try? VNRecognizeTextRequest.supportedRecognitionLanguages(
             for: .accurate, revision: VNRecognizeTextRequestRevision3
         )) ?? []
+    }
+
+    /// GTA subtitle languages the device can actually OCR.
+    func availableSubtitleLanguages() -> [SubtitleLanguage] {
+        let supported = supportedLanguages()
+        return SubtitleLanguage.allCases.filter {
+            $0.resolvedVisionLanguage(supported: supported) != nil
+        }
     }
 
     // MARK: - Camera frame recognition (CVPixelBuffer)

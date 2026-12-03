@@ -21,7 +21,7 @@ final class LocalizationTests: XCTestCase {
         XCTAssertTrue(SubtitleLanguage.arabic.isRTL)
         XCTAssertFalse(SubtitleLanguage.russian.isRTL)
         XCTAssertFalse(SubtitleLanguage.english.isRTL)
-        XCTAssertFalse(SubtitleLanguage.chinese.isRTL)
+        XCTAssertFalse(SubtitleLanguage.chineseSimplified.isRTL)
     }
 
     // MARK: - SubtitleLanguage vision codes (pure logic, always passes)
@@ -29,10 +29,23 @@ final class LocalizationTests: XCTestCase {
     func testVisionLanguageCodes() {
         XCTAssertEqual(SubtitleLanguage.russian.visionLanguage, "ru-RU")
         XCTAssertEqual(SubtitleLanguage.english.visionLanguage, "en-US")
-        XCTAssertEqual(SubtitleLanguage.spanish.visionLanguage, "es-ES")
+        XCTAssertEqual(SubtitleLanguage.spanishSpain.visionLanguage, "es-ES")
+        XCTAssertEqual(SubtitleLanguage.spanishMexico.visionLanguage, "es-MX")
         XCTAssertEqual(SubtitleLanguage.french.visionLanguage, "fr-FR")
-        XCTAssertEqual(SubtitleLanguage.chinese.visionLanguage, "zh-Hans")
+        XCTAssertEqual(SubtitleLanguage.german.visionLanguage, "de-DE")
+        XCTAssertEqual(SubtitleLanguage.italian.visionLanguage, "it-IT")
+        XCTAssertEqual(SubtitleLanguage.portugueseBrazil.visionLanguage, "pt-BR")
+        XCTAssertEqual(SubtitleLanguage.polish.visionLanguage, "pl-PL")
+        XCTAssertEqual(SubtitleLanguage.japanese.visionLanguage, "ja-JP")
+        XCTAssertEqual(SubtitleLanguage.korean.visionLanguage, "ko-KR")
+        XCTAssertEqual(SubtitleLanguage.chineseSimplified.visionLanguage, "zh-Hans")
+        XCTAssertEqual(SubtitleLanguage.chineseTraditional.visionLanguage, "zh-Hant")
         XCTAssertEqual(SubtitleLanguage.arabic.visionLanguage, "ar-SA")
+    }
+
+    func testLegacyRawValuesStillDecode() {
+        XCTAssertEqual(SubtitleLanguage(rawValue: "es"), .spanishSpain)
+        XCTAssertEqual(SubtitleLanguage(rawValue: "zh"), .chineseSimplified)
     }
 
     // MARK: - Catalog verification via #filePath
