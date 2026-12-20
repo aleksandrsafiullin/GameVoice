@@ -8,6 +8,7 @@ import Security
 
 public enum KeychainKey: String {
     case googleAPIKey  = "com.gamevoice.google_api_key"
+    case openAIAPIKey  = "com.gamevoice.openai_api_key"
     case adFree        = "com.gamevoice.ad_free"       // persists through reinstall
 }
 
@@ -43,7 +44,9 @@ public final class KeychainStorage {
                 kSecClass: kSecClassGenericPassword,
                 kSecAttrAccount: key.rawValue,
                 kSecValueData: data,
-                kSecAttrAccessible: kSecAttrAccessibleWhenUnlocked,
+                kSecAttrAccessible: key == .openAIAPIKey
+                    ? kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+                    : kSecAttrAccessibleWhenUnlocked,
             ]
             let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
             guard addStatus == errSecSuccess else { throw KeychainError.unhandledError(addStatus) }
@@ -72,11 +75,18 @@ public final class KeychainStorage {
     }
 
     public func delete(_ key: KeychainKey) {
+        try? remove(key)
+    }
+
+    public func remove(_ key: KeychainKey) throws {
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrAccount: key.rawValue,
         ]
-        SecItemDelete(query as CFDictionary)
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw KeychainError.unhandledError(status)
+        }
     }
 
     public func has(_ key: KeychainKey) -> Bool {

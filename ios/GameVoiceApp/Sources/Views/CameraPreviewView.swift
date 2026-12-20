@@ -24,27 +24,14 @@ struct CameraPreviewView: UIViewRepresentable {
         view.onNeedsRotationRefresh = { [weak vm] in
             vm?.cameraService?.refreshOrientation()
         }
+        if vm.usesDemoFrames {
 #if DEBUG
-        if vm.screenshotModeEnabled || vm.settings.demoModeEnabled {
             view.setDemoImage(vm.screenshotBackgroundImage)
-            return view
-        }
-#else
-        if vm.settings.demoModeEnabled {
-            return view
-        }
 #endif
-        guard let camera = vm.cameraService else { return view }
-        camera.requestPermissionAndStart { outcome in
-            DispatchQueue.main.async {
-                if let key = CameraStatusMessage.localizationKey(
-                    for: outcome,
-                    accessDenied: CameraService.isVideoAccessDenied()
-                ) {
-                    vm.statusMessage = L10n.t(key)
-                }
-            }
+            return view
         }
+        // The setup flow owns permission and session startup. Remounting this
+        // view after the voice picker must never issue another request.
         return view
     }
 
@@ -53,7 +40,7 @@ struct CameraPreviewView: UIViewRepresentable {
             vm?.cameraService?.refreshOrientation()
         }
 #if DEBUG
-        if vm.screenshotModeEnabled || vm.settings.demoModeEnabled {
+        if vm.usesDemoFrames {
             uiView.setDemoImage(vm.screenshotBackgroundImage)
             return
         }

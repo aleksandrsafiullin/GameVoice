@@ -4,7 +4,7 @@ import Foundation
 
 private let stripCharsPattern: String = {
     // Keep: Cyrillic, combining marks, Latin, digits, common punctuation
-    "[^\u{0400}-\u{04FF}\u{0300}-\u{036F}a-zA-Z0-9\\s.,!?;:\\-—«»\"'()…\n]"
+    "[^\u{0400}-\u{04FF}\u{0300}-\u{036F}a-zA-Z0-9\\s.,!?;:\\-‐‑—«»\"'’‘ʼ＇()…\n]"
 }()
 
 private let stripCharsRegex = try! NSRegularExpression(pattern: stripCharsPattern)

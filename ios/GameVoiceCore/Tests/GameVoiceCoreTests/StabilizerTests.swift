@@ -242,7 +242,7 @@ final class StabilizerTests: XCTestCase {
         var t = 1000.0
         let stab = SubtitleStabilizer(
             settleMs: 0, stabilityCount: 2, cooldownMs: 0,
-            textExpirySec: 60, requireCyrillic: false, gapToleranceSec: 1.0
+            textExpirySec: 4, requireCyrillic: false, gapToleranceSec: 1.0
         )
         stab.nowProvider = { t }
 
@@ -260,12 +260,12 @@ final class StabilizerTests: XCTestCase {
         XCTAssertEqual(speakCount, 1, "Continuously visible line must be spoken once, got \(speakCount)")
     }
 
-    /// Line disappears for 2s (> gapTolerance) then reappears → spoken twice.
-    func testVisibleLine_2sGap_spokenTwice() {
+    func testReplayWindowMeasuredFromLastVisibleFrame() {
         var t = 1000.0
         let stab = SubtitleStabilizer(
             settleMs: 0, stabilityCount: 2, cooldownMs: 0,
-            textExpirySec: 60, requireCyrillic: false, gapToleranceSec: 1.0
+            textExpirySec: AppSettings.defaultDeduplicationWindow,
+            requireCyrillic: false, gapToleranceSec: 1.0
         )
         stab.nowProvider = { t }
 
@@ -283,10 +283,14 @@ final class StabilizerTests: XCTestCase {
         }
         XCTAssertEqual(speakCount, 1, "Should speak once on first appearance")
 
-        // Absent for 2s (no update calls) — longer than gapTolerance 1s
-        t += 2.0
+        // A brief OCR gap must stay within the default deduplication window.
+        stab.clear()
+        t += 8
+        XCTAssertFalse(stab.update(rawText: text).shouldSpeak)
+        XCTAssertFalse(stab.update(rawText: text).shouldSpeak)
 
-        // Reappear → must speak again
+        stab.clear()
+        t += 11
         for _ in 0..<3 {
             let r = stab.update(rawText: text)
             if r.shouldSpeak {
@@ -295,7 +299,7 @@ final class StabilizerTests: XCTestCase {
             }
             t += 0.2
         }
-        XCTAssertEqual(speakCount, 2, "After 2s absence must speak again, got \(speakCount)")
+        XCTAssertEqual(speakCount, 2, "The phrase can be spoken after a full deduplication window of absence")
     }
 
     /// OCR jitter variants of the same line visible 8s → spoken once.

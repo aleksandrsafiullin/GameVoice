@@ -1,0 +1,2 @@
+// iOS production ad IDs are supplied by the release checkout or build settings.
+#include? "Ads.Production.xcconfig"

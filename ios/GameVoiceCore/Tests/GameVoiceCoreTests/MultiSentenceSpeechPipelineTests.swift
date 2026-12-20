@@ -13,6 +13,34 @@ final class MultiSentenceSpeechPipelineTests: XCTestCase {
         "Пятая строка про поворот и смену языка.",
     ]
 
+    func testWholeBlockOffersAllVisibleSentencesAndRecognizesShortGrowth() {
+        let prefix = sentencesPrefix(4)
+        let continuation = "И всё."
+        let expanded = prefix + " " + continuation
+        var time = 1000.0
+        let stabilizer = SubtitleStabilizer(settleMs: 0, stabilityCount: 2, speaksWholeBlock: true)
+        stabilizer.nowProvider = { time }
+
+        XCTAssertFalse(stabilizer.update(rawText: prefix).shouldSpeak)
+        time += 0.25
+        let first = stabilizer.update(rawText: prefix)
+        XCTAssertTrue(first.shouldSpeak)
+        XCTAssertEqual(first.text, prefix)
+        stabilizer.markSpoken(first.normalized)
+        let episodeID = stabilizer.episodeID
+
+        time += 0.25
+        XCTAssertFalse(stabilizer.update(rawText: expanded).shouldSpeak)
+        time += 0.25
+        let tail = stabilizer.update(rawText: expanded)
+        XCTAssertTrue(tail.shouldSpeak)
+        XCTAssertEqual(tail.text, continuation)
+        XCTAssertEqual(stabilizer.episodeID, episodeID)
+        stabilizer.markSpoken(tail.normalized)
+        time += 0.25
+        XCTAssertFalse(stabilizer.update(rawText: expanded).shouldSpeak)
+    }
+
     func testFiveSentenceBlock_jitteredFrames_queuesAllSentencesOnceInOrder() async throws {
         let full = sentences.joined(separator: " ")
 

@@ -10,9 +10,13 @@ build-screenshots/
 
 # Swift Package Manager
 GameVoiceCore/.build/
+GameVoiceCore/.swiftpm/xcode/xcuserdata/
 GameVoiceApp/.build/
 GameVoiceApp/SourcePackages/
 
 # macOS
 .DS_Store
 *.swp
+
+# Production AdMob configuration is local to each checkout.
+GameVoiceApp/Config/Ads.Production.xcconfig

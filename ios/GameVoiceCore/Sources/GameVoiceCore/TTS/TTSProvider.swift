@@ -26,6 +26,13 @@ public protocol TTSProvider: AnyObject {
     func synthesize(text: String) async throws -> Data
 }
 
+/// Keeps subtitle punctuation for display while preventing spoken trailing dots.
+public func speechSynthesisText(_ text: String) -> String {
+    let terminalDots = #"(?:[.．。｡…⋯]\s*)+(?=[»”"'’›」』)\]）】]*\s*\z)"#
+    return text.replacingOccurrences(of: terminalDots, with: "", options: .regularExpression)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
 // MARK: - TTS errors
 
 public enum TTSError: Error, LocalizedError {

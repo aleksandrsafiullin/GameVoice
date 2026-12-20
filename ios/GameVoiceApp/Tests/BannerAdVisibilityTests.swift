@@ -19,19 +19,4 @@ final class BannerAdVisibilityTests: XCTestCase {
         XCTAssertFalse(BannerAdVisibility.shouldShow(isAdFree: true, screenshotMode: true))
     }
 
-    func testAdProviderEnabledWhenNoEntitlement() throws {
-        AdFreeEntitlement.shared._resetForTesting()
-        XCTAssertFalse(AdFreeEntitlement.shared.readAny())
-        XCTAssertTrue(
-            BannerAdVisibility.shouldShow(isAdFree: false),
-            "Banner policy must show ads when entitlement is clear"
-        )
-
-        let vm = AppViewModel()
-        // adProvider is chosen synchronously from readAny() at init (before async restore).
-        XCTAssertTrue(
-            vm.adProvider.isEnabled,
-            "adProvider must be enabled (AdMob) when no tip entitlement at init"
-        )
-    }
 }

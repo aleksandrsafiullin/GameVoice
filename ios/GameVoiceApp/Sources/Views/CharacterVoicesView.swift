@@ -112,7 +112,10 @@ struct CharacterVoicesView: View {
             NavigationLink {
                 VoicePickerView(
                     selectedID: assignment.voiceID,
-                    onSelect: onSelect
+                    onSelect: { voice in
+                        previewResult.removeValue(forKey: key)
+                        onSelect(voice)
+                    }
                 )
             } label: {
                 HStack {
@@ -123,6 +126,8 @@ struct CharacterVoicesView: View {
                         .lineLimit(1)
                 }
             }
+            .accessibilityIdentifier("character-voice-\(key)")
+            .accessibilityValue(shortVoiceName(assignment))
             previewButton(key: key, assignment: assignment, phrase: previewPhrase(for: title))
         }
         .padding(.vertical, 2)
@@ -130,12 +135,14 @@ struct CharacterVoicesView: View {
 
     private func assignmentSummary(_ a: VoiceAssignment) -> some View {
         HStack(spacing: 6) {
-            Text(qualityBadge(a.qualityRank))
-                .font(.caption2)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1)
-                .background(Color.secondary.opacity(0.15))
-                .clipShape(RoundedRectangle(cornerRadius: 4))
+            if a.providerID != TTSProviderID.openAI.rawValue {
+                Text(qualityBadge(a.qualityRank))
+                    .font(.caption2)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(Color.secondary.opacity(0.15))
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+            }
             Image(systemName: genderIcon(a.gender))
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -311,6 +318,7 @@ struct CharacterVoicesView: View {
                 do {
                     data = try await prov.synthesize(text: phrase)
                 } catch {
+                    if prov is OpenAIRealtimeTTSProvider { throw error }
                     // Fallback to Apple for preview too
                     let apple = AppleTTSProvider()
                     apple.speakingRateMultiplier = vm.settings.appleSpeakingRate
@@ -324,7 +332,8 @@ struct CharacterVoicesView: View {
                     ))
                     data = try await apple.synthesize(text: phrase)
                 }
-                try await AudioSessionManager.shared.play(data: data)
+                let rate = prov is OpenAIRealtimeTTSProvider ? vm.settings.openAISpeakingRate : 1.0
+                try await AudioSessionManager.shared.play(data: data, rate: rate)
                 let voiceNote: String
                 if let apple = prov as? AppleTTSProvider, let id = apple.selectedVoiceIdentifier {
                     voiceNote = id
@@ -336,7 +345,7 @@ struct CharacterVoicesView: View {
                                          data.count / 1024) + " [\(voiceNote)]"
             } catch {
                 previewResult[key] = String(format: L10n.t("Test failed: %@"),
-                                         error.localizedDescription)
+                                         speechErrorDescription(error))
             }
             previewingKey = nil
         }

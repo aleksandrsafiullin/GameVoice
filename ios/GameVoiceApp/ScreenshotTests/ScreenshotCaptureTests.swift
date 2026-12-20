@@ -52,19 +52,30 @@ final class ScreenshotCaptureTests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
 
-        // 4) Voice provider settings — open Google so masked demo key shows
+        // 4) Voice provider settings with the Google key management button
         let googleProvider = app.descendants(matching: .any)["tts-provider-google_cloud"]
         if googleProvider.waitForExistence(timeout: 4) {
             googleProvider.tap()
-            // Allow SettingsView.loadKeys / form refresh for masked key row
-            sleep(1)
+            let manageKey = app.buttons["google-manage-api-key"].firstMatch
+            XCTAssertTrue(manageKey.waitForExistence(timeout: 5), "Google API key management button missing")
         }
         try attachScreenshot(named: "4-provider-settings")
 
         // 5) Subtitle / interface language settings
-        let languageSection = app.descendants(matching: .any)["language-settings-section"]
+        // Marker lives on the section header only (one element). firstMatch
+        // guards against stale multi-match if a build still has Section-level id.
+        let languageSection = app.descendants(matching: .any)["language-settings-section"].firstMatch
         if languageSection.waitForExistence(timeout: 3) {
             languageSection.swipeUp()
+        } else {
+            // Fallback: scroll the settings form itself.
+            if app.tables.firstMatch.exists {
+                app.tables.firstMatch.swipeUp()
+            } else if app.collectionViews.firstMatch.exists {
+                app.collectionViews.firstMatch.swipeUp()
+            } else {
+                app.swipeUp()
+            }
         }
         try attachScreenshot(named: "5-language-settings")
     }

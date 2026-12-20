@@ -27,7 +27,7 @@ enum ScreenshotMode {
     static let fakeGoogleKeyDisplay = "••••••••demokey••••••••"
 
     static func applyLaunchOverrides(to settings: inout AppSettings) {
-        settings.demoModeEnabled = true
+        settings.setupStep = .complete
         settings.showDebugOverlay = false
         settings.selectedProviderID = .apple
         settings.subtitleLanguage = .english

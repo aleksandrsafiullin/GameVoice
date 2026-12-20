@@ -130,11 +130,11 @@ splash. DEBUG always uses Google's App Open test unit
 
 ---
 
-### D14: StoreKit 2 — consumables, badge in UserDefaults
+### D14: StoreKit 2 — restorable non-consumable purchases
 
-IAPs are consumable (one-time tip, not subscription). Badges are non-financial rewards
-stored in `UserDefaults` (not Keychain — no secret value). Highest tier seen wins.
-`AppStore.sync()` on the restore path re-delivers unfinished transactions.
+Any verified, active support purchase disables both ads. The highest active tier supplies
+the support badge. `Transaction.currentEntitlements` is the source of truth, and Restore
+Purchases calls `AppStore.sync()` before refreshing entitlements.
 
 ---
 

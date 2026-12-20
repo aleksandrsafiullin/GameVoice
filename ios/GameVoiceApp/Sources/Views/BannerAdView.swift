@@ -16,6 +16,7 @@ enum BannerAdVisibility {
 
 struct BannerAdView: View {
     @EnvironmentObject var vm: AppViewModel
+    @ObservedObject private var adConsent = AdConsent.shared
     @ObservedObject private var adFree = AdFreeEntitlement.shared
 
     var body: some View {
@@ -25,13 +26,16 @@ struct BannerAdView: View {
 #else
             let screenshot = false
 #endif
-            if BannerAdVisibility.shouldShow(isAdFree: adFree.isAdFree, screenshotMode: screenshot) {
+            if adFree.isLoaded, adConsent.canRequestAds, BannerAdVisibility.shouldShow(isAdFree: adFree.isAdFree, screenshotMode: screenshot) {
                 adBanner
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.easeInOut(duration: 0.3), value: adFree.isAdFree)
         .accessibilityIdentifier("banner-ad-slot")
+        .task(id: vm.isRunning) {
+            await adConsent.prepare(for: vm)
+        }
     }
 
     @ViewBuilder
@@ -40,7 +44,7 @@ struct BannerAdView: View {
         if let provider = vm.adProvider as? AdMobProvider, provider.isEnabled {
             let personalized = ATTManager.shared.status.allowsPersonalizedAds
             AdMobBannerView(unitID: provider.bannerUnitID, isPersonalized: personalized)
-                .frame(height: 50)
+                .frame(width: 320, height: 50)
                 .frame(maxWidth: .infinity)
                 .background(Color.black.opacity(0.6))
                 .accessibilityIdentifier("banner-ad-view")

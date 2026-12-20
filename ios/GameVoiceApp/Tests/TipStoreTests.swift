@@ -22,8 +22,8 @@ final class TipProductIDTests: XCTestCase {
     }
 
     func testTipProductIDRawValues() {
-        XCTAssertEqual(TipProductID.small.rawValue, "com.gamevoice.tip.small")
-        XCTAssertEqual(TipProductID.huge.rawValue, "com.gamevoice.tip.huge")
+        XCTAssertEqual(TipProductID.small.rawValue, "com.gamevoice.support.small")
+        XCTAssertEqual(TipProductID.huge.rawValue, "com.gamevoice.support.huge")
     }
 }
 
@@ -66,8 +66,6 @@ final class TipStoreTests: XCTestCase {
             XCTFail("SKTestSession init failed: \(error.localizedDescription)")
             throw error
         }
-        // Reset badge tier so tests are independent of execution order
-        UserDefaults.standard.set(0, forKey: "TipBadgeTier_v1")
     }
 
     override func tearDown() {
@@ -79,56 +77,63 @@ final class TipStoreTests: XCTestCase {
     // MARK: - Product loading
 
     func testProductsLoad() async throws {
-        let store = TipStore()
+        let entitlement = AdFreeEntitlement()
+        await entitlement.refresh()
+        let store = TipStore(entitlement: entitlement)
         await store.loadProducts()
         XCTAssertFalse(store.products.isEmpty,
                        "Products should load from Configuration.storekit; error: \(store.errorMessage ?? "none")")
         let ids = Set(store.products.map { $0.id })
-        XCTAssertTrue(ids.contains("com.gamevoice.tip.small"))
-        XCTAssertTrue(ids.contains("com.gamevoice.tip.medium"))
-        XCTAssertTrue(ids.contains("com.gamevoice.tip.large"))
-        XCTAssertTrue(ids.contains("com.gamevoice.tip.huge"))
+        XCTAssertTrue(ids.contains("com.gamevoice.support.small"))
+        XCTAssertTrue(ids.contains("com.gamevoice.support.medium"))
+        XCTAssertTrue(ids.contains("com.gamevoice.support.large"))
+        XCTAssertTrue(ids.contains("com.gamevoice.support.huge"))
     }
 
     // MARK: - Purchase and badge
 
     func testPurchaseSmallTipGrantsBadge() async throws {
-        let store = TipStore()
+        let entitlement = AdFreeEntitlement()
+        await entitlement.refresh()
+        let store = TipStore(entitlement: entitlement)
         await store.loadProducts()
-        guard let product = store.products.first(where: { $0.id == "com.gamevoice.tip.small" }) else {
-            XCTFail("com.gamevoice.tip.small not found in loaded products: \(store.products.map(\.id))")
+        guard let product = store.products.first(where: { $0.id == "com.gamevoice.support.small" }) else {
+            XCTFail("com.gamevoice.support.small not found in loaded products: \(store.products.map(\.id))")
             return
         }
         XCTAssertEqual(store.badgeTier, 0)
         await store.purchase(product)
-        try await Task.sleep(nanoseconds: 500_000_000)
         XCTAssertEqual(store.badgeTier, 1, "Small tip must grant tier-1 badge")
         XCTAssertEqual(store.badgeEmoji, "☕")
     }
 
     func testPurchaseHugeTipGrantsHighestBadge() async throws {
-        let store = TipStore()
+        let entitlement = AdFreeEntitlement()
+        await entitlement.refresh()
+        let store = TipStore(entitlement: entitlement)
         await store.loadProducts()
-        guard let product = store.products.first(where: { $0.id == "com.gamevoice.tip.huge" }) else {
-            XCTFail("com.gamevoice.tip.huge not found")
+        guard let product = store.products.first(where: { $0.id == "com.gamevoice.support.huge" }) else {
+            XCTFail("com.gamevoice.support.huge not found")
             return
         }
         await store.purchase(product)
-        try await Task.sleep(nanoseconds: 500_000_000)
         XCTAssertEqual(store.badgeTier, 4)
         XCTAssertEqual(store.badgeEmoji, "🏆")
     }
 
     func testBadgePersists() async throws {
-        let store = TipStore()
+        let entitlement = AdFreeEntitlement()
+        await entitlement.refresh()
+        let store = TipStore(entitlement: entitlement)
         await store.loadProducts()
-        guard let product = store.products.first(where: { $0.id == "com.gamevoice.tip.medium" }) else {
+        guard let product = store.products.first(where: { $0.id == "com.gamevoice.support.medium" }) else {
             XCTFail("medium not found"); return
         }
         await store.purchase(product)
-        try await Task.sleep(nanoseconds: 500_000_000)
         XCTAssertGreaterThanOrEqual(store.badgeTier, 2)
-        let store2 = TipStore()
+        let restored = AdFreeEntitlement()
+        await restored.refresh()
+        let store2 = TipStore(entitlement: restored)
         XCTAssertGreaterThanOrEqual(store2.badgeTier, 2, "Badge must persist across TipStore instances")
     }
 }

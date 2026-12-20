@@ -121,8 +121,12 @@ public final class GoogleCloudTTSProvider: TTSProvider, @unchecked Sendable {
     // MARK: - Request/response (public for unit testing)
 
     public func buildRequestBody(text: String) throws -> Data {
+        let spokenText = speechSynthesisText(text)
+        guard !spokenText.isEmpty else {
+            throw TTSError.synthesisError("No text to synthesize")
+        }
         let payload: [String: Any] = [
-            "input": ["text": text],
+            "input": ["text": spokenText],
             "voice": [
                 "languageCode": languageCode,
                 "name": voiceName,

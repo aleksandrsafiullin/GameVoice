@@ -1,6 +1,6 @@
 import XCTest
 
-/// Google provider settings must expose the API-key help screen.
+/// Google key management has a separate visibility control and help link.
 final class GoogleAPIKeyHelpUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -21,7 +21,7 @@ final class GoogleAPIKeyHelpUITests: XCTestCase {
         XCTAssertTrue(flag.waitForExistence(timeout: 10), "uitest-mode-flag missing")
     }
 
-    func testGoogleAPIKeyHelpScreenIsReachable() throws {
+    func testGoogleKeyVisibilityDoesNotOpenHelp() throws {
         let settingsButton = app.buttons["settings-button"]
         XCTAssertTrue(settingsButton.waitForExistence(timeout: 5))
         settingsButton.tap()
@@ -52,17 +52,33 @@ final class GoogleAPIKeyHelpUITests: XCTestCase {
             "Google cost hint missing (provider-cost-google_cloud)"
         )
 
+        let manageKey = app.buttons["google-manage-api-key"].firstMatch
+        scrollSettingsUntil { manageKey.isHittable }
+        XCTAssertTrue(manageKey.isHittable, "Google API key management button missing")
+        manageKey.tap()
+
+        let visibility = app.buttons["google-toggle-api-key-visibility"].firstMatch
+        let maskedField = app.secureTextFields["google-api-key-field"].firstMatch
+        let visibleField = app.textFields["google-api-key-field"].firstMatch
+        let helpScreen = app.descendants(matching: .any)["google-api-key-help-screen"].firstMatch
+        XCTAssertTrue(maskedField.waitForExistence(timeout: 5), "Secure key field missing")
+        visibility.tap()
+        XCTAssertTrue(visibleField.waitForExistence(timeout: 5), "Revealed key field missing")
+        XCTAssertFalse(helpScreen.exists)
+        visibility.tap()
+        XCTAssertTrue(maskedField.waitForExistence(timeout: 5), "Re-masked key field missing")
+
         let helpLink = app.descendants(matching: .any)["google-api-key-help-link"].firstMatch
-        scrollSettingsUntil { helpLink.exists }
-        XCTAssertTrue(helpLink.waitForExistence(timeout: 5), "google-api-key-help-link missing")
+        scrollSettingsUntil { helpLink.isHittable }
+        XCTAssertTrue(helpLink.isHittable, "Google API key help link missing")
         helpLink.tap()
 
-        let helpScreen = app.descendants(matching: .any)["google-api-key-help-screen"].firstMatch
         XCTAssertTrue(helpScreen.waitForExistence(timeout: 5), "Help screen did not open")
 
         let consoleLink = app.descendants(matching: .any)["google-console-link"].firstMatch
         let pricingLink = app.descendants(matching: .any)["google-pricing-link"].firstMatch
         XCTAssertTrue(consoleLink.waitForExistence(timeout: 3), "Console link missing")
+        for _ in 0..<4 where !pricingLink.exists { helpScreen.swipeUp() }
         XCTAssertTrue(pricingLink.waitForExistence(timeout: 3), "Pricing link missing")
     }
 

@@ -62,21 +62,12 @@ public final class ATTManager {
 #if canImport(GoogleMobileAds)
 import GoogleMobileAds
 
-public final class AdMobProvider: NSObject, AdProvider, GADBannerViewDelegate {
+public final class AdMobProvider: AdProvider {
     public let bannerUnitID: String
     public let isEnabled: Bool = true
 
     public init(unitID: String) {
         self.bannerUnitID = unitID
-        super.init()
-        // Initialize the SDK; failure must not crash the app
-        GADMobileAds.sharedInstance().start(completionHandler: nil)
-    }
-
-    // MARK: - GADBannerViewDelegate (errors must never propagate to pipeline)
-    public func bannerView(_ bannerView: GADBannerView,
-                           didFailToReceiveAdWithError error: Error) {
-        print("[AdMob] Banner load failed (non-fatal): \(error.localizedDescription)")
     }
 }
 
@@ -91,17 +82,15 @@ public struct AdMobBannerView: UIViewRepresentable {
         self.isPersonalized = isPersonalized
     }
 
-    public func makeUIView(context: Context) -> GADBannerView {
-        let adSize = GADCurrentOrientationAnchoredAdaptiveBannerAdSizeWithWidth(
-            UIScreen.main.bounds.width
-        )
-        let banner = GADBannerView(adSize: adSize)
+    public func makeUIView(context: Context) -> BannerView {
+        // Keep the 50 pt camera layout stable. Both waterfall SDKs support 320x50.
+        let banner = BannerView(adSize: AdSizeBanner)
         banner.adUnitID = unitID
         banner.rootViewController = context.coordinator.rootVC
-        banner.delegate = context.coordinator.delegate
-        let req = GADRequest()
+        banner.delegate = context.coordinator
+        let req = Request()
         if !isPersonalized {
-            let extras = GADExtras()
+            let extras = Extras()
             extras.additionalParameters = ["npa": "1"]
             req.register(extras)
         }
@@ -109,12 +98,18 @@ public struct AdMobBannerView: UIViewRepresentable {
         return banner
     }
 
-    public func updateUIView(_ uiView: GADBannerView, context: Context) {}
+    public func updateUIView(_ uiView: BannerView, context: Context) {}
 
     public func makeCoordinator() -> Coordinator { Coordinator() }
 
-    public final class Coordinator {
-        let delegate = AdMobProvider(unitID: "")  // just for delegate; unitID unused here
+    @MainActor
+    public final class Coordinator: NSObject, BannerViewDelegate {
+        public func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
+            // The SDK has already tried the eligible waterfall. Do not reload here.
+#if DEBUG
+            print("[AdMob] Banner unavailable: \(error.localizedDescription)")
+#endif
+        }
 
         var rootVC: UIViewController {
             UIApplication.shared.connectedScenes

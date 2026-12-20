@@ -8,14 +8,11 @@ import GoogleMobileAds
 // MARK: - App Open ad controller
 // Loads/presents AdMob App Open ads behind AppOpenAdPolicy. Never blocks the UI:
 // if the ad is not ready within `loadTimeout`, the attempt is skipped silently.
-// Uses GAD* types to match the GoogleMobileAds version already linked for banners.
 
 @MainActor
 final class AppOpenAdController: NSObject, ObservableObject {
     static let shared = AppOpenAdController()
 
-    /// Google official App Open test unit (DEBUG). Release reads `GAD_APP_OPEN_AD_UNIT_ID`.
-    static let googleTestAppOpenUnitID = "ca-app-pub-3940256099942544/5575463023"
     static let loadTimeout: TimeInterval = 3.0
 
     private var launchCount: Int = 0
@@ -23,9 +20,10 @@ final class AppOpenAdController: NSObject, ObservableObject {
     private var suppressForegroundUntil: Date?
     private var isShowing = false
     private var isLoading = false
+    private var isAttempting = false
 
 #if canImport(GoogleMobileAds)
-    private var loadedAd: GADAppOpenAd?
+    private var loadedAd: AppOpenAd?
     private var loadTime: Date?
 #endif
 
@@ -36,90 +34,67 @@ final class AppOpenAdController: NSObject, ObservableObject {
     // MARK: - Lifecycle hooks
 
     /// Call once per process start (cold launch).
-    func handleColdLaunch(
-        isAdFree: Bool,
-        isSessionRunning: Bool,
-        screenshotMode: Bool
-    ) {
+    func handleColdLaunch(_ vm: AppViewModel) {
         guard !didHandleColdLaunch else { return }
         didHandleColdLaunch = true
         launchCount = AppOpenAdStore.recordColdLaunch()
-        // Avoid double-fire with the first scenePhase == .active.
         suppressForegroundUntil = Date().addingTimeInterval(5)
-
-        Task { @MainActor in
-            await attemptShowAfterConsent(
-                isAdFree: isAdFree,
-                isSessionRunning: isSessionRunning,
-                screenshotMode: screenshotMode
-            )
-        }
+        attemptShow(vm)
     }
 
-    /// Call when returning to foreground (scene becomes active).
-    func handleForeground(
-        isAdFree: Bool,
-        isSessionRunning: Bool,
-        screenshotMode: Bool
-    ) {
+    func handleForeground(_ vm: AppViewModel) {
         guard didHandleColdLaunch else { return }
         if let until = suppressForegroundUntil, Date() < until { return }
-
-        Task { @MainActor in
-            await attemptShowAfterConsent(
-                isAdFree: isAdFree,
-                isSessionRunning: isSessionRunning,
-                screenshotMode: screenshotMode
-            )
-        }
+        attemptShow(vm)
     }
 
-    // MARK: - Internals
-
-    private func attemptShowAfterConsent(
-        isAdFree: Bool,
-        isSessionRunning: Bool,
-        screenshotMode: Bool
-    ) async {
-        // Existing consent path is ATT (no separate UMP flow in this app).
-        // Wait for ATT to resolve before requesting ads.
-        if !isAdFree && !screenshotMode {
-            await ATTManager.shared.requestIfNeeded()
-        }
-
-        let allowed = AppOpenAdPolicy.shouldShow(
-            launchCount: launchCount,
-            isAdFree: isAdFree,
-            isSessionRunning: isSessionRunning,
-            screenshotMode: screenshotMode,
-            lastShownAt: AppOpenAdStore.lastShownAt()
-        )
-        guard allowed else { return }
-        guard !isShowing else { return }
-
+    private func attemptShow(_ vm: AppViewModel) {
 #if canImport(GoogleMobileAds)
-        await showIfReady(timeout: Self.loadTimeout)
+        guard let config = AdMobConfiguration.current, vm.adProvider.isEnabled,
+              vm.canPresentAdUI, !isAttempting, !isShowing else { return }
+        isAttempting = true
+        Task {
+            defer { isAttempting = false }
+            await AdConsent.shared.prepare(for: vm)
+            guard shouldShow(vm) else { return }
+            await showIfReady(unitID: config.appOpenUnitID) { self.shouldShow(vm) }
+        }
 #endif
     }
 
+    private func shouldShow(_ vm: AppViewModel) -> Bool {
+        vm.canPresentAdUI && AdConsent.shared.canRequestAds && AppOpenAdPolicy.shouldShow(
+            launchCount: launchCount,
+            isAdFree: vm.adFree.isAdFree,
+            isSessionRunning: vm.isRunning,
+            screenshotMode: vm.usesDemoFrames,
+            lastShownAt: AppOpenAdStore.lastShownAt()
+        )
+    }
+
 #if canImport(GoogleMobileAds)
-    private func showIfReady(timeout: TimeInterval) async {
+    func discardPreloadedAd() {
+        loadedAd = nil
+        loadTime = nil
+    }
+
+    private func showIfReady(unitID: String, canPresent: () -> Bool) async {
         if !isAdAvailable() {
-            loadAd()
+            loadAd(unitID: unitID)
         }
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
+        let deadline = Date().addingTimeInterval(Self.loadTimeout)
+        while Date() < deadline, !Task.isCancelled, canPresent() {
             if isAdAvailable() { break }
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
-        guard isAdAvailable(), let ad = loadedAd else {
-            // Not ready in time — skip silently (no splash / no block).
+        // The preload may have started before the user became ad-free.
+        guard !Task.isCancelled, canPresent(), !isShowing, isAdAvailable(), let ad = loadedAd else {
             return
         }
         guard let root = Self.keyRootViewController() else { return }
         isShowing = true
         ad.fullScreenContentDelegate = self
-        ad.present(fromRootViewController: root)
+        ad.present(from: root)
         AppOpenAdStore.markShown()
     }
 
@@ -129,41 +104,39 @@ final class AppOpenAdController: NSObject, ObservableObject {
         return Date().timeIntervalSince(loadTime) < 4 * 3600
     }
 
-    private func loadAd() {
-        guard !isLoading, !isAdAvailable() else { return }
+    private func loadAd(unitID: String) {
+        guard AdConsent.shared.canRequestAds, !AdFreeEntitlement.shared.isAdFree,
+              !isLoading, !isAdAvailable() else { return }
         isLoading = true
-        let unitID = Self.resolvedUnitID()
-        let request = GADRequest()
+        let request = Request()
         if !ATTManager.shared.status.allowsPersonalizedAds {
-            let extras = GADExtras()
+            let extras = Extras()
             extras.additionalParameters = ["npa": "1"]
             request.register(extras)
         }
-        GADAppOpenAd.load(withAdUnitID: unitID, request: request) { [weak self] ad, error in
+        AppOpenAd.load(with: unitID, request: request) { [weak self] ad, error in
             Task { @MainActor in
                 guard let self else { return }
                 self.isLoading = false
-                if let error {
-                    print("[AdMob] App Open load failed (non-fatal): \(error.localizedDescription)")
+                guard AdConsent.shared.canRequestAds, !AdFreeEntitlement.shared.isAdFree,
+                      let ad, error == nil else {
+                    if let error {
+                        print("[AdMob] App Open load failed (non-fatal): \(error.localizedDescription)")
+                    }
                     self.loadedAd = nil
                     self.loadTime = nil
                     return
                 }
                 self.loadedAd = ad
                 self.loadTime = Date()
-                ad?.fullScreenContentDelegate = self
+                ad.fullScreenContentDelegate = self
             }
         }
     }
 
-    static func resolvedUnitID() -> String {
-#if DEBUG
-        // Always use Google's public App Open test unit in DEBUG.
-        return googleTestAppOpenUnitID
-#else
-        return Bundle.main.infoDictionary?["GAD_APP_OPEN_AD_UNIT_ID"] as? String
-            ?? googleTestAppOpenUnitID
-#endif
+    private func preloadNextAd() {
+        guard let config = AdMobConfiguration.current else { return }
+        loadAd(unitID: config.appOpenUnitID)
     }
 
     private static func keyRootViewController() -> UIViewController? {
@@ -177,23 +150,23 @@ final class AppOpenAdController: NSObject, ObservableObject {
 }
 
 #if canImport(GoogleMobileAds)
-extension AppOpenAdController: GADFullScreenContentDelegate {
-    func adDidDismissFullScreenContent(_ ad: any GADFullScreenPresentingAd) {
+extension AppOpenAdController: FullScreenContentDelegate {
+    func adDidDismissFullScreenContent(_ ad: any FullScreenPresentingAd) {
         loadedAd = nil
         loadTime = nil
         isShowing = false
-        loadAd() // preload next
+        preloadNextAd()
     }
 
     func ad(
-        _ ad: any GADFullScreenPresentingAd,
+        _ ad: any FullScreenPresentingAd,
         didFailToPresentFullScreenContentWithError error: Error
     ) {
         print("[AdMob] App Open present failed (non-fatal): \(error.localizedDescription)")
         loadedAd = nil
         loadTime = nil
         isShowing = false
-        loadAd()
+        preloadNextAd()
     }
 }
 #endif

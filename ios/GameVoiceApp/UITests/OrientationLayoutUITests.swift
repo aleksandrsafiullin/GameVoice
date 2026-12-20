@@ -29,6 +29,37 @@ final class OrientationLayoutUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
+    func testVoiceDetailsCanBeHiddenAndRestoredInLandscape() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let window = app.windows.firstMatch
+        let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            window.frame.width > window.frame.height
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 5), .completed)
+
+        let toggle = app.buttons["status-summary-toggle"]
+        let status = app.descendants(matching: .any)["status-summary"].firstMatch
+        let region = app.descendants(matching: .any)["roi-hit-target"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(region.waitForExistence(timeout: 5))
+        let regionBefore = try XCTUnwrap(region.value as? String)
+
+        toggle.tap()
+        XCTAssertFalse(status.exists)
+        XCTAssertEqual(region.value as? String, regionBefore)
+
+        let corner = region.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        let target = region.coordinate(withNormalizedOffset: CGVector(dx: 0.18, dy: 0.22))
+        corner.press(forDuration: 0.2, thenDragTo: target)
+        let regionAfter = try XCTUnwrap(region.value as? String)
+        XCTAssertNotEqual(regionAfter, regionBefore)
+
+        toggle.tap()
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertEqual(region.value as? String, regionAfter)
+    }
+
     func testPortraitLandscapePortraitRestoresStartAndROI() throws {
         let start = app.buttons["start-stop-button"]
         let roi = app.descendants(matching: .any)["roi-hit-target"]

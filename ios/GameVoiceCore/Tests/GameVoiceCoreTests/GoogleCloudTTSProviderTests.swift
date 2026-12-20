@@ -28,6 +28,27 @@ final class GoogleCloudTTSProviderTests: XCTestCase {
         XCTAssertEqual(input["text"] as? String, "Привет мир")
     }
 
+    func testRequestBodyOmitsOnlyTrailingDots() throws {
+        let provider = GoogleCloudTTSProvider(http: FakeHTTPClient())
+        let examples = [
+            ("Готово.", "Готово"),
+            ("Подожди..", "Подожди"),
+            ("Время 3.5 секунды...  ", "Время 3.5 секунды"),
+            ("Я думал... ты ушёл…", "Я думал... ты ушёл"),
+            ("Он сказал: «Подожди...»", "Он сказал: «Подожди»"),
+            ("等一等。", "等一等"),
+            ("Правда?!", "Правда?!"),
+            ("Wait . . .\n", "Wait"),
+        ]
+        for (original, expected) in examples {
+            let body = try provider.buildRequestBody(text: original)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let input = try XCTUnwrap(json["input"] as? [String: Any])
+            XCTAssertEqual(input["text"] as? String, expected, original)
+        }
+        XCTAssertThrowsError(try provider.buildRequestBody(text: " ... … "))
+    }
+
     func testRequestBodyContainsVoice() throws {
         let http = FakeHTTPClient()
         let provider = GoogleCloudTTSProvider(http: http, voice: .dmitryNeural2)

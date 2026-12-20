@@ -120,8 +120,11 @@ public func isPlausibleSpeakerName(_ label: String) -> Bool {
     isValidSpeakerLabel(label)
 }
 
+private let speakerNameJoiners: Set<Character> = ["'", "’", "‘", "ʼ", "＇", "-", "‐", "‑"]
+
 /// A valid speaker label is:
-/// - Letters only (optional trailing `.` for abbreviations)
+/// - Letters with optional apostrophes or hyphens between them
+/// - Optional trailing `.` on abbreviated words
 /// - 1–3 words (CJK may be a single contiguous glyph run)
 /// - Min length: 3 letters for Latin/Cyrillic/Arabic; 2 glyphs for CJK
 /// - Not a known OCR/common-word fragment
@@ -140,10 +143,14 @@ private func isValidSpeakerLabel(_ label: String) -> Bool {
         guard word.count <= 20 else { return false }
         let core = word.hasSuffix(".") ? String(word.dropLast()) : word
         guard !core.isEmpty else { return false }
-        for scalar in core.unicodeScalars {
-            if !letterSet.contains(scalar) { return false }
-            letterCount += 1
-            if isCJKScalar(scalar) { cjkCount += 1 }
+        let parts = core.split(omittingEmptySubsequences: false) { speakerNameJoiners.contains($0) }
+        for part in parts {
+            guard !part.isEmpty else { return false }
+            for scalar in part.unicodeScalars {
+                guard letterSet.contains(scalar) else { return false }
+                letterCount += 1
+                if isCJKScalar(scalar) { cjkCount += 1 }
+            }
         }
     }
     guard letterCount > 0 else { return false }

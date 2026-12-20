@@ -60,13 +60,24 @@ enum CameraLensCatalog {
         return out.sorted { $0.zoomFactorRelativeToWide < $1.zoomFactorRelativeToWide }
     }
 
-    /// Optical zoom ≈ tan(wideFOV/2) / tan(teleFOV/2), snapped to 2 / 3 / 5.
+    /// AVFoundation reports switch points relative to the widest constituent.
+    /// On a triple camera the first point usually represents the 1× lens.
+    static func telephotoFactor(lenses: [AVCaptureDevice.DeviceType], switchPoints: [Double]) -> Double? {
+        guard switchPoints.count + 1 == lenses.count,
+              let wide = lenses.firstIndex(of: .builtInWideAngleCamera),
+              let tele = lenses.firstIndex(of: .builtInTelephotoCamera) else { return nil }
+        let factors = [1.0] + switchPoints
+        guard factors[wide] > 0, factors[tele] > factors[wide] else { return nil }
+        return factors[tele] / factors[wide]
+    }
+
+    /// Optical zoom estimate when the system doesn't expose switch points.
     static func telephotoFactorFromFOV(wideFOVDegrees: Double?, teleFOVDegrees: Double?) -> Double? {
         guard let w = wideFOVDegrees, let t = teleFOVDegrees, w > 0, t > 0, t < w else { return nil }
         let wr = w * .pi / 180 / 2
         let tr = t * .pi / 180 / 2
         let raw = tan(wr) / tan(tr)
-        let candidates: [Double] = [2, 3, 5]
+        let candidates: [Double] = [2, 3, 4, 5]
         return candidates.min(by: { abs($0 - raw) < abs($1 - raw) })
     }
 
@@ -117,10 +128,17 @@ enum CameraLensCatalog {
         }
         // Always offer wide if somehow missing from discovery (simulator).
         if !hasWide && !hasUW && !hasTele { hasWide = true }
+        let virtual = hasTele
+            ? AVCaptureDevice.default(hasUW ? .builtInTripleCamera : .builtInDualCamera, for: .video, position: .back)
+            : nil
         return options(
             hasUltraWide: hasUW,
             hasWide: hasWide || (!hasUW && !hasTele),
             hasTelephoto: hasTele,
+            telephotoFactor: virtual.flatMap {
+                telephotoFactor(lenses: $0.constituentDevices.map(\.deviceType),
+                                switchPoints: $0.virtualDeviceSwitchOverVideoZoomFactors.map(\.doubleValue))
+            },
             wideFOVDegrees: wideFOV,
             teleFOVDegrees: teleFOV
         )

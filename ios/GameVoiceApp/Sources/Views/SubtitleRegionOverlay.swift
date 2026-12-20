@@ -84,6 +84,14 @@ struct SubtitleRegionOverlay: View {
                     )
                     .accessibilityLabel("Subtitle Region")
                     .accessibilityAddTraits(.allowsDirectInteraction)
+
+                // Marker only — keep it OFF the ZStack/wrapper so roi-hit-target
+                // stays queryable. ScreenshotCaptureTests looks for this id.
+                Color.clear
+                    .frame(width: 1, height: 1)
+                    .accessibilityIdentifier("subtitle-region-overlay")
+                    .accessibilityLabel("Subtitle Region Overlay")
+                    .allowsHitTesting(false)
             }
             .accessibilityElement(children: .contain)
             .onAppear { seedIfNeeded() }

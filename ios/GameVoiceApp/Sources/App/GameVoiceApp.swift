@@ -24,30 +24,17 @@ struct GameVoiceApp: App {
                     vm.relocalizeUserFacingStrings()
                     IdleTimerController.shared.updateSession(running: vm.isRunning)
                     IdleTimerController.shared.updateScenePhase(scenePhase)
-                    AppOpenAdController.shared.handleColdLaunch(
-                        isAdFree: vm.adFree.isAdFree,
-                        isSessionRunning: vm.isRunning,
-                        screenshotMode: isScreenshotMode
-                    )
+                    vm.refreshCamera()
+                    AppOpenAdController.shared.handleColdLaunch(vm)
                 }
                 .onChange(of: scenePhase) { _, phase in
                     // Keep screen awake only while session runs in foreground.
                     IdleTimerController.shared.updateScenePhase(phase)
                     guard phase == .active else { return }
-                    AppOpenAdController.shared.handleForeground(
-                        isAdFree: vm.adFree.isAdFree,
-                        isSessionRunning: vm.isRunning,
-                        screenshotMode: isScreenshotMode
-                    )
+                    vm.refreshCamera()
+                    guard vm.visibleStep == .complete else { return }
+                    AppOpenAdController.shared.handleForeground(vm)
                 }
         }
-    }
-
-    private var isScreenshotMode: Bool {
-#if DEBUG
-        vm.screenshotModeEnabled
-#else
-        false
-#endif
     }
 }

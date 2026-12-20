@@ -4,8 +4,9 @@ import Foundation
 // Ported from the Windows GameVoice stabilizer (gamevoice_ru/pipeline/stabilizer.py).
 // No GPL code copied; this is an independent Swift reimplementation of the same design.
 //
-// Streaming speech: emit one completed sentence (or settled fragment) at a time.
-// Typewriter growth after a speak enqueues only the unspoken delta — never the prefix.
+// Once the OCR text settles, emit the remaining text for speech.
+// Some callers stream sentences separately. A settled speaker block can also be
+// emitted together so its later sentences stay with the first in the speech queue.
 
 public enum SubtitleState: Equatable {
     case empty
@@ -46,18 +47,13 @@ public struct StabilizerResult: Equatable {
     }
 }
 
-/// Tracks a spoken line's presence so it stays suppressed while still on screen.
-private struct SpokenPresence {
-    var spokenAt: Double
-    var lastSeenAt: Double
-}
-
 public final class SubtitleStabilizer {
     public var settleMs: Double
     public var stabilityCount: Int
     public var cooldownMs: Double
-    /// Safety upper bound only. Presence/gap logic is the primary dedup.
+    /// Minimum time that a subtitle must be absent before it can be spoken again.
     public var textExpirySec: Double
+    private let speaksWholeBlock: Bool
 
     private var state: SubtitleState = .empty
     private var currentNormalized: String = ""
@@ -65,10 +61,11 @@ public final class SubtitleStabilizer {
     private var consecutiveCount: Int = 0
     private var changeTime: Double = 0
     private var lastSpokenTime: Double = 0
-    private var spokenTexts: [String: SpokenPresence] = [:]
+    private var lastSeenBySpokenText: [String: Double] = [:]
 
     /// Concatenation of deltas already spoken for the current on-screen episode.
-    private var spokenCleaned: String = ""
+    private var spokenParts: [String] = []
+    private var spokenCleaned: String { spokenParts.joined(separator: " ") }
     /// Last delta offered via shouldSpeak (used by markSpoken).
     private var pendingSpeakText: String = ""
 
@@ -76,6 +73,7 @@ public final class SubtitleStabilizer {
     private let maxHistoryCount = 8
     private var episodeGrew: Bool = false
     private var episodeStarted: Bool = false
+    public private(set) var episodeID = UUID()
 
     // When false, non-Cyrillic text is NOT rejected as garbage.
     // Set to false for non-Russian subtitle languages.
@@ -92,10 +90,11 @@ public final class SubtitleStabilizer {
     public init(
         settleMs: Double = 250,
         stabilityCount: Int = 2,
-        cooldownMs: Double = 200,
-        textExpirySec: Double = 60.0,   // safety maximum only; gap logic is primary
+        cooldownMs: Double = AppSettings.defaultCooldownMs,
+        textExpirySec: Double = AppSettings.defaultDeduplicationWindow,
         requireCyrillic: Bool = true,
-        gapToleranceSec: Double = 1.0
+        gapToleranceSec: Double = 1.0,
+        speaksWholeBlock: Bool = false
     ) {
         self.settleMs = settleMs
         self.stabilityCount = stabilityCount
@@ -103,6 +102,7 @@ public final class SubtitleStabilizer {
         self.textExpirySec = textExpirySec
         self.requireCyrillic = requireCyrillic
         self.gapToleranceSec = gapToleranceSec
+        self.speaksWholeBlock = speaksWholeBlock
     }
 
     // MARK: - Public API
@@ -145,48 +145,36 @@ public final class SubtitleStabilizer {
         lastSpokenTime = t
         let spokenText = pendingSpeakText.isEmpty ? currentCleaned : pendingSpeakText
         let key = normalizeForCompare(spokenText)
-        spokenTexts[key] = SpokenPresence(spokenAt: t, lastSeenAt: t)
+        lastSeenBySpokenText[key] = t
         // Also record the caller-supplied key for fuzzy presence checks.
         if findSpokenKey(matching: normalized) == nil {
-            spokenTexts[normalized] = SpokenPresence(spokenAt: t, lastSeenAt: t)
+            lastSeenBySpokenText[normalized] = t
         }
-        if spokenCleaned.isEmpty {
-            spokenCleaned = spokenText
-        } else {
-            spokenCleaned += " " + spokenText
-        }
+        spokenParts.append(spokenText)
         pendingSpeakText = ""
         state = .spoken
         pruneSpokenTexts(now: t)
     }
 
     public func unmarkSpoken(_ normalized: String) {
-        if let key = findSpokenKey(matching: normalized) {
-            spokenTexts.removeValue(forKey: key)
-        }
-        // Roll back last pending/spoken delta when TTS fails.
-        if !pendingSpeakText.isEmpty {
-            pendingSpeakText = ""
-        } else if !spokenCleaned.isEmpty {
-            let parts = splitSubtitleSentences(spokenCleaned)
-            if parts.count <= 1 {
-                spokenCleaned = ""
-            } else {
-                spokenCleaned = parts.dropLast().joined(separator: " ")
-            }
-        }
+        lastSeenBySpokenText.removeValue(forKey: normalized)
+        // Roll back the last accepted unit as a whole. An error for an older
+        // utterance must leave any later continuation intact.
+        guard let lastPart = spokenParts.last, normalizeForCompare(lastPart) == normalized else { return }
+        spokenParts.removeLast()
         if state == .spoken { state = .appearing }
     }
 
     public func reset() {
+        episodeID = UUID()
         state = .empty
         currentNormalized = ""
         currentCleaned = ""
         consecutiveCount = 0
         changeTime = 0
         lastSpokenTime = 0
-        spokenTexts = [:]
-        spokenCleaned = ""
+        lastSeenBySpokenText = [:]
+        spokenParts.removeAll()
         pendingSpeakText = ""
         episodeHistory = []
         episodeGrew = false
@@ -202,8 +190,13 @@ public final class SubtitleStabilizer {
 
     private func process(cleaned: String, normalized: String, now: Double) -> StabilizerResult {
         let same = normalized == currentNormalized
-        let jitter = !same && isMinorJitter(currentNormalized, normalized)
-        let growing = !same && !jitter && isGrowth(old: currentNormalized, new: normalized)
+        // A short but exact extension of a long line scores as OCR jitter.
+        // Treat the added words as growth before comparing fuzzy similarity.
+        let exactGrowth = !currentNormalized.isEmpty
+            && normalized.count > currentNormalized.count
+            && normalized.hasPrefix(currentNormalized)
+        let jitter = !same && !exactGrowth && isMinorJitter(currentNormalized, normalized)
+        let growing = exactGrowth || (!same && !jitter && isGrowth(old: currentNormalized, new: normalized))
         var dropPending = false
 
         if same || jitter {
@@ -222,6 +215,7 @@ public final class SubtitleStabilizer {
             currentNormalized = normalized
             currentCleaned = cleaned
             changeTime = now
+            if !expireSpokenIfAbsent(now: now) { touchEpisodePresence(now: now) }
             // Keep spokenCleaned — delta-only speak of the extension.
             if state == .spoken {
                 state = .appearing
@@ -232,10 +226,11 @@ public final class SubtitleStabilizer {
             if episodeStarted { episodeHistory.append(episodeGrew) }
             if episodeHistory.count > maxHistoryCount { episodeHistory.removeFirst() }
             episodeStarted = true
+            episodeID = UUID()
             episodeGrew = false
             consecutiveCount = 1
             state = .appearing
-            spokenCleaned = ""
+            spokenParts.removeAll()
             pendingSpeakText = ""
             currentNormalized = normalized
             currentCleaned = cleaned
@@ -333,6 +328,7 @@ public final class SubtitleStabilizer {
             return nil
         }
         guard !remaining.isEmpty else { return nil }
+        if speaksWholeBlock { return remaining }
 
         let sentences = splitSubtitleSentences(remaining)
         guard let first = sentences.first else { return nil }
@@ -391,19 +387,10 @@ public final class SubtitleStabilizer {
         return elapsedMs >= min(effectiveSettleMs(), 2500)
     }
 
-    /// True while the line is still considered visible (seen within gapToleranceSec).
-    /// After a longer absence the entry is dropped and the line may be spoken again.
+    /// Retain recent subtitles for the configured window after the last frame that showed them.
     private func isRecentlySpoken(_ normalized: String, now: Double) -> Bool {
         pruneSpokenTexts(now: now)
-        guard let key = findSpokenKey(matching: normalized),
-              let entry = spokenTexts[key] else { return false }
-        if now - entry.lastSeenAt <= gapToleranceSec {
-            return true
-        }
-        // Absent longer than gap tolerance → allow re-speak
-        spokenTexts.removeValue(forKey: key)
-        clearSpokenPrefixForRespeak(now: now)
-        return false
+        return findSpokenKey(matching: normalized) != nil
     }
 
     /// Returns true when spoken presence expired (gap) and prefix was cleared for re-speak.
@@ -411,18 +398,16 @@ public final class SubtitleStabilizer {
     private func expireSpokenIfAbsent(now: Double) -> Bool {
         pruneSpokenTexts(now: now)
         guard !spokenCleaned.isEmpty else { return false }
-        guard let newest = spokenTexts.values.max(by: { $0.lastSeenAt < $1.lastSeenAt }) else {
-            clearSpokenPrefixForRespeak(now: now)
-            return true
+        guard !spokenParts.contains(where: { lastSeenBySpokenText[normalizeForCompare($0)] != nil }) else {
+            return false
         }
-        guard now - newest.lastSeenAt > gapToleranceSec else { return false }
-        spokenTexts.removeAll()
         clearSpokenPrefixForRespeak(now: now)
         return true
     }
 
     private func clearSpokenPrefixForRespeak(now: Double) {
-        spokenCleaned = ""
+        episodeID = UUID()
+        spokenParts.removeAll()
         pendingSpeakText = ""
         if state == .spoken {
             state = .appearing
@@ -433,18 +418,18 @@ public final class SubtitleStabilizer {
 
     private func touchSpokenPresence(for normalized: String, now: Double) {
         guard let key = findSpokenKey(matching: normalized) else { return }
-        spokenTexts[key]?.lastSeenAt = now
+        lastSeenBySpokenText[key] = now
     }
 
     private func touchEpisodePresence(now: Double) {
-        for key in spokenTexts.keys {
-            spokenTexts[key]?.lastSeenAt = now
+        for part in spokenParts {
+            lastSeenBySpokenText[normalizeForCompare(part)] = now
         }
     }
 
     private func findSpokenKey(matching normalized: String) -> String? {
-        if spokenTexts[normalized] != nil { return normalized }
-        for key in spokenTexts.keys {
+        if lastSeenBySpokenText[normalized] != nil { return normalized }
+        for key in lastSeenBySpokenText.keys {
             if isMinorJitter(key, normalized) { return key }
         }
         return nil
@@ -456,8 +441,8 @@ public final class SubtitleStabilizer {
     }
 
     private func pruneSpokenTexts(now: Double) {
-        let cutoff = now - textExpirySec
-        spokenTexts = spokenTexts.filter { $0.value.spokenAt > cutoff }
+        let cutoff = now - max(gapToleranceSec, textExpirySec)
+        lastSeenBySpokenText = lastSeenBySpokenText.filter { $0.value >= cutoff }
     }
 
     private func now() -> Double {

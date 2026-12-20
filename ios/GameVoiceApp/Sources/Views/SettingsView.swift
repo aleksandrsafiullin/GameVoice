@@ -18,17 +18,31 @@ struct SettingsView: View {
     @EnvironmentObject var vm: AppViewModel
     @EnvironmentObject var languageStore: AppLanguageStore
     @Environment(\.dismiss) var dismiss
+    @ObservedObject private var adFree = AdFreeEntitlement.shared
+    @ObservedObject private var adConsent = AdConsent.shared
 
-    @State private var googleKeyInput: String = ""
-    @State private var showGoogleKey = false
+    @State private var managedAPIKeyProvider: APIKeyProvider?
     @State private var testResult: String = ""
     @State private var isTesting = false
+    @State private var cacheSizeBytes = 0
 
     var body: some View {
         // Observe selection so titles/labels refresh without dismissing the sheet.
         let lang = languageStore.selection
+        let direction = languageStore.layoutDirection
         NavigationStack {
             Form {
+                Section {
+                    Button {
+                        vm.restartSetup()
+                        dismiss()
+                    } label: {
+                        Label(L10n.t("setup.restart"), systemImage: "arrow.counterclockwise")
+                            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                    }
+                    .disabled(isTesting || vm.isSwitchingLens)
+                    .accessibilityIdentifier("restart-setup")
+                }
                 tipJarSection
                 providerSection
                 languageSection
@@ -38,7 +52,8 @@ struct SettingsView: View {
                 queueSection
                 audioSection
                 cacheSection
-                demoSection
+                diagnosticsSection
+                privacySection
             }
             // Remount Form + toolbar when UI language changes so L10n.t
             // rebinds (toolbar titles otherwise stick). Sheet stays presented —
@@ -58,7 +73,6 @@ struct SettingsView: View {
                 }
             }
             .onAppear {
-                loadKeys()
                 Task { await vm.ensureDefaultCloudVoice() }
             }
             .onChange(of: vm.settings.selectedProviderID) { _, _ in
@@ -71,6 +85,12 @@ struct SettingsView: View {
                 }
             }
         }
+        .id(direction == .rightToLeft)
+        .environment(\.layoutDirection, direction)
+        .environment(\.locale, languageStore.locale)
+        .sheet(item: $managedAPIKeyProvider) { provider in
+            ProviderAPIKeyView(provider: provider)
+        }
     }
 
     // MARK: - Tip jar (prominent, top)
@@ -78,8 +98,7 @@ struct SettingsView: View {
     private var tipJarSection: some View {
         Section {
             NavigationLink {
-                TipJarView()
-                    .environmentObject(vm)
+                TipJarView(store: vm.tipStore)
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "heart.fill")
@@ -93,15 +112,28 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if vm.adFree.isAdFree {
+                    if adFree.isAdFree {
                         Text(L10n.t("Ad-free"))
                             .font(.caption)
                             .foregroundStyle(.green)
-                    } else if let badge = vm.tipStore.badgeEmoji {
-                        Text(badge)
                     }
                 }
                 .padding(.vertical, 4)
+            }
+            .accessibilityIdentifier("tip-jar-link")
+        }
+    }
+
+    private var privacySection: some View {
+        Section {
+            Link(L10n.t("Privacy Policy"), destination: SupportLinks.privacy)
+            Link(L10n.t("Help and Support"), destination: SupportLinks.home)
+            Link(L10n.t("Report an Ad"), destination: SupportLinks.reportAd)
+            if adConsent.requiresPrivacyOptions {
+                Button(L10n.t("Ad Privacy Choices")) {
+                    Task { await adConsent.showPrivacyOptions() }
+                }
+                .accessibilityIdentifier("ad-privacy-choices")
             }
         }
     }
@@ -126,6 +158,7 @@ struct SettingsView: View {
                 titleKey: "Google Cloud TTS",
                 costKey: "provider.cost.google"
             )
+            providerOption(id: .openAI, titleKey: "OpenAI Realtime", costKey: "provider.cost.openai")
 
             if vm.settings.selectedProviderID == .apple {
                 HStack {
@@ -147,7 +180,7 @@ struct SettingsView: View {
             }
 
             if vm.settings.selectedProviderID == .googleCloud {
-                googleKeyField
+                manageAPIKeyButton(.google)
                 HStack {
                     SettingLabelWithInfo(
                         labelKey: "Speaking Rate",
@@ -157,6 +190,18 @@ struct SettingsView: View {
                     Slider(value: $vm.settings.googleSpeakingRate, in: 0.5...2.0, step: 0.05)
                     Text(String(format: L10n.t("%.2fx"),
                                 vm.settings.googleSpeakingRate))
+                        .monospacedDigit()
+                }
+            }
+
+            if vm.settings.selectedProviderID == .openAI {
+                manageAPIKeyButton(.openAI)
+                HStack {
+                    Text(L10n.t("Speaking Rate"))
+                    Slider(value: $vm.settings.openAISpeakingRate, in: AppSettings.openAISpeakingRateRange, step: 0.05)
+                        .accessibilityLabel(L10n.t("Speaking Rate"))
+                        .accessibilityIdentifier("openai-speaking-rate")
+                    Text(String(format: L10n.t("%.2fx"), vm.settings.openAISpeakingRate))
                         .monospacedDigit()
                 }
             }
@@ -179,7 +224,7 @@ struct SettingsView: View {
         // `tts-provider-*` (UITests query both identifiers independently).
         VStack(alignment: .leading, spacing: 4) {
             Button {
-                vm.settings.selectedProviderID = id
+                vm.selectTTSProvider(id)
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: vm.settings.selectedProviderID == id
@@ -212,37 +257,14 @@ struct SettingsView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private var googleKeyField: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(L10n.t("API Key"))
-                Spacer()
-                if showGoogleKey {
-                    TextField(L10n.t("Enter key"), text: $googleKeyInput)
-                        .multilineTextAlignment(.trailing)
-                        .textContentType(.password)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .onSubmit { saveGoogleKey() }
-                } else {
-                    SecureField(L10n.t("Enter key"), text: $googleKeyInput)
-                        .multilineTextAlignment(.trailing)
-                        .onSubmit { saveGoogleKey() }
-                }
-                Button { showGoogleKey.toggle() } label: {
-                    Image(systemName: showGoogleKey ? "eye.slash" : "eye")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            NavigationLink {
-                GoogleAPIKeyHelpView()
-            } label: {
-                Label(L10n.t("How to get a Google API key"), systemImage: "questionmark.circle")
-                    .font(.footnote)
-            }
-            .accessibilityIdentifier("google-api-key-help-link")
+    private func manageAPIKeyButton(_ provider: APIKeyProvider) -> some View {
+        Button {
+            managedAPIKeyProvider = provider
+        } label: {
+            Label(L10n.t(provider.manageTitleKey), systemImage: "key")
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         }
-        .onChange(of: googleKeyInput) { _, _ in saveGoogleKey() }
+        .accessibilityIdentifier("\(provider.rawValue)-manage-api-key")
     }
 
     private var testButton: some View {
@@ -308,8 +330,11 @@ struct SettingsView: View {
             }
         } header: {
             Text(L10n.t("Language"))
+                .accessibilityIdentifier("language-settings-section")
         }
-        .accessibilityIdentifier("language-settings-section")
+        // Do NOT put accessibilityIdentifier on the Section itself — SwiftUI
+        // propagates it onto children (multiple matches → swipe fails in
+        // ScreenshotCaptureTests), same class of bug as provider-settings-section.
     }
 
     // MARK: - Character voices navigation
@@ -469,8 +494,9 @@ struct SettingsView: View {
     private var cacheSection: some View {
         Section {
             LabeledContent {
-                Text(fmtKB(vm.cache.sizeBytes, vm.settings.cacheMaxMB * 1024))
+                Text(fmtKB(cacheSizeBytes, vm.settings.cacheMaxMB * 1024))
                     .foregroundStyle(.secondary)
+                    .onAppear { cacheSizeBytes = vm.cache.sizeBytes }
             } label: {
                 SettingLabelWithInfo(
                     labelKey: "Cache Size",
@@ -480,28 +506,17 @@ struct SettingsView: View {
             }
             Button(L10n.t("Clear Cache"), role: .destructive) {
                 vm.cache.clear()
+                cacheSizeBytes = vm.cache.sizeBytes
             }
         } header: {
             Text(L10n.t("Cache"))
         }
     }
 
-    // MARK: - Demo + Debug
+    // MARK: - Diagnostics
 
-    private var demoSection: some View {
+    private var diagnosticsSection: some View {
         Section {
-            Toggle(isOn: $vm.settings.demoModeEnabled) {
-                SettingLabelWithInfo(
-                    labelKey: "Demo Mode (no camera)",
-                    infoTitleKey: "setting.info.demo_mode.title",
-                    infoBodyKey: "setting.info.demo_mode.body"
-                )
-            }
-            if vm.settings.demoModeEnabled {
-                Text(L10n.t("Demo mode description"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
             Toggle(isOn: $vm.settings.showDebugOverlay) {
                 SettingLabelWithInfo(
                     labelKey: "Debug Overlay",
@@ -514,52 +529,30 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-        } header: {
-            Text(L10n.t("Demo Mode"))
         }
     }
 
     // MARK: - Helpers
 
-    private func loadKeys() {
-#if DEBUG
-        if vm.screenshotModeEnabled {
-            // Masked fake key for App Store provider screenshot only — never written to Keychain.
-            googleKeyInput = ScreenshotMode.fakeGoogleKeyDisplay
-            return
-        }
-#endif
-        googleKeyInput = (try? vm.keychain.get(.googleAPIKey)) ?? ""
-    }
-
-    private func saveGoogleKey() {
-        guard !googleKeyInput.isEmpty else { return }
-#if DEBUG
-        // Never persist the screenshot fake key.
-        if vm.screenshotModeEnabled || googleKeyInput == ScreenshotMode.fakeGoogleKeyDisplay {
-            return
-        }
-#endif
-        vm.saveAPIKey(googleKeyInput, for: .googleAPIKey)
-    }
-
     private func runTestPhrase() {
         isTesting = true
         testResult = ""
         Task {
+            defer { isTesting = false }
             do {
                 vm.applyAPIKeys()
                 guard let provider = vm.activeTTSProvider else {
                     testResult = String(format: L10n.t("Test failed: %@"),
                                        L10n.t("Provider not configured"))
-                    isTesting = false
                     return
                 }
                 let phrase = L10n.t("Test audio phrase")
+                let rate = provider is OpenAIRealtimeTTSProvider ? vm.settings.openAISpeakingRate : 1.0
                 let data: Data
                 do {
                     data = try await provider.synthesize(text: phrase)
                 } catch {
+                    if provider is OpenAIRealtimeTTSProvider { throw error }
                     let apple = AppleTTSProvider()
                     apple.speakingRateMultiplier = vm.settings.appleSpeakingRate
                     let lang = String(vm.settings.subtitleLanguage.avSpeechLanguage.prefix(2))
@@ -572,17 +565,15 @@ struct SettingsView: View {
                     testResult = String(format: L10n.t("Test OK: %d KB"),
                                         data.count / 1024) + " [Apple fallback]"
                     try await AudioSessionManager.shared.play(data: data)
-                    isTesting = false
                     return
                 }
-                try await AudioSessionManager.shared.play(data: data)
+                try await AudioSessionManager.shared.play(data: data, rate: rate)
                 testResult = String(format: L10n.t("Test OK: %d KB"),
                                     data.count / 1024)
             } catch {
                 testResult = String(format: L10n.t("Test failed: %@"),
-                                    error.localizedDescription)
+                                    speechErrorDescription(error))
             }
-            isTesting = false
         }
     }
 

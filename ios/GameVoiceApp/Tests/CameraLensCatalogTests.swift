@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import GameVoiceApp
 
@@ -60,6 +61,27 @@ final class CameraLensCatalogTests: XCTestCase {
             telephotoFactor: 5
         )
         XCTAssertEqual(opts.last?.label, "5×")
+    }
+
+    func testTelephotoLabelUsesTheWideLensAsOneRatherThanTheFirstLens() {
+        let triple: [AVCaptureDevice.DeviceType] = [.builtInUltraWideCamera, .builtInWideAngleCamera, .builtInTelephotoCamera]
+        for tele in [3.0, 4.0, 5.0] {
+            XCTAssertEqual(CameraLensCatalog.telephotoFactor(lenses: triple, switchPoints: [2, tele * 2]), tele)
+        }
+        XCTAssertEqual(CameraLensCatalog.telephotoFactor(lenses: Array(triple.dropFirst()), switchPoints: [2.5]), 2.5)
+        XCTAssertNil(CameraLensCatalog.telephotoFactor(lenses: triple, switchPoints: []))
+        XCTAssertNil(CameraLensCatalog.telephotoFactor(lenses: Array(triple.dropLast()), switchPoints: [2]))
+    }
+
+    func testRejectedSwitchKeepsPreviousLens() {
+        let service = CameraService()
+        let result = expectation(description: "Switch without running camera rejected")
+        service.switchLens(.telephoto) { switched in
+            XCTAssertFalse(switched)
+            XCTAssertEqual(service.currentLens, .wide)
+            result.fulfill()
+        }
+        wait(for: [result], timeout: 3)
     }
 
     func testDeviceTypeRoundTrip() {

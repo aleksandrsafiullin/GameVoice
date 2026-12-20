@@ -286,10 +286,25 @@ public final class VoiceMapping: @unchecked Sendable {
                 for name in names { tbl[normalizeCharacterName(name)] = assignment }
             }
             return VoiceMapping(narrator: GTAVIPreset.googleNarrator, initialTable: tbl, activeProviderID: "google_cloud")
+        case .openAI:
+            let assignments: [([String], OpenAIRealtimeVoice, String)] = [
+                (GTAVIPreset.luciaNames, .marin, "Lucia"),
+                (GTAVIPreset.jasonNames, .cedar, "Jason")
+            ]
+            var table: [String: VoiceAssignment] = [:]
+            for (names, voice, label) in assignments {
+                let assignment = VoiceAssignment(from: voice.catalogVoice(languageCode: ""), label: label)
+                for name in names { table[normalizeCharacterName(name)] = assignment }
+            }
+            let narrator = VoiceAssignment(from: OpenAIRealtimeVoice.marin.catalogVoice(languageCode: ""), label: "Narrator")
+            return VoiceMapping(narrator: narrator, initialTable: table, activeProviderID: providerID.rawValue)
         }
     }
 
     public static func gtaVIPreset(from voices: [CatalogVoice], providerID: String) -> VoiceMapping {
+        if providerID == TTSProviderID.openAI.rawValue {
+            return gtaVIPreset(providerID: .openAI)
+        }
         let preset = VoiceCatalogSort.gtaPreset(voices: voices)
         var tbl: [String: VoiceAssignment] = [:]
         if let lucia = preset.lucia {

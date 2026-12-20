@@ -62,12 +62,14 @@ extension AppViewModel {
             return ("default", settings.subtitleLanguage.avSpeechLanguage)
         case .googleCloud:
             return (settings.googleVoiceID, settings.subtitleLanguage.googleLanguageCode)
+        case .openAI:
+            return (OpenAIRealtimeVoice.marin.rawValue, settings.subtitleLanguage.avSpeechLanguage)
         }
     }
 
     func languageCode(for providerID: TTSProviderID, lang: SubtitleLanguage) -> String {
         switch providerID {
-        case .apple: return lang.avSpeechLanguage
+        case .apple, .openAI: return lang.avSpeechLanguage
         case .googleCloud: return lang.googleLanguageCode
         }
     }
@@ -184,6 +186,8 @@ extension AppViewModel {
             )
             clone.apiKey = p.apiKey
             return clone
+        case let p as OpenAIRealtimeTTSProvider:
+            return p.usingVoice(OpenAIRealtimeVoice(rawValue: voiceID) ?? .marin)
         default:
             return provider
         }
@@ -198,6 +202,8 @@ extension AppViewModel {
     func saveVoiceMapping() {
         persistVoiceMappingOnly()
         rebuildVoiceProviders()
+        // Assignments mutate the mapping in place, so its @Published reference does not fire.
+        objectWillChange.send()
     }
 
     /// Installed Apple voices for the current subtitle language (for UI picker).
@@ -224,6 +230,7 @@ extension AppViewModel {
         switch providerID {
         case .apple: return makeAppleCatalog()
         case .googleCloud: return makeGoogleCatalog()
+        case .openAI: return OpenAIRealtimeVoiceCatalog(isConfigured: keychain.has(.openAIAPIKey))
         }
     }
 
@@ -232,6 +239,7 @@ extension AppViewModel {
         if let key = try? keychain.get(.googleAPIKey), !key.isEmpty {
             ids.append(.googleCloud)
         }
+        if keychain.has(.openAIAPIKey) { ids.append(.openAI) }
         return ids
     }
 
@@ -245,14 +253,19 @@ extension AppViewModel {
     /// auto-assign missing characters (best tier for subtitle language + gender),
     /// and refresh Settings default cloud voice IDs.
     func switchActiveProvider() async {
+        guard settings.setupStep == .complete else { return }
         let pid = settings.selectedProviderID
         let missing = voiceMapping.activateProvider(pid.rawValue)
         let code = languageCode(for: pid, lang: settings.subtitleLanguage)
         let voices = (try? await catalog(for: pid).voices(languageCode: code)) ?? []
+        guard settings.setupStep == .complete, settings.selectedProviderID == pid,
+              voiceMapping.activeProviderID == pid.rawValue,
+              languageCode(for: pid, lang: settings.subtitleLanguage) == code else { return }
 
         // Narrator must belong to the active provider.
-        if voiceMapping.narrator.providerID != pid.rawValue
-            || voiceMapping.narrator.voiceID == "default" {
+        let needsDefaultNarrator = voiceMapping.narrator.providerID != pid.rawValue
+            || voiceMapping.narrator.voiceID == "default"
+        if needsDefaultNarrator {
             if let best = VoiceCatalogSort.best(in: voices, preferring: .female) {
                 voiceMapping.narrator = VoiceAssignment(from: best, label: "Narrator")
             } else {
@@ -280,7 +293,8 @@ extension AppViewModel {
             } else {
                 preset = VoiceMapping.gtaVIPreset(providerID: pid)
             }
-            if let slice = preset.snapshot().providers[pid.rawValue] {
+            if var slice = preset.snapshot().providers[pid.rawValue] {
+                if !needsDefaultNarrator { slice.narrator = voiceMapping.narrator }
                 voiceMapping.replaceActiveSlice(slice)
             }
         }
@@ -337,14 +351,11 @@ extension AppViewModel {
 
     /// Re-filter assignments when subtitle language changes; auto-replace mismatched voices.
     func reassignVoicesForCurrentLanguage() async {
+        guard settings.setupStep == .complete else { return }
         let lang = settings.subtitleLanguage
         var byProvider: [String: [CatalogVoice]] = [:]
         for id in configuredProviderIDs() {
-            let code: String
-            switch id {
-            case .apple: code = lang.avSpeechLanguage
-            case .googleCloud: code = lang.googleLanguageCode
-            }
+            let code = languageCode(for: id, lang: lang)
             if let voices = try? await catalog(for: id).voices(languageCode: code) {
                 byProvider[id.rawValue] = voices
             }
@@ -356,6 +367,9 @@ extension AppViewModel {
             byProvider[active.rawValue] = (try? await catalog(for: active).voices(languageCode: code)) ?? []
         }
 
+        // A catalog request from Settings can finish after the wizard reopened.
+        guard settings.setupStep == .complete, settings.subtitleLanguage == lang,
+              settings.selectedProviderID == active else { return }
         let result = VoiceLanguageReassigner.reassign(
             mapping: voiceMapping,
             voicesByProvider: byProvider,

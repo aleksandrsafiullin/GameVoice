@@ -2,24 +2,18 @@ import SwiftUI
 import StoreKit
 
 struct TipJarView: View {
-    @EnvironmentObject var vm: AppViewModel
+    @ObservedObject var store: TipStore
     @ObservedObject private var adFree = AdFreeEntitlement.shared
     @State private var showThankYou = false
 
-    private var store: TipStore { vm.tipStore }
-
     var body: some View {
         List {
-            if let badge = store.badgeEmoji {
+            if let badge = store.badgeProductID {
                 Section {
                     HStack {
-                        Text(badge).font(.largeTitle)
-                        VStack(alignment: .leading) {
-                            Text(L10n.t("Thank you for your support!"))
-                                .fontWeight(.semibold)
-                            Text(String(format: L10n.t("You got the %@ badge"), badge))
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
+                        TipArtwork(tip: badge, size: 44)
+                        Text(L10n.t("Thank you for your support!"))
+                            .fontWeight(.semibold)
                     }
                     .padding(.vertical, 4)
                 }
@@ -35,6 +29,9 @@ struct TipJarView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                Text(L10n.t("Each level is a one-time purchase."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
 
                 if store.isLoading {
                     HStack {
@@ -97,7 +94,7 @@ struct TipJarView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await store.loadProducts() }
         .sheet(isPresented: $showThankYou) {
-            ThankYouView(product: store.thankYouProduct, badge: store.badgeEmoji)
+            ThankYouView(product: store.thankYouProduct, badge: store.badgeProductID)
         }
         .onChange(of: store.thankYouProduct) { _, new in
             if new != nil { showThankYou = true }
@@ -106,17 +103,25 @@ struct TipJarView: View {
 
     private func tipRow(_ product: Product) -> some View {
         HStack {
-            Text(TipProductID(rawValue: product.id)?.badgeEmoji ?? "💙").font(.title2)
+            TipArtwork(tip: TipProductID(rawValue: product.id), size: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(product.displayName).fontWeight(.medium)
                 Text(product.description).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button(product.displayPrice) {
-                Task { await store.purchase(product) }
+            if let tip = TipProductID(rawValue: product.id), adFree.ownedTips?.contains(tip) == true {
+                Text(L10n.t("Purchased"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Button(product.displayPrice) {
+                    Task { await store.purchase(product) }
+                }
+                .accessibilityIdentifier("tip-price-\(product.id)")
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(!adFree.isLoaded || store.isPurchasing)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
         }
         .padding(.vertical, 2)
     }
@@ -124,12 +129,12 @@ struct TipJarView: View {
 
 struct ThankYouView: View {
     let product: Product?
-    let badge: String?
+    let badge: TipProductID?
     @Environment(\.dismiss) var dismiss
 
     var body: some View {
         VStack(spacing: 24) {
-            Text(badge ?? "💙").font(.system(size: 72))
+            TipArtwork(tip: product.flatMap { TipProductID(rawValue: $0.id) } ?? badge, size: 88)
             Text(L10n.t("Huge Thank You!")).font(.largeTitle.bold())
             if let p = product { Text(p.displayName).foregroundStyle(.secondary) }
             Text(L10n.t("Your support helps develop the app."))
@@ -144,9 +149,41 @@ struct ThankYouView: View {
     }
 }
 
+struct TipArtwork: View {
+    let tip: TipProductID?
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let tip {
+                Image(tip.artworkName)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(.rect(cornerRadius: size * 0.21))
+            } else {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: size * 0.45))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+extension TipProductID {
+    var artworkName: String {
+        switch self {
+        case .small: "TipSmall"
+        case .medium: "TipMedium"
+        case .large: "TipLarge"
+        case .huge: "TipHuge"
+        }
+    }
+}
+
 #Preview {
     NavigationStack {
-        TipJarView()
-            .environmentObject(AppViewModel())
+        TipJarView(store: TipStore())
     }
 }

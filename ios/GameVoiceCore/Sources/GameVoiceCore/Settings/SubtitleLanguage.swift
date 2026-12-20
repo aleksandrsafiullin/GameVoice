@@ -48,6 +48,26 @@ public enum SubtitleLanguage: String, Codable, CaseIterable, Identifiable {
 
     public var isRTL: Bool { self == .arabic }
 
+    /// Speech preview follows the selected subtitles, even when the menus
+    /// use a different language.
+    public var sampleLine: String {
+        switch self {
+        case .russian: return "Я буду читать игровые субтитры вслух."
+        case .english: return "I'll read the game subtitles aloud."
+        case .french: return "Je lirai les sous-titres du jeu à voix haute."
+        case .german: return "Ich lese die Untertitel im Spiel vor."
+        case .italian: return "Leggerò i sottotitoli del gioco ad alta voce."
+        case .spanishSpain, .spanishMexico: return "Leeré en voz alta los subtítulos del juego."
+        case .portugueseBrazil: return "Vou ler as legendas do jogo em voz alta."
+        case .polish: return "Będę czytać napisy w grze na głos."
+        case .japanese: return "ゲームの字幕を読み上げます。"
+        case .korean: return "게임 자막을 소리 내어 읽어 드릴게요."
+        case .chineseSimplified: return "我会为你朗读游戏字幕。"
+        case .chineseTraditional: return "我會為你朗讀遊戲字幕。"
+        case .arabic: return "سأقرأ ترجمة اللعبة بصوت عالٍ."
+        }
+    }
+
     /// Preferred Vision language tag (may be unavailable on device — use candidates).
     public var visionLanguage: String { visionLanguageCandidates[0] }
 

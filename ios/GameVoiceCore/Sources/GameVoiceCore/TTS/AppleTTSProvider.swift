@@ -104,6 +104,10 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
     // MARK: - Synthesize via write() with AVAudioFile
 
     public func synthesize(text: String) async throws -> Data {
+        let spokenText = speechSynthesisText(text)
+        guard !spokenText.isEmpty else {
+            throw TTSError.synthesisError("No text to synthesize")
+        }
         guard selectedVoice != nil else {
             throw TTSError.notConfigured("No voice for selected language")
         }
@@ -143,7 +147,7 @@ public final class AppleTTSProvider: NSObject, TTSProvider, AVSpeechSynthesizerD
             self.tempFileURL = url
             self.audioFile = nil
 
-            let utterance = AVSpeechUtterance(string: text)
+            let utterance = AVSpeechUtterance(string: spokenText)
             utterance.voice = self.selectedVoice
             utterance.rate = AppleSpeechRate.utteranceRate(
                 multiplier: self.speakingRateMultiplier,

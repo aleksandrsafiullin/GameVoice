@@ -6,21 +6,13 @@ import Foundation
 public enum TTSProviderID: String, CaseIterable, Codable {
     case apple       = "apple"
     case googleCloud = "google_cloud"
+    case openAI      = "openai"
 
     /// Unknown / removed legacy provider IDs decode as `.apple` so old settings migrate safely.
     public init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
         let raw = try c.decode(String.self)
-        switch raw {
-        case TTSProviderID.apple.rawValue:
-            self = .apple
-        case TTSProviderID.googleCloud.rawValue:
-            self = .googleCloud
-        case "azure_neural": // legacy removed provider → Apple
-            self = .apple
-        default:
-            self = .apple
-        }
+        self = TTSProviderID(rawValue: raw) ?? .apple
     }
 }
 
@@ -32,12 +24,15 @@ public final class TTSRegistry {
         self.http = http
     }
 
-    /// All available providers in display order.
-    public lazy var allProviders: [any TTSProvider] = [
+    private lazy var systemProviders: [any TTSProvider] = [
         AppleTTSProvider(),
-        GoogleCloudTTSProvider(http: http),
-        // Register new providers here
+        GoogleCloudTTSProvider(http: http)
     ]
+
+    public var openAIProvider = OpenAIRealtimeTTSProvider()
+
+    /// All available providers in display order.
+    public var allProviders: [any TTSProvider] { systemProviders + [openAIProvider] }
 
     public func provider(for id: TTSProviderID) -> (any TTSProvider)? {
         allProviders.first { $0.info.id == id.rawValue }

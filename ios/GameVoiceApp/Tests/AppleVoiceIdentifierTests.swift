@@ -11,6 +11,16 @@ final class AppleVoiceIdentifierTests: XCTestCase {
         AppleTTSProvider.installedVoices(languagePrefix: "en")
     }
 
+    func testSetupPrefersAnOrdinaryReadingVoiceWithoutRemovingOtherChoices() async throws {
+        let catalog = try await AppleVoiceCatalog().voices(languageCode: "en-US")
+        let ordered = SetupVoiceOrder.ranked(catalog, language: "en-US")
+        XCTAssertEqual(Set(ordered), Set(catalog))
+        let first = try XCTUnwrap(ordered.first)
+        let installed = try XCTUnwrap(AVSpeechSynthesisVoice(identifier: first.identifier))
+        XCTAssertFalse(installed.voiceTraits.contains(.isNoveltyVoice))
+        XCTAssertTrue(installed.language.hasPrefix("en"))
+    }
+
     func testSelectVoice_honorsConcreteIdentifier() throws {
         let voices = englishVoices()
         XCTAssertFalse(voices.isEmpty, "en voices must be installed on CI simulator")

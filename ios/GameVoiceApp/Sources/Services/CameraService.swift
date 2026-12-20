@@ -109,14 +109,14 @@ final class CameraService: NSObject {
     }
 
     private func startSession(completion: @escaping (CameraStartOutcome) -> Void) {
-        // Prefer reporting success if a live session / preview already exists.
-        if isSessionRunning, captureSession?.isRunning == true {
-            log.debug("Session already running — skipping start")
-            DispatchQueue.main.async { completion(.started) }
-            return
-        }
         sessionQueue.async { [weak self] in
             guard let self else { return }
+            // Check on the same queue as stop(). Re-entering setup can queue
+            // a new start while the previous session is still shutting down.
+            if self.isSessionRunning, self.captureSession?.isRunning == true {
+                DispatchQueue.main.async { completion(.started) }
+                return
+            }
             self.buildAndStartSession(completion: completion)
         }
     }
@@ -346,26 +346,20 @@ final class CameraService: NSObject {
     }
 
     /// Switch back-camera lens without tearing down the capture session / OCR pipeline.
-    func switchLens(_ kind: CameraLensKind, completion: ((Bool) -> Void)? = nil) {
-        currentLens = kind
+    func switchLens(_ kind: CameraLensKind, completion: @escaping (Bool) -> Void) {
         sessionQueue.async { [weak self] in
-            guard let self else {
-                DispatchQueue.main.async { completion?(false) }
-                return
-            }
-            guard let session = self.captureSession else {
-                // Session not started yet — preferred lens is already set for buildAndStartSession.
-                DispatchQueue.main.async { completion?(true) }
+            guard let self, let session = self.captureSession, session.isRunning else {
+                DispatchQueue.main.async { completion(false) }
                 return
             }
             let type = CameraLensCatalog.deviceType(for: kind)
             guard let device = AVCaptureDevice.default(type, for: .video, position: .back) else {
                 log.error("Lens unavailable: \(kind.rawValue)")
-                DispatchQueue.main.async { completion?(false) }
+                DispatchQueue.main.async { completion(false) }
                 return
             }
             guard let newInput = try? AVCaptureDeviceInput(device: device) else {
-                DispatchQueue.main.async { completion?(false) }
+                DispatchQueue.main.async { completion(false) }
                 return
             }
             session.beginConfiguration()
@@ -375,20 +369,20 @@ final class CameraService: NSObject {
             guard session.canAddInput(newInput) else {
                 if let old = self.videoInput { session.addInput(old) }
                 session.commitConfiguration()
-                DispatchQueue.main.async { completion?(false) }
+                DispatchQueue.main.async { completion(false) }
                 return
             }
             session.addInput(newInput)
             self.videoInput = newInput
             self.captureDevice = device
-            self.currentLens = kind
             session.commitConfiguration()
+            self.currentLens = kind
             log.info("Switched lens → \(kind.rawValue) (\(device.localizedName))")
             DispatchQueue.main.async {
                 if let preview = self.previewLayer, let output = self.videoOutput {
                     self.installRotationCoordinator(device: device, preview: preview, output: output)
                 }
-                completion?(true)
+                completion(true)
             }
         }
     }
@@ -400,6 +394,7 @@ final class CameraService: NSObject {
     func stop() {
         sessionQueue.async { [weak self] in
             guard let self, self.isSessionRunning else { return }
+            self.pendingCallback = nil
             self.rotationObservations.forEach { $0.invalidate() }
             self.rotationObservations.removeAll()
             self.rotationCoordinator = nil

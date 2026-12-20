@@ -9,12 +9,15 @@ final class SettingsLanguageUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments += ["-UITestMode", "YES"]
         app.launchEnvironment["UITEST_MODE"] = "YES"
+    }
+
+    private func launchApp() {
         app.launch()
 
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allow = springboard.buttons["Allow"]
-        if allow.waitForExistence(timeout: 1.5) {
-            allow.tap()
+        let denyCamera = springboard.alerts.buttons["Don’t Allow"].firstMatch
+        if denyCamera.waitForExistence(timeout: 1.5) {
+            denyCamera.tap()
         }
 
         let flag = app.descendants(matching: .any)["uitest-mode-flag"]
@@ -22,6 +25,7 @@ final class SettingsLanguageUITests: XCTestCase {
     }
 
     func testChangingInterfaceLanguageKeepsSettingsPresented() throws {
+        launchApp()
         let settingsButton = app.buttons["settings-button"]
         XCTAssertTrue(settingsButton.waitForExistence(timeout: 5))
         settingsButton.tap()
@@ -112,5 +116,46 @@ final class SettingsLanguageUITests: XCTestCase {
             changed,
             "Settings labels did not refresh after language change (still '\(done.label)')"
         )
+    }
+
+    func testArabicToEnglishMirrorsSettingsWithoutDismissing() {
+        app.launchArguments += ["-AppUILanguage", "ar"]
+        launchApp()
+
+        let settings = app.buttons["settings-button"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
+
+        let done = app.buttons["settings-done-button"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertLessThan(done.frame.midX, app.frame.midX, "Arabic Done should be on the left")
+
+        let picker = app.descendants(matching: .any)["interface-language-picker"].firstMatch
+        for _ in 0..<8 where !picker.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(picker.isHittable)
+        XCTAssertLessThan(picker.frame.midX, app.frame.midX, "Arabic picker should be on the left")
+        picker.tap()
+
+        let english = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@ OR label == %@", "ui-lang-en", "English"))
+            .firstMatch
+        XCTAssertTrue(english.waitForExistence(timeout: 5))
+        english.tap()
+
+        let mirrored = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            done.exists && done.label == "Done" && done.frame.midX > self.app.frame.midX
+        }, object: nil)
+        wait(for: [mirrored], timeout: 8)
+        XCTAssertTrue(app.descendants(matching: .any)["settings-screen"].firstMatch.exists)
+
+        // The rebuilt form may scroll to the start. Revisit the same row to check
+        // that the form itself flipped as well as the navigation bar.
+        for _ in 0..<8 where !picker.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(picker.isHittable)
+        XCTAssertGreaterThan(picker.frame.midX, app.frame.midX, "English picker should be on the right")
     }
 }

@@ -15,13 +15,11 @@ final class ScreenshotModeTests: XCTestCase {
         XCTAssertEqual(mapping.activeProviderID, "apple")
     }
 
-    func testApplyLaunchOverridesForcesDemoAppleNoDebug() {
+    func testApplyLaunchOverridesForcesAppleAndDisablesDebugOverlay() {
         var settings = AppSettings()
-        settings.demoModeEnabled = false
         settings.showDebugOverlay = true
         settings.selectedProviderID = .googleCloud
         ScreenshotMode.applyLaunchOverrides(to: &settings)
-        XCTAssertTrue(settings.demoModeEnabled)
         XCTAssertFalse(settings.showDebugOverlay)
         XCTAssertEqual(settings.selectedProviderID, .apple)
     }

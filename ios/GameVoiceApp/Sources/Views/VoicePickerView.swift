@@ -17,6 +17,7 @@ struct VoicePickerView: View {
     @State private var previewingID: String? = nil
     @State private var isLoading = false
     @State private var loadError: String? = nil
+    @State private var previewError: String? = nil
     @State private var showDownloadHelp = false
 
     /// Always the global Settings provider — no in-picker switch.
@@ -32,22 +33,27 @@ struct VoicePickerView: View {
                 }
             }
 
-            Section {
-                // Plain All / Male / Female — no title label (avoids truncation).
-                Picker(selection: $filter) {
-                    Text(L10n.t("All")).tag(VoiceCatalogSort.GenderFilter.all)
-                    Text(L10n.t("Male")).tag(VoiceCatalogSort.GenderFilter.male)
-                    Text(L10n.t("Female")).tag(VoiceCatalogSort.GenderFilter.female)
-                } label: {
-                    EmptyView()
+            if providerID != .openAI {
+                Section {
+                    // Plain All / Male / Female — no title label (avoids truncation).
+                    Picker(selection: $filter) {
+                        Text(L10n.t("All")).tag(VoiceCatalogSort.GenderFilter.all)
+                        Text(L10n.t("Male")).tag(VoiceCatalogSort.GenderFilter.male)
+                        Text(L10n.t("Female")).tag(VoiceCatalogSort.GenderFilter.female)
+                    } label: {
+                        EmptyView()
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                    .accessibilityIdentifier("voice-gender-filter")
                 }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-                .accessibilityIdentifier("voice-gender-filter")
             }
 
             Section {
+                if let previewError, providerID == .openAI {
+                    Text(previewError).foregroundStyle(.red).font(.caption)
+                }
                 if isLoading {
                     HStack {
                         ProgressView()
@@ -95,42 +101,53 @@ struct VoicePickerView: View {
     }
 
     private var displayedVoices: [CatalogVoice] {
-        VoiceCatalogSort.filter(voices, by: filter)
+        providerID == .openAI ? voices : VoiceCatalogSort.filter(voices, by: filter)
     }
 
     private func voiceRow(_ voice: CatalogVoice) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: genderIcon(voice.gender))
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(voice.name)
-                    .fontWeight(voice.identifier == selectedID ? .semibold : .regular)
-                Text(qualityBadge(voice.qualityRank))
-                    .font(.caption2)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .background(Color.secondary.opacity(0.15))
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
+        let isSelected = voice.identifier == selectedID
+        return HStack(spacing: 10) {
+            Button {
+                onSelect(voice)
+                dismiss()
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: genderIcon(voice.gender))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 18)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(voice.name)
+                            .fontWeight(isSelected ? .semibold : .regular)
+                        if providerID != .openAI {
+                            Text(qualityBadge(voice.qualityRank))
+                                .font(.caption2)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(Color.secondary.opacity(0.15))
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .foregroundStyle(.tint)
+                    }
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            Spacer()
+            .buttonStyle(.plain)
+            .accessibilityLabel(voice.name)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityIdentifier("voice-option-\(voice.identifier)")
+
             Button(L10n.t("Preview")) {
                 preview(voice)
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
-            .disabled(previewingID == voice.identifier)
-
-            if voice.identifier == selectedID {
-                Image(systemName: "checkmark")
-                    .foregroundStyle(.tint)
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            onSelect(voice)
-            dismiss()
+            .disabled(previewingID != nil)
+            .accessibilityIdentifier("voice-preview-\(voice.identifier)")
         }
     }
 
@@ -169,6 +186,7 @@ struct VoicePickerView: View {
 
     private func preview(_ voice: CatalogVoice) {
         previewingID = voice.identifier
+        previewError = nil
         Task {
             do {
                 let data: Data
@@ -189,19 +207,25 @@ struct VoicePickerView: View {
                     )
                     p.apiKey = try? vm.keychain.get(.googleAPIKey)
                     data = try await p.synthesize(text: voice.name)
+                case TTSProviderID.openAI.rawValue:
+                    let provider = vm.makeOpenAIProvider(voice: OpenAIRealtimeVoice(rawValue: voice.identifier) ?? .marin)
+                    data = try await provider.synthesize(text: L10n.t("Test audio phrase"))
                 default:
                     previewingID = nil
                     return
                 }
-                try await AudioSessionManager.shared.play(data: data)
+                let rate = voice.providerID == TTSProviderID.openAI.rawValue ? vm.settings.openAISpeakingRate : 1.0
+                try await AudioSessionManager.shared.play(data: data, rate: rate)
             } catch {
                 await MainActor.run {
+                    let detail = speechErrorDescription(error)
                     vm.statsTracker.record(PipelineEvent(
                         kind: .error, text: voice.name,
-                        detail: "Preview failed: \(error.localizedDescription)"
+                        detail: "Preview failed: \(detail)"
                     ))
                     vm.statusMessage = String(format: L10n.t("TTS Error: %@"),
-                                              error.localizedDescription)
+                                              detail)
+                    if voice.providerID == TTSProviderID.openAI.rawValue { previewError = detail }
                 }
             }
             previewingID = nil

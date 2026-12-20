@@ -49,6 +49,30 @@ final class SpeakerParserTests: XCTestCase {
         XCTAssertEqual(r.text, "Добро пожаловать.")
     }
 
+    func testSpeakerNameJoinersSurviveOCRCleaning() {
+        let names = ["D'Angelo", "O’Neill", "O‘Neill", "OʼNeill", "O＇Neill", "Jean-Luc", "Jean‐Luc", "Jean‑Luc"]
+        for name in names {
+            let lines = parseSubtitleLines("\(name): Follow me.", requireCyrillic: false)
+            XCTAssertEqual(lines, [ParsedSubtitle(speaker: name, text: "Follow me.")])
+        }
+    }
+
+    func testApostropheSeparatesSpeakerFromDialogue() throws {
+        let lines = parseSubtitleLines(
+            "Jason: Get in the car.\nD'Angelo: Don't start without me.",
+            requireCyrillic: false
+        )
+        XCTAssertEqual(lines.count, 2)
+        let parsed = try XCTUnwrap(lines.last)
+        XCTAssertEqual(parsed.speaker, "D'Angelo")
+        XCTAssertEqual(parsed.text, "Don't start without me.")
+
+        let mapping = VoiceMapping.gtaVIPreset(providerID: .apple)
+        let voice = VoiceAssignment(providerID: "apple", voiceID: "dangelo", displayName: "D’Angelo")
+        mapping.setAssignment(voice, for: "D'Angelo")
+        XCTAssertEqual(mapping.assignment(for: parsed.speaker), voice)
+    }
+
     // MARK: - Negative: should NOT detect a speaker
 
     func testTimeNotSpeaker() {
@@ -92,6 +116,14 @@ final class SpeakerParserTests: XCTestCase {
     func testPurePunctuationLabel() {
         let r = parseSubtitle("--- : какой-то текст здесь")
         XCTAssertNil(r.speaker)
+    }
+
+    func testJoinersMustBeBetweenLetters() {
+        for invalid in ["'Jason", "Jason’", "D''Angelo", "Jean--Luc", "Jean-", "Jean-L2"] {
+            XCTAssertFalse(isPlausibleSpeakerName(invalid), invalid)
+            let raw = "\(invalid): Follow me."
+            XCTAssertEqual(parseSubtitle(raw), ParsedSubtitle(speaker: nil, text: raw))
+        }
     }
 
     func testDigitOnlyLabel() {

@@ -73,6 +73,51 @@ final class QueueTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(droppedTexts.count, 1)
     }
 
+    func testNaturalPolicyKeepsActiveSubtitleContinuationAcrossAgeAndReplacement() async {
+        let prefixStarted = expectation(description: "Prefix started")
+        let tailFinished = expectation(description: "Continuation finished")
+        let nextFinished = expectation(description: "Next subtitle finished")
+        let (releasePrefix, release) = AsyncStream<Void>.makeStream()
+        var callbacks = SpeechQueueCallbacks()
+        callbacks.onDone = { item in
+            if item.text == "tail" { tailFinished.fulfill() }
+            if item.text == "next" { nextFinished.fulfill() }
+        }
+        let manager = SpeechQueueManager(
+            dropPolicy: .natural,
+            maxQueueSize: 1,
+            maxAgeSec: 3,
+            speak: { item in
+                if item.text == "prefix" {
+                    prefixStarted.fulfill()
+                    for await _ in releasePrefix { break }
+                }
+            },
+            callbacks: callbacks
+        )
+        manager.start()
+        defer {
+            release.finish()
+            manager.stop()
+        }
+
+        let subtitleID = UUID()
+        manager.enqueue(SpeechItem(text: "prefix", subtitleID: subtitleID))
+        await fulfillment(of: [prefixStarted], timeout: 2)
+        manager.enqueue(SpeechItem(text: "obsolete"))
+        manager.enqueue(SpeechItem(
+            text: "tail",
+            enqueuedAt: ProcessInfo.processInfo.systemUptime - 10,
+            subtitleID: subtitleID
+        ))
+        manager.dropPending()
+        XCTAssertEqual(manager.queueDepth, 1)
+        manager.enqueue(SpeechItem(text: "next"))
+        release.finish()
+
+        await fulfillment(of: [tailFinished, nextFinished], timeout: 2, enforceOrder: true)
+    }
+
     func testFastPolicyInterrupts() async {
         var cancelCalled = false
         var spokenItems: [String] = []
@@ -96,6 +141,34 @@ final class QueueTests: XCTestCase {
 
         try? await Task.sleep(nanoseconds: 200_000_000)
         XCTAssertTrue(cancelCalled, "Fast policy should call cancel")
+    }
+
+    func testFastPolicyCancelsActiveStreamingSpeechBeforeStartingNewest() async {
+        let started = expectation(description: "Old speech started")
+        let interrupted = expectation(description: "Old speech cancelled")
+        let newest = expectation(description: "Newest speech finished")
+        var callbacks = SpeechQueueCallbacks()
+        callbacks.onDone = { item in
+            if item.text == "newest" { newest.fulfill() }
+        }
+        let manager = SpeechQueueManager(dropPolicy: .fast, speak: { item in
+            if item.text == "old" {
+                started.fulfill()
+                do {
+                    try await Task.sleep(for: .seconds(60))
+                } catch {
+                    interrupted.fulfill()
+                    throw error
+                }
+            }
+        }, callbacks: callbacks)
+        manager.start()
+        defer { manager.stop() }
+
+        manager.enqueue(SpeechItem(text: "old"))
+        await fulfillment(of: [started], timeout: 2)
+        manager.enqueue(SpeechItem(text: "newest"))
+        await fulfillment(of: [interrupted, newest], timeout: 2, enforceOrder: true)
     }
 
     // MARK: - Stale item drop

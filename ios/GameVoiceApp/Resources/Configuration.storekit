@@ -12,20 +12,20 @@
       "introductoryOffer" : null,
       "localizations" : [
         {
-          "description" : "Support the developer with a coffee",
+          "description" : "One-time support. Removes all ads.",
           "displayName" : "Small Tip",
           "locale" : "en_US"
         },
         {
-          "description" : "Поддержите разработчика кофе",
+          "description" : "Разовая поддержка. Отключает всю рекламу.",
           "displayName" : "Маленькая благодарность",
           "locale" : "ru_RU"
         }
       ],
-      "productID" : "com.gamevoice.tip.small",
+      "productID" : "com.gamevoice.support.small",
       "referenceName" : "Small Tip",
       "subscriptionGroupID" : "",
-      "type" : "Consumable"
+      "type" : "NonConsumable"
     },
     {
       "displayPrice" : "2.99",
@@ -35,20 +35,20 @@
       "introductoryOffer" : null,
       "localizations" : [
         {
-          "description" : "Support the developer with a meal",
+          "description" : "One-time support. Removes all ads.",
           "displayName" : "Medium Tip",
           "locale" : "en_US"
         },
         {
-          "description" : "Поддержите разработчика обедом",
+          "description" : "Разовая поддержка. Отключает всю рекламу.",
           "displayName" : "Средняя благодарность",
           "locale" : "ru_RU"
         }
       ],
-      "productID" : "com.gamevoice.tip.medium",
+      "productID" : "com.gamevoice.support.medium",
       "referenceName" : "Medium Tip",
       "subscriptionGroupID" : "",
-      "type" : "Consumable"
+      "type" : "NonConsumable"
     },
     {
       "displayPrice" : "4.99",
@@ -58,20 +58,20 @@
       "introductoryOffer" : null,
       "localizations" : [
         {
-          "description" : "Support the developer generously",
+          "description" : "One-time support. Removes all ads.",
           "displayName" : "Large Tip",
           "locale" : "en_US"
         },
         {
-          "description" : "Поддержите разработчика от души",
+          "description" : "Разовая поддержка. Отключает всю рекламу.",
           "displayName" : "Большая благодарность",
           "locale" : "ru_RU"
         }
       ],
-      "productID" : "com.gamevoice.tip.large",
+      "productID" : "com.gamevoice.support.large",
       "referenceName" : "Large Tip",
       "subscriptionGroupID" : "",
-      "type" : "Consumable"
+      "type" : "NonConsumable"
     },
     {
       "displayPrice" : "9.99",
@@ -81,20 +81,20 @@
       "introductoryOffer" : null,
       "localizations" : [
         {
-          "description" : "Huge support for the developer",
+          "description" : "One-time support. Removes all ads.",
           "displayName" : "Huge Tip",
           "locale" : "en_US"
         },
         {
-          "description" : "Огромная поддержка разработчику",
+          "description" : "Разовая поддержка. Отключает всю рекламу.",
           "displayName" : "Огромная благодарность",
           "locale" : "ru_RU"
         }
       ],
-      "productID" : "com.gamevoice.tip.huge",
+      "productID" : "com.gamevoice.support.huge",
       "referenceName" : "Huge Tip",
       "subscriptionGroupID" : "",
-      "type" : "Consumable"
+      "type" : "NonConsumable"
     }
   ],
   "settings" : {

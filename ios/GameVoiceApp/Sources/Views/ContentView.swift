@@ -5,8 +5,11 @@ import GameVoiceCore
 struct ContentView: View {
     @EnvironmentObject var vm: AppViewModel
     @EnvironmentObject var languageStore: AppLanguageStore
+    @ObservedObject private var adFree = AdFreeEntitlement.shared
     @State private var showSettings = false
     @State private var showStats = false
+    @State private var showStatusSummary = false
+    @State private var showFramingHint = false
     /// Bumped on size / orientation change so portrait→landscape→portrait
     /// re-applies frames. Do NOT remount the camera via `.id(size)` — that left
     /// a stale landscape-sized host and shifted portrait UI half off-screen.
@@ -15,19 +18,91 @@ struct ContentView: View {
     @State private var lastLaidOutSize: CGSize = .zero
 
     var body: some View {
-        // Observe selection so L10n.t call sites re-evaluate without remounting.
         let _ = languageStore.selection
+        let step = vm.visibleStep
         NavigationStack {
-            GeometryReader { geo in
-                // Always use live GeometryReader size. Caching a PreferenceKey
-                // measured from a ZStack already framed to the old size stuck at
-                // landscape width after rotate-back, clipping status/caption panels.
-                let size = CGSize(
-                    width: geo.size.width.rounded(),
-                    height: geo.size.height.rounded()
-                )
-                // Bottom-aligned ZStack: HUD keeps intrinsic height (no maxHeight:.infinity
-                // frame that claims the whole screen for hits). Camera never steals taps.
+            Group {
+                if step == .region || step == .complete {
+                    cameraScreen(adjusting: step == .region)
+                } else {
+                    RecognitionSetupView(step: step)
+                        .id(step)
+                }
+            }
+            .navigationTitle(navigationTitle(step))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if step == .complete {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { showStats = true } label: {
+                            Image(systemName: "chart.bar")
+                        }
+                        .accessibilityIdentifier("stats-button")
+                    }
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        if !vm.settings.showDebugOverlay {
+                            Button {
+                                showStatusSummary.toggle()
+                            } label: {
+                                Image(systemName: showStatusSummary ? "info.circle.fill" : "info.circle")
+                            }
+                            .accessibilityLabel(L10n.t(showStatusSummary ? "Hide voice details" : "Show voice details"))
+                            .accessibilityIdentifier("status-summary-toggle")
+                        }
+                        Button { showSettings = true } label: {
+                            Image(systemName: "gearshape")
+                        }
+                        .accessibilityIdentifier("settings-button")
+                    }
+                } else if step != .interfaceLanguage && vm.settings.setupStep != .complete {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(action: vm.previousSetupStep) { Image(systemName: "chevron.backward") }
+                            .disabled(vm.cameraState == .starting || vm.isSwitchingLens)
+                            .accessibilityLabel(L10n.t("setup.back"))
+                            .accessibilityIdentifier("setup-back")
+                    }
+                    if step == .region {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                vm.commitSubtitleRegion(.centered)
+                            } label: {
+                                Image(systemName: "viewfinder")
+                            }
+                            .accessibilityLabel(L10n.t("setup.center"))
+                            .accessibilityIdentifier("setup-center")
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $showSettings) {
+                SettingsView()
+            }
+            .sheet(isPresented: $showStats) {
+                StatsView().environmentObject(vm)
+            }
+            .alert(L10n.t("Lens unavailable"), isPresented: $vm.lensSwitchFailed) {
+                Button(L10n.t("OK"), role: .cancel) {}
+            }
+        }
+    }
+
+    private func navigationTitle(_ step: RecognitionSetupStep) -> String {
+        if step == .complete { return "GameVoice  ·  " + vm.settings.subtitleLanguage.displayName }
+        guard vm.settings.setupStep != .complete,
+              let index = RecognitionSetupStep.allCases.firstIndex(of: step) else { return "GameVoice" }
+        return "GameVoice  ·  " + L10n.format("setup.step", index + 1, RecognitionSetupStep.allCases.count - 1)
+    }
+
+    /// Leave identical space for controls during region selection and capture.
+    /// An ad, caption or voice card must never move the chosen camera crop.
+    private func cameraScreen(adjusting: Bool) -> some View {
+        GeometryReader { geo in
+            let wide = geo.size.width > geo.size.height
+            let bannerHeight: CGFloat = vm.adProvider.isEnabled && adFree.isLoaded && !adFree.isAdFree ? 50 : 0
+            let controlsHeight: CGFloat = (wide ? 88 : 136) + bannerHeight
+            let size = CGSize(width: geo.size.width.rounded(),
+                              height: max(1, geo.size.height.rounded() - controlsHeight))
+            VStack(spacing: 0) {
                 ZStack(alignment: .bottom) {
                     // Same frame as SubtitleRegionOverlay — keep bounds identical for OCR.
                     CameraPreviewContainer()
@@ -38,23 +113,7 @@ struct ContentView: View {
                         .accessibilityIdentifier("camera-preview-host")
                         .accessibilityValue("\(Int(size.width))x\(Int(size.height))#\(layoutEpoch)")
 
-                    if let err = vm.languageError {
-                        VStack {
-                            Text(err)
-                                .font(.caption)
-                                .foregroundStyle(.white)
-                                .padding(8)
-                                .background(Color.red.opacity(0.85))
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                .padding(.horizontal, 16)
-                            Spacer()
-                        }
-                        .padding(.top, 60)
-                        .frame(width: size.width, height: size.height)
-                        .allowsHitTesting(false)
-                    }
-
-                    if vm.settings.showDebugOverlay {
+                    if !adjusting && vm.settings.showDebugOverlay {
                         DebugOverlayView()
                             .frame(width: size.width, height: size.height)
                             .allowsHitTesting(false)
@@ -66,25 +125,32 @@ struct ContentView: View {
                     // the inner roi-hit-target out of the XCUITest tree.
                     SubtitleRegionOverlay()
                         .environmentObject(vm)
+                        .environment(\.layoutDirection, .leftToRight)
                         .frame(width: size.width, height: size.height)
                         .accessibilityElement(children: .contain)
 
-                    VStack(spacing: 0) {
-                        if !vm.settings.showDebugOverlay {
-                            statusSummary
+                    if !adjusting {
+                        VStack(spacing: 0) {
+                            if showStatusSummary && !vm.settings.showDebugOverlay {
+                                statusSummary.allowsHitTesting(false)
+                            } else if showFramingHint && vm.isRunning && vm.lastSubtitle.isEmpty {
+                                Text(L10n.t("capture.check") + "  ·  " + vm.settings.subtitleLanguage.displayName)
+                                    .font(.footnote.weight(.medium))
+                                    .multilineTextAlignment(.center)
+                                    .foregroundStyle(.white)
+                                    .padding(10)
+                                    .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
+                                    .padding(8)
+                                    .accessibilityIdentifier("capture-hint")
+                                    .allowsHitTesting(false)
+                            }
+                            Spacer(minLength: 0)
+                            if !vm.lastSubtitle.isEmpty {
+                                caption(height: size.height * 0.32)
+                            }
                         }
-                        if vm.availableLenses.count > 1 {
-                            lensPicker
-                        }
-                        bottomHUD
-                        BannerAdView()
+                        .frame(width: size.width, height: size.height)
                     }
-                    // Do NOT put accessibilityIdentifier/value on this VStack —
-                    // SwiftUI propagates them onto every child and stomps lens/Start ids.
-                    .accessibilityElement(children: .contain)
-                    // Constrain HUD to the live canvas width so voice/caption cards
-                    // reflow after rotation (not leftover landscape frames).
-                    .frame(width: size.width)
 
                     if UITestMode.isEnabled {
                         Color.clear
@@ -104,37 +170,72 @@ struct ContentView: View {
                         vm.cameraService?.refreshOrientation()
                     }
                 }
-            }
-            .onReceive(NotificationCenter.default.publisher(
-                for: UIDevice.orientationDidChangeNotification
-            )) { _ in
-                layoutEpoch &+= 1
-                vm.cameraService?.refreshOrientation()
-            }
-            .ignoresSafeArea(edges: .bottom)
-            .navigationTitle("GameVoice")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { showStats = true } label: {
-                        Image(systemName: "chart.bar")
+
+                Group {
+                    if adjusting {
+                        regionControls(wide: wide)
+                    } else {
+                        VStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            if !wide && vm.availableLenses.count > 1 { lensPicker() }
+                            bottomHUD(wide: wide)
+                            BannerAdView()
+                        }
                     }
-                    .accessibilityIdentifier("stats-button")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityIdentifier("settings-button")
-                }
-            }
-            .sheet(isPresented: $showSettings) {
-                SettingsView()
-            }
-            .sheet(isPresented: $showStats) {
-                StatsView().environmentObject(vm)
+                .frame(width: size.width, height: controlsHeight)
+                .background(Color.black)
             }
         }
+        .background(Color.black.ignoresSafeArea(edges: [.bottom, .horizontal]))
+        .onAppear { if vm.usesDemoFrames && UITestMode.setupScenario == nil { showStatusSummary = true } }
+        .task(id: vm.isRunning) {
+            showFramingHint = false
+            guard vm.isRunning else { return }
+            try? await Task.sleep(for: .seconds(7))
+            if !Task.isCancelled && vm.lastSubtitle.isEmpty { showFramingHint = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(
+            for: UIDevice.orientationDidChangeNotification
+        )) { _ in
+            layoutEpoch &+= 1
+            vm.cameraService?.refreshOrientation()
+        }
+    }
+
+    private func regionControls(wide: Bool) -> some View {
+        let layout = wide ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 3))
+        return layout {
+            if vm.availableLenses.count > 1 {
+                let row = wide ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 12))
+                row {
+                    Text(L10n.t("setup.defaultCamera"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2).minimumScaleFactor(0.8)
+                    lensPicker(adjusting: true)
+                }
+                .frame(maxWidth: wide ? 180 : nil)
+            }
+            ViewThatFits(in: .vertical) {
+                Text(L10n.t("setup.regionHelp")).fixedSize(horizontal: false, vertical: true)
+                ScrollView { Text(L10n.t("setup.regionHelp")) }
+                    .accessibilityIdentifier("setup-region-help-scroll")
+            }
+            .font(.footnote)
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            SetupAction(title: "setup.confirmRegion", icon: "checkmark", id: "setup-confirm-region",
+                        controlSize: .regular) {
+                vm.setSetupStep(.voice)
+            }
+            .disabled(vm.isSwitchingLens)
+            .frame(maxWidth: wide ? 255 : 540)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 2)
     }
 
     // MARK: - Compact status
@@ -204,62 +305,73 @@ struct ContentView: View {
         switch id {
         case .apple: return "Apple"
         case .googleCloud: return "Google Cloud TTS"
+        case .openAI: return "OpenAI Realtime"
         }
     }
 
     // MARK: - Lens picker
 
-    private var lensPicker: some View {
-        HStack(spacing: 8) {
+    private func lensPicker(adjusting: Bool = false) -> some View {
+        HStack(spacing: 6) {
             ForEach(vm.availableLenses) { lens in
                 let selected = vm.selectedLensKind == lens.kind
                 Button {
                     vm.selectLens(lens.kind)
                 } label: {
                     Text(lens.label)
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(selected ? .yellow : .white)
-                        .frame(minWidth: 40, minHeight: 32)
-                        .background(
-                            Capsule()
-                                .fill(selected
-                                      ? Color.white.opacity(0.22)
-                                      : Color.black.opacity(0.35))
-                        )
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(selected ? .black : .white)
+                        .frame(minWidth: 44, minHeight: 32)
+                        .background(selected ? Color.yellow : .white.opacity(0.15), in: Capsule())
+                        .frame(minHeight: adjusting ? 44 : 40)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("lens-\(lens.kind.rawValue)")
-                .accessibilityValue(selected ? "selected" : "unselected")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityValue(UITestMode.isEnabled ? (selected ? "selected" : "unselected") : "")
             }
-            // Marker only — keep it off the button HStack so lens-* children stay queryable.
+        }
+        .buttonStyle(.plain)
+        .disabled(vm.isSwitchingLens)
+        .fixedSize()
+        .background {
+            // Keep the test marker separate so lens-* buttons stay queryable.
             Color.clear
                 .frame(width: 1, height: 1)
                 .accessibilityIdentifier("lens-picker")
                 .accessibilityValue("\(vm.availableLenses.count)")
                 .allowsHitTesting(false)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
     }
 
     // MARK: - Bottom HUD
 
-    private var bottomHUD: some View {
-        VStack(spacing: 8) {
-            if !vm.lastSubtitle.isEmpty {
+    private func caption(height: CGFloat) -> some View {
+        ViewThatFits(in: .vertical) {
+            Text(vm.lastSubtitle)
+                .fixedSize(horizontal: false, vertical: true)
+            ScrollView {
                 Text(vm.lastSubtitle)
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
-                    .background(Color.black.opacity(0.6))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .padding(.horizontal, 24)
-                    .accessibilityIdentifier("live-subtitle")
+                    .fixedSize(horizontal: false, vertical: true)
             }
+        }
+        .font(.headline)
+        .foregroundStyle(.white)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(Color.black.opacity(0.6))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 24)
+        .accessibilityIdentifier("live-subtitle")
+        .frame(maxHeight: height, alignment: .bottom)
+    }
 
+    private func bottomHUD(wide: Bool) -> some View {
+        VStack(spacing: 4) {
             HStack(spacing: 12) {
+                if wide && vm.availableLenses.count > 1 { lensPicker() }
                 HStack(spacing: 4) {
                     Image(systemName: "speaker.wave.2")
                     Text(vm.routeDescription).lineLimit(1)
@@ -279,8 +391,8 @@ struct ContentView: View {
                 }
                 .font(.caption).foregroundStyle(.green.opacity(0.9))
             }
-            .padding(.horizontal, 16).padding(.vertical, 6)
-            .background(.ultraThinMaterial)
+            .padding(.horizontal, 16).padding(.vertical, wide ? 0 : 4)
+            .background(Color.white.opacity(0.12))
 
             HStack(spacing: 16) {
                 AudioRoutePickerButton().frame(width: 44, height: 44)
@@ -290,25 +402,27 @@ struct ContentView: View {
                 } label: {
                     HStack {
                         Image(systemName: vm.isRunning ? "stop.fill" : "play.fill")
-                        Text(vm.isRunning ? L10n.t("Stop") : L10n.t("Start"))
+                        Text(vm.isRunning ? L10n.t("Stop") : L10n.t("setup.start"))
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             .fontWeight(.semibold)
                     }
-                    .frame(minWidth: 120)
+                    .frame(minWidth: 120, maxWidth: 320)
                     .padding(.vertical, 12)
                     .background(vm.isRunning ? Color.red : Color.green)
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
+                .disabled(!vm.speechReady)
                 .accessibilityIdentifier("start-stop-button")
                 .accessibilityValue(vm.isRunning ? "running" : "stopped")
                 Spacer()
-                if vm.settings.demoModeEnabled {
+                if vm.usesDemoFrames {
                     Image(systemName: "play.rectangle").foregroundStyle(.orange).frame(width: 44, height: 44)
                 } else {
                     Color.clear.frame(width: 44, height: 44)
                 }
             }
-            .padding(.horizontal, 24).padding(.bottom, 8)
+            .padding(.horizontal, 20).padding(.bottom, wide ? 0 : 6)
         }
     }
 }

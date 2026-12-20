@@ -11,16 +11,21 @@ final class AppViewModel: ObservableObject {
     @Published var lastSubtitle: String = ""
     @Published var statusMessage: String = L10n.t("Ready")
     @Published var routeDescription: String = L10n.t("Speaker")
-    @Published var languageError: String? = nil
 
     // MARK: - Settings
     let settingsStore = SettingsStore()
     @Published var settings: AppSettings
+    @Published var cameraState: CameraReadiness = .waiting
+    @Published private(set) var speechReady = false
+    /// A one-shot intent per process, never re-armed by a view appearing or a
+    /// return from the background after the user pressed Stop.
+    var pendingAutomaticStart = false
+    private var captureGeneration = 0
 
     // MARK: - Core services
     let statsTracker = StatsTracker(maxEvents: 20)
     let cache: AudioCache
-    let stabilizer: SubtitleStabilizer
+    private var subtitleStabilizers: [SubtitleStabilizer] = []
     var speechQueue: SpeechQueueManager?
     let keychain = KeychainStorage.shared
 
@@ -39,15 +44,20 @@ final class AppViewModel: ObservableObject {
     @Published var cameraPreviewLayer: AVCaptureVideoPreviewLayer? = nil
     /// Back-camera lenses present on this device (0.5× / 1× / 3× …).
     @Published private(set) var availableLenses: [CameraLensOption] = []
+    @Published private(set) var isSwitchingLens = false
+    @Published var lensSwitchFailed = false
+    let usesDemoFrames: Bool
     var demoFrameSource: DemoFrameSource?
     // Debug pipeline info
     let debugInfo = DebugInfo()
     var ttsRegistry: TTSRegistry?
     var activeTTSProvider: (any TTSProvider)?
+    private var captureOpenAIProvider: OpenAIRealtimeTTSProvider?
 #if DEBUG
     /// True when launched with `-ScreenshotMode YES` (DEBUG only).
     let screenshotModeEnabled: Bool
     private var screenshotSimulation: ScreenshotSimulation?
+    var setupTestImage: UIImage?
 #endif
 
     private var cancellables = Set<AnyCancellable>()
@@ -59,6 +69,7 @@ final class AppViewModel: ObservableObject {
 #if DEBUG
         let screenshot = ScreenshotMode.isEnabled
         self.screenshotModeEnabled = screenshot
+        self.usesDemoFrames = uiTest || screenshot
         // UITestMode wins when both are set — idle main screen for hit-testing.
         if uiTest {
             UITestMode.applyLaunchOverrides(to: &loaded)
@@ -66,35 +77,19 @@ final class AppViewModel: ObservableObject {
             ScreenshotMode.applyLaunchOverrides(to: &loaded)
         }
 #else
-        // Release: screenshot harness is compiled out; UITestMode still works for CI.
-        if uiTest {
-            UITestMode.applyLaunchOverrides(to: &loaded)
-        }
+        self.usesDemoFrames = false
 #endif
         self.settings = loaded
+        self.pendingAutomaticStart = loaded.setupStep == .complete && (!usesDemoFrames || UITestMode.setupScenario != nil)
+        if usesDemoFrames, UITestMode.setupScenario == nil { self.cameraState = .ready }
         self.cache = AudioCache(maxBytes: loaded.cacheMaxMB * 1024 * 1024)
-        self.stabilizer = SubtitleStabilizer(
-            settleMs: loaded.settleMs,
-            stabilityCount: loaded.stabilityCount,
-            cooldownMs: loaded.cooldownMs,
-            textExpirySec: loaded.textExpirySec,
-            requireCyrillic: loaded.subtitleLanguage == .russian
-        )
         self.ocrService = OCRService()
-        // AdMob: use real provider only when NOT adFree (and never in screenshot/UITest mode).
-        let isAdFreeNow = AdFreeEntitlement.shared.readAny()
-#if DEBUG
-        let hideAdsForScreenshot = screenshotModeEnabled || uiTest
-#else
-        let hideAdsForScreenshot = uiTest
-#endif
+        // StoreKit and consent are checked before any ad request.
 #if canImport(GoogleMobileAds)
-        if isAdFreeNow || hideAdsForScreenshot {
-            self.adProvider = NoOpAdProvider()
+        if !usesDemoFrames, let config = AdMobConfiguration.current {
+            self.adProvider = AdMobProvider(unitID: config.bannerUnitID)
         } else {
-            let bannerID = Bundle.main.infoDictionary?["GAD_BANNER_AD_UNIT_ID"] as? String
-                           ?? "ca-app-pub-3940256099942544/2934735716"
-            self.adProvider = AdMobProvider(unitID: bannerID)
+            self.adProvider = NoOpAdProvider()
         }
 #else
         self.adProvider = NoOpAdProvider()
@@ -124,9 +119,8 @@ final class AppViewModel: ObservableObject {
             self.voiceMapping = VoiceMapping.gtaVIPreset(providerID: loaded.selectedProviderID)
         }
 #endif
-        // Initialize CameraService eagerly — after all stored properties are set,
-        // so [weak self] is legal. Session not started yet; that happens in makeUIView.
-        if !loaded.demoModeEnabled {
+        // Prepare the service without requesting access until both languages are chosen.
+        if !usesDemoFrames {
             let camera = CameraService()
             if let kind = CameraLensKind(rawValue: loaded.selectedCameraLens) {
                 camera.setPreferredLens(kind)
@@ -138,7 +132,7 @@ final class AppViewModel: ObservableObject {
         }
         if uiTest {
             self.availableLenses = UITestMode.mockLenses
-        } else {
+        } else if usesDemoFrames {
             self.availableLenses = CameraLensCatalog.discoverBackLenses()
         }
         // Mirror StoreKit tip diagnostics into the debug overlay.
@@ -160,30 +154,19 @@ final class AppViewModel: ObservableObject {
     }
 
     private func setup() async {
-        // Check selected language Vision support (candidate tags).
-        if !ocrService.checkLanguageSupport(settings.subtitleLanguage) {
-            let langCode = settings.subtitleLanguage.visionLanguage
-            languageError = String(format: L10n.t("Vision OCR: %@ not supported on this device."), langCode)
-            // Fall back to first supported language when possible.
-            if let fallback = availableSubtitleLanguages.first {
-                var next = settings
-                next.subtitleLanguage = fallback
-                settings = next
-                settingsStore.save(settings)
-                languageError = nil
-            }
-        }
-        // Request ATT only if not ad-free (no ads = no tracking needed)
-        if !adFree.isAdFree {
-            Task { await ATTManager.shared.requestIfNeeded() }
+        // A restored device can support a different set of Vision languages.
+        // Ask again instead of silently reading in the first supported language.
+        if settings.setupStep.needsCamera, !usesDemoFrames,
+           !ocrService.checkLanguageSupport(settings.subtitleLanguage) {
+            pendingAutomaticStart = false
+            setSetupStep(.subtitleLanguage)
         }
         // Restore ad-free from transaction history (also covers new device same Apple ID)
-        Task { await adFree.restoreFromTransactionHistory() }
+        Task { await adFree.loadIfNeeded() }
 
         // Setup TTS
         let http = URLSessionHTTPClient()
         ttsRegistry = TTSRegistry(http: http)
-        activeTTSProvider = ttsRegistry?.provider(for: settings.selectedProviderID)
         applyAPIKeys()
 
         // Setup audio session
@@ -198,10 +181,10 @@ final class AppViewModel: ObservableObject {
 
         // Build per-voice provider pool
         lastSavedLanguage = settings.subtitleLanguage
-        rebuildVoiceProviders()
+        if settings.setupStep == .complete { rebuildVoiceProviders() }
 
         // Demo frame source (non-camera path for Simulator/CI)
-        if settings.demoModeEnabled {
+        if usesDemoFrames && UITestMode.setupScenario == nil {
             setupDemoFrameSource()
         }
 #if DEBUG
@@ -214,8 +197,8 @@ final class AppViewModel: ObservableObject {
             }
         }
 #endif
-        // CameraService is initialized synchronously in init() so the preview
-        // layer is available as soon as the view appears.
+        speechReady = true
+        startIfReady()
     }
 
     private func setupDemoFrameSource() {
@@ -246,8 +229,8 @@ final class AppViewModel: ObservableObject {
 #if DEBUG
     /// Background still used by `CameraPreviewView` in screenshot / demo visuals.
     var screenshotBackgroundImage: UIImage? {
-        guard screenshotModeEnabled || settings.demoModeEnabled else { return nil }
-        return ScreenshotMode.loadSceneImage()
+        guard usesDemoFrames else { return nil }
+        return setupTestImage ?? ScreenshotMode.loadSceneImage()
     }
 #endif
 
@@ -265,33 +248,75 @@ final class AppViewModel: ObservableObject {
             google.languageCode = settings.subtitleLanguage.googleLanguageCode
             google.speakingRate = settings.googleSpeakingRate
         }
+        registry.openAIProvider = makeOpenAIProvider(
+            voice: OpenAIRealtimeVoice(rawValue: voiceMapping.narrator.voiceID) ?? .marin
+        )
+        activeTTSProvider = registry.provider(for: settings.selectedProviderID)
+    }
+
+    func makeOpenAIProvider(voice: OpenAIRealtimeVoice = .marin) -> OpenAIRealtimeTTSProvider {
+        OpenAIRealtimeTTSProvider(apiKey: try? keychain.get(.openAIAPIKey), voice: voice)
+    }
+
+    func updateAPIKey(_ value: String?, for key: KeychainKey) throws {
+        if let value {
+            try keychain.set(value, for: key)
+        } else {
+            try keychain.remove(key)
+        }
+        // Running sessions keep their own provider instances.
+        if (key == .openAIAPIKey && captureOpenAIProvider != nil)
+            || (key == .googleAPIKey && isRunning && settings.selectedProviderID == .googleCloud) {
+            stop()
+        }
+        applyAPIKeys()
+        rebuildVoiceProviders()
+    }
+
+    func selectTTSProvider(_ id: TTSProviderID) {
+        guard id != settings.selectedProviderID else { return }
+        if isRunning, id == .openAI || captureOpenAIProvider != nil { stop() }
+        settings.selectedProviderID = id
+        voiceMapping.activateProvider(id.rawValue)
+        applyAPIKeys()
     }
 
     // MARK: - Start / Stop
 
     func start() {
-        guard !isRunning else { return }
-        stabilizer.reset()
+        guard !isRunning, settings.setupStep == .complete, speechReady, cameraState == .ready,
+              activeTTSProvider != nil else { return }
+        pendingAutomaticStart = false
+        captureGeneration &+= 1
+        let generation = captureGeneration
+        lastSubtitle = ""
+        subtitleStabilizers.removeAll()
         statsTracker.reset()
 
         let provider = activeTTSProvider
         let cache = self.cache
         let stats = self.statsTracker
-        let stabilizer = self.stabilizer
+        let language = settings.subtitleLanguage.avSpeechLanguage
+        let narratorVoice = OpenAIRealtimeVoice(rawValue: voiceMapping.narrator.voiceID) ?? .marin
+        let openAI = settings.selectedProviderID == .openAI ? makeOpenAIProvider(voice: narratorVoice) : nil
+        captureOpenAIProvider = openAI
+        if let openAI, openAI.isConfigured {
+            Task.detached(priority: .userInitiated) { await openAI.preconnect() }
+            AudioSessionManager.shared.prepareStreaming()
+        }
 
         var callbacks = SpeechQueueCallbacks()
-        callbacks.onSpeak = { [weak self] item in
-            Task { @MainActor in self?.lastSubtitle = item.text }
-        }
         callbacks.onDropped = { [weak self] item, reason in
             stats.record(PipelineEvent(kind: .dropped, text: item.text, detail: reason))
             Task { @MainActor in _ = self }
         }
         callbacks.onError = { [weak self] item, error in
-            stabilizer.unmarkSpoken(item.normalized)
-            stats.record(PipelineEvent(kind: .error, text: item.text, detail: error.localizedDescription))
+            let detail = speechErrorDescription(error)
+            stats.record(PipelineEvent(kind: .error, text: item.text, detail: detail))
             Task { @MainActor in
-                self?.statusMessage = String(format: L10n.t("TTS Error: %@"), error.localizedDescription)
+                guard self?.captureGeneration == generation else { return }
+                self?.subtitleStabilizers.first { $0.episodeID == item.subtitleID }?.unmarkSpoken(item.normalized)
+                self?.statusMessage = String(format: L10n.t("TTS Error: %@"), detail)
             }
         }
 
@@ -309,10 +334,13 @@ final class AppViewModel: ObservableObject {
             dropPolicy: settings.dropPolicy,
             maxQueueSize: settings.maxQueueSize,
             maxAgeSec: settings.maxQueueAgeSec,
-            synthesize: { [weak self] item in
+            speak: { [weak self] item in
                 // Resolve provider: use per-voice provider if available, else default
                 let prov: (any TTSProvider)?
-                if let assignment = item.voiceAssignment {
+                if let openAI {
+                    let voiceID = item.voiceAssignment?.voiceID ?? ""
+                    prov = openAI.usingVoice(OpenAIRealtimeVoice(rawValue: voiceID) ?? narratorVoice)
+                } else if let assignment = item.voiceAssignment {
                     let key = VoiceProviderKey(providerID: assignment.providerID, voiceID: assignment.voiceID)
                     prov = voiceProviderSnapshot[key] ?? provider
                 } else {
@@ -324,38 +352,52 @@ final class AppViewModel: ObservableObject {
                 if let apple = prov as? AppleTTSProvider {
                     resolvedID = apple.selectedVoiceIdentifier ?? item.voiceAssignment?.voiceID ?? "default"
                 } else {
-                    resolvedID = item.voiceAssignment?.voiceID ?? "default"
+                    resolvedID = (prov as? OpenAIRealtimeTTSProvider)?.voice.rawValue
+                        ?? item.voiceAssignment?.voiceID ?? "default"
                 }
                 Task { @MainActor in self?.debugInfo.lastTTSVoiceID = resolvedID }
-                // Cache key includes voice ID for per-character separation
-                let voiceID = item.voiceAssignment?.voiceID ?? "default"
-                if let cached = cache.get(provider: prov.info.id, voice: voiceID, text: item.text) {
-                    return cached
+                let spokenText = speechSynthesisText(item.text)
+                let openAIVoice = prov as? OpenAIRealtimeTTSProvider
+                let playbackRate = openAIVoice == nil ? 1.0 : (await self?.settings.openAISpeakingRate ?? 1.0)
+                let voiceID = openAIVoice?.voice.rawValue ?? item.voiceAssignment?.voiceID ?? "default"
+                let cacheProvider = openAIVoice == nil ? prov.info.id : "\(prov.info.id):\(OpenAIRealtimeTTSProvider.model)"
+                if let cached = cache.get(provider: cacheProvider, voice: voiceID, text: spokenText) {
+                    try await AudioSessionManager.shared.play(data: cached, rate: playbackRate)
+                    return
                 }
+                let data: Data
                 do {
-                    let data = try await prov.synthesize(text: item.text)
-                    cache.set(provider: prov.info.id, voice: voiceID, text: item.text, data: data)
-                    return data
+                    if let openAIVoice {
+                        let wav = try await AudioSessionManager.shared.playStreaming(
+                            text: spokenText, provider: openAIVoice, rate: playbackRate
+                        )
+                        cache.set(provider: cacheProvider, voice: voiceID, text: spokenText, data: wav)
+                        return
+                    }
+                    data = try await prov.synthesize(text: spokenText)
+                    cache.set(provider: cacheProvider, voice: voiceID, text: spokenText, data: data)
                 } catch {
-                    // Cloud failure → Apple fallback so we never go mute.
-                    guard prov.info.id != "apple" else { throw error }
-                    let detail = error.localizedDescription
+                    try Task.checkCancellation()
+                    let streamError = error as? StreamingSpeechError
+                    let cause = streamError?.cause ?? error
+                    // Fallback only while the subtitle can still be spoken without repeating it.
+                    guard !(cause is CancellationError), prov.info.id != TTSProviderID.apple.rawValue,
+                          streamError?.startedPlaying != true else { throw cause }
+                    let detail = speechErrorDescription(cause)
                     stats.record(PipelineEvent(kind: .error, text: item.text,
                                                detail: "TTS fallback to Apple: \(detail)"))
                     Task { @MainActor in
+                        guard self?.captureGeneration == generation else { return }
                         self?.statusMessage = String(format: L10n.t("TTS Error: %@"), detail)
                         self?.debugInfo.lastTTSVoiceID = appleFallback.selectedVoiceIdentifier ?? "apple-fallback"
                     }
-                    let lang = String((item.voiceAssignment?.languageCode.isEmpty == false
-                                       ? item.voiceAssignment!.languageCode
-                                       : "en").prefix(2))
+                    let code = item.voiceAssignment?.languageCode ?? ""
+                    let lang = String((code.isEmpty ? language : code).prefix(2))
                     appleFallback.selectedVoice = appleFallback.bestVoice(language: lang)
-                    let data = try await appleFallback.synthesize(text: item.text)
-                    cache.set(provider: "apple", voice: "fallback:\(voiceID)", text: item.text, data: data)
-                    return data
+                    data = try await appleFallback.synthesize(text: spokenText)
+                    cache.set(provider: "apple", voice: "fallback:\(voiceID)", text: spokenText, data: data)
                 }
-            },
-            play: { _, data in
+                try Task.checkCancellation()
                 try await AudioSessionManager.shared.play(data: data)
             },
             callbacks: callbacks
@@ -370,14 +412,22 @@ final class AppViewModel: ObservableObject {
 
         isRunning = true
         IdleTimerController.shared.updateSession(running: true)
-        statusMessage = L10n.t("Capturing subtitles\u{2026}")
+        statusMessage = L10n.t("capture.waiting")
     }
 
     func stop() {
+        pendingAutomaticStart = false
+        captureGeneration &+= 1
         frameTimer?.invalidate()
         frameTimer = nil
         speechQueue?.stop()
         speechQueue = nil
+        AudioSessionManager.shared.stop()
+        if let captureOpenAIProvider {
+            self.captureOpenAIProvider = nil
+            AudioSessionManager.shared.stopStreaming()
+            Task { await captureOpenAIProvider.close() }
+        }
 #if DEBUG
         screenshotSimulation?.stop()
 #endif
@@ -389,7 +439,7 @@ final class AppViewModel: ObservableObject {
     // MARK: - Frame processing
 
     private func processNextFrame() {
-        if settings.demoModeEnabled {
+        if usesDemoFrames {
             processDemoFrame()
         } else {
             processCameraFrame()
@@ -455,6 +505,7 @@ final class AppViewModel: ObservableObject {
         debugInfo.framesRequested += 1
         refreshOrientationDiagnostics(camera: camera, visionOrientation: frameOrientation)
 
+        let generation = captureGeneration
         camera.requestFrame { [weak self] pixelBuffer in
             guard let self, let pixelBuffer else { return }
             self.debugInfo.framesReceived += 1
@@ -478,7 +529,7 @@ final class AppViewModel: ObservableObject {
                     guard let self else { return }
                     var t = token
                     t.ocrDoneTime = ProcessInfo.processInfo.systemUptime
-                    await MainActor.run { self.handleOCRResult(result, token: t) }
+                    await MainActor.run { self.handleOCRResult(result, token: t, generation: generation) }
                 }
             }
         }
@@ -499,31 +550,47 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - Camera lenses
 
+    /// Discover after authorization. A restored preference may not be present
+    /// on this phone, in which case the capture session falls back to wide.
+    func syncCameraLenses() {
+        guard let cameraService else { return }
+        availableLenses = CameraLensCatalog.discoverBackLenses()
+        rememberLens(cameraService.currentLens)
+    }
+
     func selectLens(_ kind: CameraLensKind) {
-        guard availableLenses.contains(where: { $0.kind == kind }) else { return }
-        // Reassign @Published settings so SwiftUI refreshes selected lens chrome.
-        var next = settings
-        next.selectedCameraLens = kind.rawValue
-        settings = next
-        settingsStore.save(settings)
+        guard cameraState == .ready, !isSwitchingLens, selectedLensKind != kind,
+              availableLenses.contains(where: { $0.kind == kind }) else { return }
+        if usesDemoFrames {
+            rememberLens(kind)
+            return
+        }
+        guard let cameraService else { return }
+        isSwitchingLens = true
+        cameraService.switchLens(kind) { [weak self] ok in
+            guard let self else { return }
+            self.isSwitchingLens = false
+            if ok { self.rememberLens(kind) }
+            else { self.lensSwitchFailed = true }
+        }
+    }
+
+    private func rememberLens(_ kind: CameraLensKind) {
         if let match = availableLenses.first(where: { $0.kind == kind }) {
             debugInfo.lensLabel = match.label
         }
-        cameraService?.switchLens(kind) { [weak self] ok in
-            guard let self else { return }
-            if !ok {
-                self.statusMessage = L10n.t("Lens unavailable")
-            }
+        if settings.selectedCameraLens != kind.rawValue {
+            settings.selectedCameraLens = kind.rawValue
+            settingsStore.save(settings)
         }
     }
 
     var selectedLensKind: CameraLensKind {
-        cameraService?.currentLens
-            ?? CameraLensKind(rawValue: settings.selectedCameraLens)
-            ?? .wide
+        CameraLensKind(rawValue: settings.selectedCameraLens) ?? .wide
     }
 
     private func processDemoFrame() {
+        let generation = captureGeneration
         guard let frameData = demoFrameSource?.nextFrame() else { return }
         guard let uiImage = UIImage(data: frameData), let cgImage = uiImage.cgImage else { return }
         let language = settings.subtitleLanguage.resolvedVisionLanguage(
@@ -543,13 +610,14 @@ final class AppViewModel: ObservableObject {
                 t.ocrDoneTime = ProcessInfo.processInfo.systemUptime
                 await MainActor.run {
                     self.debugInfo.framesReceived += 1
-                    self.handleOCRResult(result, token: t)
+                    self.handleOCRResult(result, token: t, generation: generation)
                 }
             }
         }
     }
 
-    private func handleOCRResult(_ result: OCRResult?, token: LatencyToken) {
+    private func handleOCRResult(_ result: OCRResult?, token: LatencyToken, generation: Int) {
+        guard isRunning, generation == captureGeneration else { return }
         debugInfo.framesOCRd += 1
 
         guard let result else {
@@ -557,7 +625,7 @@ final class AppViewModel: ObservableObject {
             debugInfo.lastOCRConfidence = 0
             debugInfo.lastOCRObservationCount = 0
             statsTracker.record(PipelineEvent(kind: .ocrEmpty, text: "", detail: "OCR empty"))
-            stabilizer.clear()
+            subtitleStabilizers.forEach { $0.clear() }
             return
         }
 
@@ -566,7 +634,7 @@ final class AppViewModel: ObservableObject {
             debugInfo.lastOCRText = "<empty obs=\(result.observationCount)>"
             debugInfo.lastOCRConfidence = 0
             statsTracker.record(PipelineEvent(kind: .ocrEmpty, text: "", detail: "OCR empty"))
-            stabilizer.clear()
+            subtitleStabilizers.forEach { $0.clear() }
             return
         }
 
@@ -574,16 +642,40 @@ final class AppViewModel: ObservableObject {
         debugInfo.lastOCRConfidence = result.confidence
 
         // Split multi-line OCR: drop garbage HUD lines, parse each speaker line separately.
-        let lines = parseSubtitleLines(result.text, requireCyrillic: stabilizer.requireCyrillic)
+        let requireCyrillic = settings.subtitleLanguage == .russian
+        let lines = parseSubtitleLines(result.text, requireCyrillic: requireCyrillic)
         guard !lines.isEmpty else {
             debugInfo.lastParsedSpeaker = nil
             debugInfo.lastParsedText = "<all garbage>"
-            stabilizer.clear()
+            subtitleStabilizers.forEach { $0.clear() }
             return
         }
 
+        let recognizedSubtitle = lines.map(\.text).joined(separator: "\n")
+        if lastSubtitle.isEmpty { statusMessage = L10n.t("Capturing subtitles\u{2026}") }
+        if lastSubtitle != recognizedSubtitle {
+            lastSubtitle = recognizedSubtitle
+        }
+
+        // Count each frame once per visible speaker block. Sharing a single
+        // stabilizer made two blocks in one frame look like alternating episodes.
+        while subtitleStabilizers.count < lines.count {
+            subtitleStabilizers.append(SubtitleStabilizer(
+                settleMs: settings.settleMs,
+                stabilityCount: settings.stabilityCount,
+                cooldownMs: settings.cooldownMs,
+                textExpirySec: settings.textExpirySec,
+                requireCyrillic: requireCyrillic,
+                speaksWholeBlock: true
+            ))
+        }
+        subtitleStabilizers.dropFirst(lines.count).forEach { $0.clear() }
+
         var t = token
-        for parsed in lines {
+        var dropPending = false
+        var readyItems: [SpeechItem] = []
+        for (index, parsed) in lines.enumerated() {
+            let stabilizer = subtitleStabilizers[index]
             debugInfo.lastParsedSpeaker = parsed.speaker
             debugInfo.lastParsedText = parsed.text
 
@@ -592,12 +684,9 @@ final class AppViewModel: ObservableObject {
             debugInfo.stabilizerSkipReason = stabResult.skipReason
             debugInfo.queueDepth = speechQueue?.queueDepth ?? 0
 
-            // Unrelated subtitle: drop waiting items only — never cut in-flight speech.
-            if stabResult.dropPendingQueue {
-                speechQueue?.dropPending(reason: "episode replaced")
-            }
+            dropPending = dropPending || stabResult.dropPendingQueue
 
-            guard stabResult.shouldSpeak else {
+            guard stabResult.shouldSpeak, !speechSynthesisText(stabResult.text).isEmpty else {
                 if stabResult.state == .spoken {
                     statsTracker.record(PipelineEvent(kind: .deduped, text: stabResult.text, speaker: parsed.speaker))
                 } else if !stabResult.skipReason.isEmpty {
@@ -614,10 +703,10 @@ final class AppViewModel: ObservableObject {
                 text: stabResult.text,
                 normalized: stabResult.normalized,
                 speaker: parsed.speaker,
-                voiceAssignment: assignment
+                voiceAssignment: assignment,
+                subtitleID: stabilizer.episodeID
             )
-            speechQueue?.enqueue(item)
-            debugInfo.queueDepth = speechQueue?.queueDepth ?? 0
+            readyItems.append(item)
             statsTracker.record(PipelineEvent(
                 kind: .spoken,
                 text: stabResult.text,
@@ -626,6 +715,13 @@ final class AppViewModel: ObservableObject {
                 ocrToSynthMs: t.ocrToSynthMs
             ))
         }
+        if dropPending {
+            speechQueue?.dropPending(reason: "episode replaced")
+        }
+        for item in readyItems {
+            speechQueue?.enqueue(item)
+        }
+        debugInfo.queueDepth = speechQueue?.queueDepth ?? 0
         if !voiceMapping.unknownSpeakers.isEmpty {
             // Persist discovered speakers across launches (Unknown Characters).
             persistVoiceMappingOnly()
@@ -635,7 +731,7 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - Settings updates
 
-    private var lastSavedLanguage: SubtitleLanguage?
+    var lastSavedLanguage: SubtitleLanguage?
 
     /// DEBUG: how many times the subtitle ROI was committed (one per gesture end).
     private(set) var subtitleRegionCommitCount: Int = 0
@@ -654,23 +750,18 @@ final class AppViewModel: ObservableObject {
         let languageChanged = lastSavedLanguage != nil && lastSavedLanguage != settings.subtitleLanguage
         lastSavedLanguage = settings.subtitleLanguage
         settingsStore.save(settings)
-        stabilizer.settleMs = settings.settleMs
-        stabilizer.cooldownMs = settings.cooldownMs
-        stabilizer.textExpirySec = settings.textExpirySec
-        stabilizer.stabilityCount = settings.stabilityCount
-        stabilizer.requireCyrillic = (settings.subtitleLanguage == .russian)
-        activeTTSProvider = ttsRegistry?.provider(for: settings.selectedProviderID)
+        for stabilizer in subtitleStabilizers {
+            stabilizer.settleMs = settings.settleMs
+            stabilizer.cooldownMs = settings.cooldownMs
+            stabilizer.textExpirySec = settings.textExpirySec
+            stabilizer.stabilityCount = settings.stabilityCount
+            stabilizer.requireCyrillic = (settings.subtitleLanguage == .russian)
+        }
         applyAPIKeys()
         rebuildVoiceProviders()
         if languageChanged {
             Task { await reassignVoicesForCurrentLanguage() }
         }
-    }
-
-    func saveAPIKey(_ value: String, for key: KeychainKey) {
-        try? keychain.set(value, for: key)
-        applyAPIKeys()
-        rebuildVoiceProviders()
     }
 
     // MARK: - Audio route
