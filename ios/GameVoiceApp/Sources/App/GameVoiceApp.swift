@@ -1,7 +1,30 @@
 import SwiftUI
 import GameVoiceCore
 
+#if DEBUG
+// A hosted unit test must start its SKTestSession before the first StoreKit
+// request. Starting the regular app here would open the sandbox storefront
+// from the transaction listener. UI tests launch the regular app separately.
 @main
+enum DebugLauncher {
+    @MainActor
+    static func main() {
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            UnitTestHost.main()
+        } else {
+            GameVoiceApp.main()
+        }
+    }
+}
+
+private struct UnitTestHost: App {
+    var body: some Scene { WindowGroup { Color.clear } }
+}
+#endif
+
+#if !DEBUG
+@main
+#endif
 struct GameVoiceApp: App {
     @StateObject private var vm = AppViewModel()
     @StateObject private var languageStore = AppLanguageStore()
