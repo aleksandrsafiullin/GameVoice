@@ -2,7 +2,7 @@ name: iOS CI
 
 on:
   push:
-    branches: [main, "cursor/**"]
+    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened]
   # Manual re-queue when path-filter / webhook delivery skips a push.
