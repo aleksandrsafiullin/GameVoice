@@ -1,0 +1,111 @@
+{
+  "identifier" : "GameVoice_Tips",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "groupID" : "",
+      "internalID" : "11111111-1111-1111-1111-111111111101",
+      "introductoryOffer" : null,
+      "localizations" : [
+        {
+          "description" : "One-time support. Removes all ads.",
+          "displayName" : "Small Tip",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Разовая поддержка. Отключает всю рекламу.",
+          "displayName" : "Маленькая благодарность",
+          "locale" : "ru_RU"
+        }
+      ],
+      "productID" : "com.gamevoice.support.small",
+      "referenceName" : "Small Tip",
+      "subscriptionGroupID" : "",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : false,
+      "groupID" : "",
+      "internalID" : "11111111-1111-1111-1111-111111111102",
+      "introductoryOffer" : null,
+      "localizations" : [
+        {
+          "description" : "One-time support. Removes all ads.",
+          "displayName" : "Medium Tip",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Разовая поддержка. Отключает всю рекламу.",
+          "displayName" : "Средняя благодарность",
+          "locale" : "ru_RU"
+        }
+      ],
+      "productID" : "com.gamevoice.support.medium",
+      "referenceName" : "Medium Tip",
+      "subscriptionGroupID" : "",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "groupID" : "",
+      "internalID" : "11111111-1111-1111-1111-111111111103",
+      "introductoryOffer" : null,
+      "localizations" : [
+        {
+          "description" : "One-time support. Removes all ads.",
+          "displayName" : "Large Tip",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Разовая поддержка. Отключает всю рекламу.",
+          "displayName" : "Большая благодарность",
+          "locale" : "ru_RU"
+        }
+      ],
+      "productID" : "com.gamevoice.support.large",
+      "referenceName" : "Large Tip",
+      "subscriptionGroupID" : "",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "groupID" : "",
+      "internalID" : "11111111-1111-1111-1111-111111111104",
+      "introductoryOffer" : null,
+      "localizations" : [
+        {
+          "description" : "One-time support. Removes all ads.",
+          "displayName" : "Huge Tip",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Разовая поддержка. Отключает всю рекламу.",
+          "displayName" : "Огромная благодарность",
+          "locale" : "ru_RU"
+        }
+      ],
+      "productID" : "com.gamevoice.support.huge",
+      "referenceName" : "Huge Tip",
+      "subscriptionGroupID" : "",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_enabled" : true
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 2,
+    "minor" : 0,
+    "patch" : 0
+  }
+}
